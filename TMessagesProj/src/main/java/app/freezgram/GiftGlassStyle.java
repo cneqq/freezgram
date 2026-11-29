@@ -22,7 +22,8 @@ public final class GiftGlassStyle {
             return ORDINARY;
         }
         // Preserve the former gift-glass opt-out when upgrading or restoring backups.
-        return AppearanceConfig.giftCardsGlass() ? AppearanceConfig.giftCardStyle() : ORDINARY;
+        int style = AppearanceConfig.giftCardsGlass() ? AppearanceConfig.giftCardStyle() : ORDINARY;
+        return style == GLASS && !LiquidGlassStyle.isSupported() ? ORDINARY : style;
     }
 
     public static float cornerRadius(float nativeRadius) {

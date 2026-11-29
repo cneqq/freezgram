@@ -42,7 +42,10 @@ public final class FreezgramStyleActivity extends BaseNekoSettingsActivity {
         addRow("profileV2");
         addRow("navigation"); addRow("header"); addRow("composer"); addRow("chatList"); addRow("counters"); addRow("profileMusic"); addRow();
         addRow("chat"); addRow("messages"); addRow("messageDetails"); addRow("gifts"); addRow("surfaces"); addRow();
-        addRow("effects"); addRow("glass"); addRow("dividers"); addRow("motion");
+        addRow("effects");
+        addRow("glass");
+        if (LiquidGlassStyle.isSupported()) addRow("dividers");
+        addRow("motion");
         if (motionExpanded) { addRow("motionFreezgram"); addRow("motionStandard"); }
         addRow("snow");
         if (snowExpanded) { addRow("snowOff"); addRow("snowFlakes"); addRow("snowDots"); }
@@ -161,7 +164,9 @@ public final class FreezgramStyleActivity extends BaseNekoSettingsActivity {
                     ? R.string.OEProfileMusicUseCard : R.string.OEProfileMusicUseOfficial);
             case "messages": return text(AppearanceConfig.sameMessageSurfaces() ? R.string.FreezgramStyleLinked : R.string.FreezgramStyleSeparate);
             case "gifts": return text(new int[]{R.string.FreezgramGiftCardOrdinary, R.string.FreezgramGiftCardGlass, R.string.FreezgramGiftCardSoft}[GiftGlassStyle.style()]);
-            case "glass": return LiquidGlassStyle.blurRadiusDp() + " dp · " + LiquidGlassStyle.refraction() + "%";
+            case "glass": return LiquidGlassStyle.isSupported()
+                    ? LiquidGlassStyle.blurRadiusDp() + " dp · " + LiquidGlassStyle.refraction() + "%"
+                    : text(R.string.FreezgramGlassRequiresAndroid13);
             case "dividers": return text(AppearanceConfig.glassMenuDividers() ? R.string.FreezgramStyleOn : R.string.FreezgramStyleOff);
             case "motion": return text(AppearanceConfig.transitionStyle() == 1 ? R.string.FreezgramTransitionSmooth : R.string.FreezgramTransitionStandard);
             case "snow": return text(tw.nekomimi.nekogram.NekoConfig.actionBarDecoration.Int() != 1 ? R.string.FreezgramStyleOff

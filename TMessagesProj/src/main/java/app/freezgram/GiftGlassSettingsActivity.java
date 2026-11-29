@@ -56,7 +56,10 @@ public final class GiftGlassSettingsActivity extends BaseFragment {
         style.setOnClickListener(v -> {
             AlertDialog.Builder builder = new AlertDialog.Builder(context);
             builder.setTitle(LocaleController.getString(R.string.FreezgramGiftCardStyle));
-            builder.setItems(styleNames(), (dialog, which) -> {
+            boolean glassSupported = LiquidGlassStyle.isSupported();
+            String[] names = styleNames();
+            builder.setItems(glassSupported ? names : new String[]{names[GiftGlassStyle.ORDINARY], names[GiftGlassStyle.SOFT]}, (dialog, index) -> {
+                int which = !glassSupported && index == 1 ? GiftGlassStyle.SOFT : index;
                 AppearanceConfig.giftCardStyle.setConfigInt(which);
                 AppearanceConfig.giftCardsGlass.setConfigBool(which != GiftGlassStyle.ORDINARY);
                 changed = true; updateStyle.run(); preview.refreshStyle();

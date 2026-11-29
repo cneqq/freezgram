@@ -66,7 +66,16 @@ public final class StyleSurfacesSettingsActivity extends BaseFragment {
     }
     private void toggle(LinearLayout group, int label, BooleanSupplier getter, Consumer<Boolean> setter) {
         TextCheckCell row = new TextCheckCell(group.getContext(), resourceProvider);
-        row.setTextAndCheck(LocaleController.getString(label), getter.getAsBoolean(), true);
+        boolean supported = LiquidGlassStyle.isSupported();
+        row.setTextAndCheck(LocaleController.getString(label), supported && getter.getAsBoolean(), true);
+        if (!supported) {
+            row.setEnabled(false);
+            row.setAlpha(.55f);
+            row.setContentDescription(LocaleController.getString(label) + ". "
+                    + LocaleController.getString(R.string.FreezgramGlassRequiresAndroid13));
+            group.addView(row);
+            return;
+        }
         row.setBackground(Theme.getSelectorDrawable(false));
         row.setOnClickListener(v -> { setter.accept(!getter.getAsBoolean()); row.setChecked(getter.getAsBoolean()); changed = true; });
         group.addView(row);

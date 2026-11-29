@@ -72,6 +72,11 @@ public final class MessageSurfaceSettingsActivity extends BaseFragment {
         slider(context, optics, R.string.FreezgramPanelIntensity, 100, MessageSurfaceStyle.intensity(profile), setIntensity);
         Runnable visibility = () -> { controls.setVisibility(MessageSurfaceStyle.style(profile) == 0 ? View.GONE : View.VISIBLE); optics.setVisibility(MessageSurfaceStyle.style(profile) == 1 ? View.VISIBLE : View.GONE); };
         visibility.run();
+        if (!LiquidGlassStyle.isSupported()) {
+            selector.setTextAndValue(text(R.string.FreezgramMessageSurfaceStyle), text(R.string.FreezgramGlassRequiresAndroid13), false);
+            selector.setEnabled(false);
+            return;
+        }
         selector.setOnClickListener(v -> {
             AlertDialog.Builder builder = new AlertDialog.Builder(context); builder.setTitle(text(title));
             builder.setItems(names, (dialog, which) -> { setStyle.accept(which); changed = true; refresh.run(); visibility.run(); preview.refresh(); }); showDialog(builder.create());

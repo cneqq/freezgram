@@ -248,6 +248,8 @@ jobs:
               raise SystemExit('APK version code does not match this run.')
           if 'android.permission.REQUEST_INSTALL_PACKAGES' in manifest:
               raise SystemExit('APK installation permission must not be present.')
+          if "sdkVersion:'24'" not in manifest.splitlines():
+              raise SystemExit('The APK must support Android 7.0 (API 24).')
           if 'application-debuggable' in manifest:
               raise SystemExit('Release APK must not be debuggable.')
           expected_abis = {'arm64-v8a', 'x86_64'} if abi == 'universal' else {abi}

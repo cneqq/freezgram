@@ -61,6 +61,17 @@ public final class NavigationGlassSettingsActivity extends BaseFragment {
         });
         ScrollView scroll = StyleEditorUi.scroll(context, resourceProvider);
         LinearLayout content = StyleEditorUi.content(scroll);
+        final boolean glassSupported = LiquidGlassStyle.isSupported();
+        if (mode == SHARED && !glassSupported) {
+            TextView unavailable = new TextView(context);
+            unavailable.setText(text(R.string.FreezgramGlassRequiresAndroid13));
+            unavailable.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
+            unavailable.setTextSize(14);
+            unavailable.setPadding(dp(20), dp(16), dp(20), dp(16));
+            content.addView(unavailable);
+            fragmentView = scroll;
+            return scroll;
+        }
         preview = new GlassPreview(context);
         StyleEditorUi.preview(content, preview, mode == SHARED ? 420 : 240, resourceProvider);
         TextView info = new TextView(context);
@@ -131,7 +142,7 @@ public final class NavigationGlassSettingsActivity extends BaseFragment {
                 preview.invalidate();
             });
             navigationOptions.addView(glassSwitch);
-            glassSwitch.setVisibility(AppearanceConfig.iosMode() ? View.GONE : View.VISIBLE);
+            glassSwitch.setVisibility(glassSupported && !AppearanceConfig.iosMode() ? View.VISIBLE : View.GONE);
             width = slider(context, navigationOptions, R.string.FreezgramPanelWidth, 100,
                     AppearanceConfig.navigationPanelWidth(), value -> {
                         AppearanceConfig.navigationPanelWidth.setConfigInt(Math.max(80, value));
@@ -175,7 +186,7 @@ public final class NavigationGlassSettingsActivity extends BaseFragment {
                 AppearanceConfig.composerLiquidGlass.setConfigBool(!AppearanceConfig.composerLiquidGlass());
                 composerGlass.setChecked(AppearanceConfig.composerLiquidGlass()); geometryChanged = true; preview.invalidate();
             });
-            styleGroup.addView(composerGlass);
+            if (glassSupported) styleGroup.addView(composerGlass);
             composerContent = slider(context, geometry, R.string.FreezgramComposerContentInset, 32,
                     AppearanceConfig.composerContentInset(), value -> {
                         AppearanceConfig.composerContentInset.setConfigInt(value); geometryChanged = true; preview.invalidate();

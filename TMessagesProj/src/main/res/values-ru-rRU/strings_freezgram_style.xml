@@ -55,4 +55,5 @@
     <string name="FreezgramMiniAppSubtitle">мини-приложение</string>
     <string name="FreezgramProfileV2">ProfileV2</string>
     <string name="FreezgramProfileV2Info">Парящие пузыри с закреплёнными коллекционными подарками</string>
+    <string name="FreezgramGlassRequiresAndroid13">Требуется Android 13 или новее</string>
 </resources>

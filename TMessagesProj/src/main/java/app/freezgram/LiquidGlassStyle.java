@@ -73,8 +73,12 @@ public final class LiquidGlassStyle {
         drawable.setIntensity(refraction() / 100f);
     }
 
+    public static boolean isSupported() {
+        return Build.VERSION.SDK_INT >= 33;
+    }
+
     public static boolean canDrawGlass() {
-        return Build.VERSION.SDK_INT >= 33 && SharedConfig.chatBlurEnabled() && !LiteMode.isGlassPowerSaverApplied();
+        return isSupported() && SharedConfig.chatBlurEnabled() && !LiteMode.isGlassPowerSaverApplied();
     }
 
     public static BlurredBackgroundDrawable createSurface(BlurredBackgroundDrawableViewFactory factory,

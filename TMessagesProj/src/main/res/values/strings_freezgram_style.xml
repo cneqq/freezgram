@@ -54,4 +54,5 @@
     <string name="FreezgramResetProfileActions">Reset Profile Buttons</string>
     <string name="FreezgramProfileV2">ProfileV2</string>
     <string name="FreezgramProfileV2Info">Floating bubbles for pinned collectible gifts</string>
+    <string name="FreezgramGlassRequiresAndroid13">Requires Android 13 or later</string>
 </resources>

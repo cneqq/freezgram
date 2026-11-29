@@ -65,7 +65,7 @@ public final class ChatHeaderSettingsActivity extends BaseFragment {
             actionButtons.setChecked(enabled);
             changed = true;
         });
-        group.addView(actionButtons);
+        if (LiquidGlassStyle.isSupported()) group.addView(actionButtons);
         fragmentView = scroll;
         return scroll;
     }

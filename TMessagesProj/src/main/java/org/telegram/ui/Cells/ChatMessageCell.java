@@ -18840,7 +18840,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     void drawIosServicePill(Canvas canvas, RectF rect, float radius, boolean pressed) {
         final int textColor = getThemedColor(Theme.key_chat_serviceText);
         final boolean lightText = ColorUtils.calculateLuminance(textColor) > .5;
-        int color = ChatActionCell.iosServiceColor(lightText, isDark(), getThemedColor(Theme.key_chat_inBubble), .5f);
+        int color = app.freezgram.LiquidGlassStyle.iosChatServiceColor(lightText, isDark(), getThemedColor(Theme.key_chat_inBubble), .5f);
         if (pressed) {
             color = ColorUtils.blendARGB(color, textColor, .12f);
         }

@@ -290,8 +290,7 @@ public class UserInfoCell extends View implements NotificationCenter.Notificatio
         }
         if (!canvas.isHardwareAccelerated() || AndroidUtilities.makingGlobalBlurBitmap) return false;
         fullBounds.roundOut(serviceGlassBounds);
-        return serviceGlass.attach(this) && serviceGlass.draw(canvas, this, serviceGlassBounds, resourcesProvider,
-                16, app.freezgram.SmallElementsGlass::areServiceBubblesEnabled, true, true);
+        return serviceGlass.attach(this) && serviceGlass.drawChatService(canvas, this, serviceGlassBounds, resourcesProvider, 16);
     }
 
     @Override
@@ -309,8 +308,15 @@ public class UserInfoCell extends View implements NotificationCenter.Notificatio
         canvas.scale(s2, s2, fullBounds.centerX(), fullBounds.centerY());
         applyServiceShaderMatrix();
         boolean glass = drawServiceGlass(canvas);
-        final int textColor = glass ? Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider)
-                : Theme.isCompactMode(resourcesProvider) ? Theme.getColor(Theme.key_chat_compact_actionText, resourcesProvider) : Color.WHITE;
+        final boolean compact = Theme.isCompactMode(resourcesProvider);
+        final int textColor;
+        if (app.exteraless.appearance.AppearanceConfig.iosMode() && !compact) {
+            textColor = Theme.getColor(Theme.key_chat_serviceText, resourcesProvider);
+        } else if (glass) {
+            textColor = Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider);
+        } else {
+            textColor = compact ? Theme.getColor(Theme.key_chat_compact_actionText, resourcesProvider) : Color.WHITE;
+        }
         if (groupsArrowColor != textColor) {
             groupsArrow.setColorFilter(new PorterDuffColorFilter(groupsArrowColor = textColor, PorterDuff.Mode.SRC_IN));
         }

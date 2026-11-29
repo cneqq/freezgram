@@ -106,6 +106,15 @@ public final class LiveGlassBackdrop {
 
     public boolean draw(Canvas canvas, View owner, Rect bounds, Theme.ResourcesProvider provider,
             int radiusDp, BooleanSupplier enabled, boolean surface, boolean drawStroke) {
+        return draw(canvas, owner, bounds, provider, radiusDp, enabled, surface, drawStroke, false);
+    }
+
+    public boolean drawChatService(Canvas canvas, View owner, Rect bounds, Theme.ResourcesProvider provider, int radiusDp) {
+        return draw(canvas, owner, bounds, provider, radiusDp, SmallElementsGlass::areServiceBubblesEnabled, true, true, true);
+    }
+
+    private boolean draw(Canvas canvas, View owner, Rect bounds, Theme.ResourcesProvider provider,
+            int radiusDp, BooleanSupplier enabled, boolean surface, boolean drawStroke, boolean chatService) {
         if (scene == null || !canvas.isHardwareAccelerated() || AndroidUtilities.makingGlobalBlurBitmap || !enabled.getAsBoolean()) return false;
         // An overlay encountered while recording a source must not capture that source recursively.
         if (scene.input instanceof GlassSourceRenderNode node && node.inRecording()) return false;
@@ -113,7 +122,11 @@ public final class LiveGlassBackdrop {
         if (glass == null) {
             glass = scene.blurred.createDrawable(); glass.setCallback(owner);
             ((BlurredBackgroundDrawable) glass).setLiquidGlassEffectAllowed(true);
-            glass.setColorProvider(surface ? LiquidGlassStyle.surfaceColors(provider, enabled, drawStroke) : LiquidGlassStyle.colors(provider, enabled));
+            if (chatService) {
+                glass.setColorProvider(LiquidGlassStyle.chatServiceColors(provider));
+            } else {
+                glass.setColorProvider(surface ? LiquidGlassStyle.surfaceColors(provider, enabled, drawStroke) : LiquidGlassStyle.colors(provider, enabled));
+            }
         }
         glass.setSourceOffset(position.left + (panelBackground == null ? 0 : panelBackground.getSourceOffsetX()),
                 position.top + (panelBackground == null ? 0 : panelBackground.getSourceOffsetY()));

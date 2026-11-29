@@ -4,6 +4,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import android.os.Build;
 import android.view.View;
+import androidx.core.graphics.ColorUtils;
 import app.exteraless.appearance.AppearanceConfig;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LiteMode;
@@ -103,6 +104,29 @@ public final class LiquidGlassStyle {
     /** Popups need a visible surface behind labels even at 100% panel transparency. */
     public static BlurredBackgroundProvider surfaceColors(Theme.ResourcesProvider resourcesProvider, BooleanSupplier enabled) {
         return colors(resourcesProvider, enabled, true);
+    }
+
+    public static int iosChatServiceColor(boolean lightText, boolean dark, int bubbleColor, float position) {
+        final int start = lightText ? 0xff30232d : 0xfff4e9ef;
+        final int end = lightText ? 0xff202131 : 0xffe9e8f5;
+        final int tint = ColorUtils.blendARGB(start, end, position);
+        return ColorUtils.blendARGB(tint, bubbleColor | 0xff000000, dark == lightText ? .18f : 0f);
+    }
+
+    public static int iosChatServiceColor(Theme.ResourcesProvider provider, float position) {
+        final boolean lightText = ColorUtils.calculateLuminance(Theme.getColor(Theme.key_chat_serviceText, provider)) > .5;
+        final boolean dark = provider != null ? provider.isDark() : Theme.isCurrentThemeDark();
+        return iosChatServiceColor(lightText, dark, Theme.getColor(Theme.key_chat_inBubble, provider), position);
+    }
+
+    public static BlurredBackgroundProvider chatServiceColors(Theme.ResourcesProvider provider) {
+        if (!AppearanceConfig.iosMode() || Theme.isCompactMode(provider)) {
+            return surfaceColors(provider, SmallElementsGlass::areServiceBubblesEnabled);
+        }
+        return new BlurredBackgroundProviderBuilder(provider)
+                .setBackgroundColor((r, dark) -> Theme.multAlpha(iosChatServiceColor(r, .5f),
+                        SmallElementsGlass.areServiceBubblesEnabled() ? .90f : 1f))
+                .build();
     }
 
     public static BlurredBackgroundProvider surfaceColors(Theme.ResourcesProvider resourcesProvider, BooleanSupplier enabled, boolean drawStroke) {

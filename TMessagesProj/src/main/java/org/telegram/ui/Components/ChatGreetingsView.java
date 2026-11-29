@@ -11,6 +11,7 @@ import android.animation.ObjectAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
@@ -483,7 +484,7 @@ public class ChatGreetingsView extends LinearLayout implements Theme.Colorable {
     private boolean drawGreetingGlass(Canvas canvas) {
         if (glassFactory == null || !canvas.isHardwareAccelerated() || !app.freezgram.SmallElementsGlass.areServiceBubblesEnabled()) return false;
         if (glassBackground == null) {
-            glassBackground = glassFactory.create(this, app.freezgram.LiquidGlassStyle.surfaceColors(resourcesProvider, app.freezgram.SmallElementsGlass::areServiceBubblesEnabled));
+            glassBackground = glassFactory.create(this, app.freezgram.LiquidGlassStyle.chatServiceColors(resourcesProvider));
             glassBackground.setCallback(this);
         }
         glassBackground.setBounds(0, 0, getWidth(), getHeight()); glassBackground.setRadius(dp(16));
@@ -493,17 +494,23 @@ public class ChatGreetingsView extends LinearLayout implements Theme.Colorable {
     @Override protected boolean verifyDrawable(Drawable drawable) { return drawable == glassBackground || super.verifyDrawable(drawable); }
 
     private boolean disableBackground;
+    private final Paint iosBackgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     @Override
     protected void dispatchDraw(Canvas canvas) {
         if (!disableBackground && !drawGreetingGlass(canvas)) {
-            if (resourcesProvider != null) {
-                resourcesProvider.applyServiceShaderMatrix(getMeasuredWidth(), backgroundHeight, viewTranslationX, viewTop + dp(4));
+            if (app.exteraless.appearance.AppearanceConfig.iosMode() && !Theme.isCompactMode(resourcesProvider)) {
+                iosBackgroundPaint.setColor(app.freezgram.LiquidGlassStyle.iosChatServiceColor(resourcesProvider, .5f));
+                canvas.drawRoundRect(0, 0, getWidth(), getHeight(), dp(16), dp(16), iosBackgroundPaint);
             } else {
-                Theme.applyServiceShaderMatrix(getMeasuredWidth(), backgroundHeight, viewTranslationX, viewTop + dp(4));
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                canvas.drawRoundRect(0, 0, getWidth(), getHeight(), dp(16), dp(16), Theme.getThemePaint(Theme.key_paint_chatActionBackground, resourcesProvider));
+                if (resourcesProvider != null) {
+                    resourcesProvider.applyServiceShaderMatrix(getMeasuredWidth(), backgroundHeight, viewTranslationX, viewTop + dp(4));
+                } else {
+                    Theme.applyServiceShaderMatrix(getMeasuredWidth(), backgroundHeight, viewTranslationX, viewTop + dp(4));
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    canvas.drawRoundRect(0, 0, getWidth(), getHeight(), dp(16), dp(16), Theme.getThemePaint(Theme.key_paint_chatActionBackground, resourcesProvider));
+                }
             }
         }
         if (!wasDraw) {

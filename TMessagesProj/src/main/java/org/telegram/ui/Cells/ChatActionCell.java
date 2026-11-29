@@ -3600,7 +3600,7 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
         if (serviceGlass[slot] == null) {
             serviceGlass[slot] = gift ? serviceGlassFactory.withSource(app.freezgram.SmallElementsGlass.createGiftSource(serviceGlassFactory.getSource()))
                     .create(this, app.freezgram.GiftGlassStyle.colors(themeDelegate))
-                    : serviceGlassFactory.create(this, app.freezgram.LiquidGlassStyle.surfaceColors(themeDelegate, app.freezgram.SmallElementsGlass::areServiceBubblesEnabled));
+                    : serviceGlassFactory.create(this, app.freezgram.LiquidGlassStyle.chatServiceColors(themeDelegate));
             serviceGlass[slot].setCallback(this);
         }
         if (path != null) path.computeBounds(serviceGlassBounds, true); else serviceGlassBounds.set(rect);
@@ -3972,19 +3972,9 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
     private final Matrix iosServiceGradientMatrix = new Matrix();
     private int iosServiceColorStart, iosServiceColorEnd;
 
-    static int iosServiceColor(boolean lightText, boolean dark, int bubbleColor, float position) {
-        final int start = lightText ? 0xff30232d : 0xfff4e9ef;
-        final int end = lightText ? 0xff202131 : 0xffe9e8f5;
-        final int tint = ColorUtils.blendARGB(start, end, position);
-        return ColorUtils.blendARGB(tint, bubbleColor | 0xff000000, dark == lightText ? .18f : 0f);
-    }
-
     private Paint iosServiceFill(RectF bounds, float alpha) {
-        final boolean lightText = ColorUtils.calculateLuminance(getThemedColor(Theme.key_chat_serviceText)) > .5;
-        final boolean dark = themeDelegate != null ? themeDelegate.isDark() : Theme.isCurrentThemeDark();
-        final int base = getThemedColor(Theme.key_chat_inBubble) | 0xff000000;
-        final int start = iosServiceColor(lightText, dark, base, 0f);
-        final int end = iosServiceColor(lightText, dark, base, 1f);
+        final int start = app.freezgram.LiquidGlassStyle.iosChatServiceColor(themeDelegate, 0f);
+        final int end = app.freezgram.LiquidGlassStyle.iosChatServiceColor(themeDelegate, 1f);
         Shader shader = iosServicePaint.getShader();
         if (shader == null || start != iosServiceColorStart || end != iosServiceColorEnd) {
             iosServiceColorStart = start;

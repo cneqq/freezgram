@@ -47902,6 +47902,10 @@ public class ChatActivity extends BaseFragment implements
         private final HashMap<String, Drawable> currentDrawables = new HashMap<>();
         private final HashMap<String, Paint> currentPaints = new HashMap<>();
         private final Matrix actionMatrix = new Matrix();
+        private final Paint iosServiceBackground = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint iosServiceBackgroundSelected = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint iosServiceNoOverlay = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private int iosServiceBackgroundColor;
 
         private SparseIntArray currentColors = new SparseIntArray();
         private SparseIntArray animatingColors;
@@ -47959,6 +47963,7 @@ public class ChatActivity extends BaseFragment implements
         MessageDrawable animatingMessageMediaDrawable;
 
         ThemeDelegate() {
+            iosServiceNoOverlay.setColor(Color.TRANSPARENT);
             isDark = Theme.getActiveTheme().isDark();
             boolean setup = false;
             if (isThemeChangeAvailable(false)) {
@@ -48078,6 +48083,26 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public Paint getPaint(String paintKey) {
+            if (AppearanceConfig.iosMode() && !isCompactMode()) {
+                if (Theme.key_paint_chatActionBackgroundDarken.equals(paintKey)) {
+                    return iosServiceNoOverlay;
+                }
+                if (Theme.key_paint_chatActionBackground.equals(paintKey)
+                        || Theme.key_paint_chatActionBackgroundSelected.equals(paintKey)) {
+                    final int color = app.freezgram.LiquidGlassStyle.iosChatServiceColor(this, .5f);
+                    if (color != iosServiceBackgroundColor) {
+                        iosServiceBackgroundColor = color;
+                        iosServiceBackground.setColor(color);
+                        iosServiceBackgroundSelected.setColor(ColorUtils.blendARGB(color, getColor(Theme.key_chat_serviceText), .12f));
+                    }
+                    return Theme.key_paint_chatActionBackgroundSelected.equals(paintKey)
+                            ? iosServiceBackgroundSelected : iosServiceBackground;
+                }
+            }
+            return getOriginalPaint(paintKey);
+        }
+
+        private Paint getOriginalPaint(String paintKey) {
             return chatTheme != null || backgroundDrawable != null || ownCompactResources ? currentPaints.get(paintKey) : null;
         }
 
@@ -48518,8 +48543,8 @@ public class ChatActivity extends BaseFragment implements
                 useSourceShader = false;
             }
 
-            Paint actionBackgroundPaint = getPaint(Theme.key_paint_chatActionBackground);
-            Paint actionBackgroundSelectedPaint = getPaint(Theme.key_paint_chatActionBackgroundSelected);
+            Paint actionBackgroundPaint = getOriginalPaint(Theme.key_paint_chatActionBackground);
+            Paint actionBackgroundSelectedPaint = getOriginalPaint(Theme.key_paint_chatActionBackgroundSelected);
             Paint msgBackgroundSelectedPaint = getPaint(Theme.key_paint_chatMessageBackgroundSelected);
 
             if (actionBackgroundPaint != null) {
@@ -48595,16 +48620,17 @@ public class ChatActivity extends BaseFragment implements
             if (currentPaints.isEmpty()) {
                 return;
             }
-            Paint actionBackgroundPaint = getPaint(Theme.key_paint_chatActionBackground);
-            Paint actionBackgroundSelectedPaint = getPaint(Theme.key_paint_chatActionBackgroundSelected);
+            Paint actionBackgroundPaint = getOriginalPaint(Theme.key_paint_chatActionBackground);
+            Paint actionBackgroundSelectedPaint = getOriginalPaint(Theme.key_paint_chatActionBackgroundSelected);
             Paint msgBackgroundSelectedPaint = getPaint(Theme.key_paint_chatMessageBackgroundSelected);
 
             int serviceColor = currentServiceColor;
             final boolean compact = isCompactMode();
-            int serviceTextColor = drawServiceGradient ? 0xffffffff : getCurrentColor(compact ? Theme.key_chat_compact_actionText : Theme.key_chat_serviceText, true);
-            int serviceLinkColor = drawServiceGradient ? 0xffffffff : getCurrentColor(compact ? Theme.key_chat_compact_actionText : Theme.key_chat_serviceLink, true);
-            int serviceButtonColor = drawServiceGradient ? 0xffffffff : getCurrentColor(compact ? Theme.key_chat_compact_botButtonText : Theme.key_chat_serviceLink, true);
-            int serviceIconColor = drawServiceGradient ? 0xffffffff : getCurrentColor(compact ? Theme.key_chat_compact_actionIcon : Theme.key_chat_serviceIcon, true);
+            final boolean whiteOverWallpaper = drawServiceGradient && !AppearanceConfig.iosMode();
+            int serviceTextColor = whiteOverWallpaper ? 0xffffffff : getCurrentColor(compact ? Theme.key_chat_compact_actionText : Theme.key_chat_serviceText, true);
+            int serviceLinkColor = whiteOverWallpaper ? 0xffffffff : getCurrentColor(compact ? Theme.key_chat_compact_actionText : Theme.key_chat_serviceLink, true);
+            int serviceButtonColor = whiteOverWallpaper ? 0xffffffff : getCurrentColor(compact ? Theme.key_chat_compact_botButtonText : Theme.key_chat_serviceLink, true);
+            int serviceIconColor = whiteOverWallpaper ? 0xffffffff : getCurrentColor(compact ? Theme.key_chat_compact_actionIcon : Theme.key_chat_serviceIcon, true);
             if (progress != 1f) {
                 serviceColor = ColorUtils.blendARGB(startServiceColor, serviceColor, progress);
                 serviceTextColor = ColorUtils.blendARGB(startServiceTextColor, serviceTextColor, progress);

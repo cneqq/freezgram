@@ -386,6 +386,15 @@ object AppearanceConfig {
         return iosMode.Bool()
     }
 
+    @JvmField
+    val profileV2 = addConfig("FreezgramProfileV2", ConfigItem.configTypeBool, false)
+
+    @JvmStatic
+    fun profileV2(): Boolean {
+        ensureLoaded()
+        return profileV2.Bool()
+    }
+
     /** Широкая нижняя панель как в Telegram iOS. Уступает M3-панели, если включены обе. */
     @JvmField
     val iosNavigationBarStyle =

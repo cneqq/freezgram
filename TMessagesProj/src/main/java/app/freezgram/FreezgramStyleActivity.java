@@ -39,6 +39,7 @@ public final class FreezgramStyleActivity extends BaseNekoSettingsActivity {
         super.updateRows();
         addRow("interface");
         addRow("iosMode");
+        addRow("profileV2");
         addRow("navigation"); addRow("header"); addRow("composer"); addRow("chatList"); addRow("counters"); addRow("profileMusic"); addRow();
         addRow("chat"); addRow("messages"); addRow("messageDetails"); addRow("gifts"); addRow("surfaces"); addRow();
         addRow("effects"); addRow("glass"); addRow("dividers"); addRow("motion");
@@ -73,6 +74,13 @@ public final class FreezgramStyleActivity extends BaseNekoSettingsActivity {
             ((TextCheckCell) view).setChecked(enabled);
             effectsChanged = true;
             refreshRows();
+            return;
+        }
+        if (key.equals("profileV2")) {
+            boolean enabled = !AppearanceConfig.profileV2();
+            AppearanceConfig.profileV2.setConfigBool(enabled);
+            ((TextCheckCell) view).setChecked(enabled);
+            effectsChanged = true;
             return;
         }
         if (key.equals("profileMusic")) {
@@ -166,7 +174,7 @@ public final class FreezgramStyleActivity extends BaseNekoSettingsActivity {
             @Override public int getItemViewType(int position) {
                 String key = rowMapReverse.get(position);
                 if (key == null || key.isEmpty()) return TYPE_SHADOW;
-                if (key.equals("iosMode")) return TYPE_CHECK;
+                if (key.equals("iosMode") || key.equals("profileV2")) return TYPE_CHECK;
                 if (key.equals("motionFreezgram") || key.equals("motionStandard") || key.equals("snowOff") || key.equals("snowFlakes") || key.equals("snowDots")) return TYPE_RADIO;
                 return key.equals("interface") || key.equals("chat") || key.equals("effects") ? TYPE_HEADER : TYPE_SETTINGS;
             }
@@ -174,8 +182,11 @@ public final class FreezgramStyleActivity extends BaseNekoSettingsActivity {
                 String key = rowMapReverse.get(position);
                 if (getItemViewType(position) == TYPE_HEADER) ((HeaderCell) holder.itemView).setText(text(label(key)));
                 else if (getItemViewType(position) == TYPE_CHECK) {
-                    ((TextCheckCell) holder.itemView).setTextAndValueAndCheck(text(R.string.FreezgramIosMode),
-                            text(R.string.FreezgramIosModeInfo), AppearanceConfig.iosMode(), true, true);
+                    boolean profileV2 = key.equals("profileV2");
+                    ((TextCheckCell) holder.itemView).setTextAndValueAndCheck(
+                            text(profileV2 ? R.string.FreezgramProfileV2 : R.string.FreezgramIosMode),
+                            text(profileV2 ? R.string.FreezgramProfileV2Info : R.string.FreezgramIosModeInfo),
+                            profileV2 ? AppearanceConfig.profileV2() : AppearanceConfig.iosMode(), true, true);
                 }
                 else if (getItemViewType(position) == TYPE_RADIO) {
                     boolean snowEnabled = NekoConfig.actionBarDecoration.Int() == 1;

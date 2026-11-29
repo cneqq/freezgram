@@ -52,4 +52,6 @@
     <string name="FreezgramIosEditAutomationOff">Off</string>
     <string name="FreezgramChangeProfileAction">Change Button Action</string>
     <string name="FreezgramResetProfileActions">Reset Profile Buttons</string>
+    <string name="FreezgramProfileV2">ProfileV2</string>
+    <string name="FreezgramProfileV2Info">Floating bubbles for pinned collectible gifts</string>
 </resources>

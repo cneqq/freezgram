@@ -53,4 +53,6 @@
     <string name="FreezgramChangeProfileAction">Действие кнопки</string>
     <string name="FreezgramResetProfileActions">Сбросить кнопки профиля</string>
     <string name="FreezgramMiniAppSubtitle">мини-приложение</string>
+    <string name="FreezgramProfileV2">ProfileV2</string>
+    <string name="FreezgramProfileV2Info">Парящие пузыри с закреплёнными коллекционными подарками</string>
 </resources>

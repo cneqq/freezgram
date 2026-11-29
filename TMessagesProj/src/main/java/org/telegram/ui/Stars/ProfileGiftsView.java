@@ -8,12 +8,17 @@ import static org.telegram.ui.Stars.StarsController.findAttribute;
 import android.animation.TimeInterpolator;
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Path;
+import android.graphics.Region;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.os.SystemClock;
 import android.view.MotionEvent;
+import android.view.VelocityTracker;
+import android.view.ViewConfiguration;
 import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.LinearInterpolator;
@@ -21,6 +26,9 @@ import android.view.animation.LinearInterpolator;
 import androidx.annotation.NonNull;
 
 import org.telegram.messenger.AndroidUtilities;
+import app.exteraless.appearance.AppearanceConfig;
+
+import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.Utilities;
@@ -50,6 +58,10 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private boolean active = true;
     public void setActive(boolean f) {
         this.active = f;
+        if (!f) {
+            finishBubbleGesture();
+        }
+        invalidate();
     }
 
     public ProfileGiftsView(Context context, int currentAccount, long dialogId, @NonNull View avatarContainer, ProfileActivity.AvatarImageView avatarImage, Theme.ResourcesProvider resourcesProvider) {
@@ -142,6 +154,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
     @Override
     protected void onDetachedFromWindow() {
+        finishBubbleGesture();
+        lastBubbleFrame = 0;
         super.onDetachedFromWindow();
 
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.starUserGiftsLoaded);
@@ -168,6 +182,9 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         public final int color;
         public final String slug;
         private StarsReactionsSheet.Particles particles;
+        private float offsetX, offsetY, velocityX, velocityY;
+        private boolean behindAvatar;
+        private RadialGradient bubbleTint;
 
         public int position = -1;
 
@@ -176,7 +193,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             document = gift.getDocument();
             documentId = document == null ? 0 : document.id;
             final TL_stars.starGiftAttributeBackdrop backdrop = findAttribute(gift.attributes, TL_stars.starGiftAttributeBackdrop.class);
-            color = backdrop.center_color | 0xFF000000;
+            color = backdrop == null ? 0xff849ab8 : backdrop.center_color | 0xFF000000;
             slug = gift.slug;
             initParticles();
         }
@@ -216,6 +233,46 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             animatedFloat = b.animatedFloat;
             particles = b.particles;
             position = b.position;
+            offsetX = b.offsetX;
+            offsetY = b.offsetY;
+            velocityX = b.velocityX;
+            velocityY = b.velocityY;
+            bubbleTint = b.bubbleTint;
+        }
+
+        private void drawBubble(Canvas canvas, float cx, float cy, float scale, float alpha) {
+            final float radius = dpf2(20);
+            final float size = radius * scale;
+            bounds.set(cx - size, cy - size, cx + size, cy + size);
+            if (bubbleTint == null) {
+                bubbleTint = new RadialGradient(-radius * .26f, -radius * .33f, radius * 1.4f,
+                        new int[]{0x44ffffff, (color & 0xffffff) | 0x63000000, (color & 0xffffff) | 0xbf000000},
+                        new float[]{0f, .57f, 1f}, Shader.TileMode.CLAMP);
+            }
+            canvas.save();
+            canvas.translate(cx, cy);
+            canvas.scale(scale, scale);
+            bubblePaint.setShader(bubbleTint);
+            bubblePaint.setAlpha(Math.round(alpha * 255));
+            canvas.drawCircle(0, 0, radius, bubblePaint);
+            bubblePaint.setShader(null);
+
+            bubbleRimPaint.setAlpha(Math.round(alpha * 110));
+            canvas.drawCircle(0, 0, radius - dpf2(.6f), bubbleRimPaint);
+            bubbleRimPaint.setAlpha(Math.round(alpha * 170));
+            canvas.drawArc(-radius * .77f, -radius * .77f, radius * .77f, radius * .77f,
+                    205, 72, false, bubbleRimPaint);
+            drawEmoji(canvas, alpha);
+            canvas.restore();
+        }
+
+        private void drawEmoji(Canvas canvas, float alpha) {
+            if (emojiDrawable != null) {
+                final int size = dp(24);
+                emojiDrawable.setBounds(-size / 2, -size / 2, size / 2, size / 2);
+                emojiDrawable.setAlpha(Math.round(255 * alpha));
+                emojiDrawable.draw(canvas);
+            }
         }
 
         public void draw(
@@ -239,12 +296,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 gradientPaint.setAlpha((int) (0xFF * alpha * gradientAlpha));
                 canvas.drawRect(-gsz / 2.0f, -gsz / 2.0f, gsz / 2.0f, gsz / 2.0f, gradientPaint);
             }
-            if (emojiDrawable != null) {
-                final int sz = dp(24);
-                emojiDrawable.setBounds(-sz / 2, -sz / 2, sz / 2, sz / 2);
-                emojiDrawable.setAlpha((int) (0xFF * alpha));
-                emojiDrawable.draw(canvas);
-            }
+            drawEmoji(canvas, alpha);
             canvas.restore();
         }
     }
@@ -262,6 +314,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         }
 
         maxCount = MessagesController.getInstance(currentAccount).stargiftsPinnedToTopLimit;
+        finishBubbleGesture();
         oldGifts.clear();
         oldGifts.addAll(gifts);
         gifts.clear();
@@ -371,9 +424,84 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private final TimeInterpolator giftCollapseXInterpolator = new DecelerateInterpolator();
     private final TimeInterpolator giftCollapseYInterpolator = new LinearInterpolator();
 
+    private final Paint bubblePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint bubbleRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path avatarClip = new Path();
+    private long lastBubbleFrame;
+    private float orbitAngle;
+
+    private void drawBubbles(Canvas canvas) {
+        final long now = SystemClock.uptimeMillis();
+        final boolean animate = active && isShown() && !LiteMode.isPowerSaverApplied();
+        final float dt = animate && lastBubbleFrame != 0 ? Math.min(.032f, (now - lastBubbleFrame) / 1000f) : 0f;
+        lastBubbleFrame = animate ? now : 0;
+        orbitAngle = (orbitAngle + dt * .44f) % ((float) Math.PI * 2);
+        final float avatarWidth = avatarContainer.getWidth() * avatarContainer.getScaleX();
+        final float avatarHeight = avatarContainer.getHeight() * avatarContainer.getScaleY();
+        final float centerX = avatarContainer.getX() + avatarWidth / 2;
+        final float centerY = avatarContainer.getY() + avatarHeight / 2;
+        final float radiusX = Math.max(0, Math.min(Math.min(centerX, getWidth() - centerX) - dp(23),
+                avatarWidth * .52f + dp(25)));
+        final float radiusY = Math.min(dp(38), avatarHeight * .35f);
+        final float alpha = collapseProgress * (1f - expandProgress) * (1f - actionBarProgress)
+                * Utilities.clamp01((expandY - AndroidUtilities.statusBarHeight - ActionBar.getCurrentActionBarHeight()) / dp(50));
+        if (alpha <= .01f) return;
+        bubbleHitHeight = expandY;
+        bubbleRimPaint.setColor(0xffffffff);
+        bubbleRimPaint.setStyle(Paint.Style.STROKE);
+        bubbleRimPaint.setStrokeWidth(dpf2(1));
+        canvas.save();
+        canvas.clipRect(0, 0, getWidth(), expandY);
+        avatarClip.rewind();
+        avatarClip.addOval(centerX - avatarWidth / 2, centerY - avatarHeight / 2,
+                centerX + avatarWidth / 2, centerY + avatarHeight / 2, Path.Direction.CW);
+        for (int pass = 0; pass < 2; pass++) {
+            canvas.save();
+            if (pass == 0) {
+                canvas.clipPath(avatarClip, Region.Op.DIFFERENCE);
+            }
+            for (int i = 0; i < gifts.size(); i++) {
+                final Gift gift = gifts.get(i);
+                final float angle = orbitAngle + (float) ((i + .5) * Math.PI * 2 / gifts.size());
+                final float depth = (float) Math.sin(angle);
+                gift.behindAvatar = depth < 0 && gift != pressedGift;
+                if (gift.behindAvatar != (pass == 0)) continue;
+                if (gift != pressedGift) {
+                    if (!animate) {
+                        gift.offsetX = gift.offsetY = gift.velocityX = gift.velocityY = 0;
+                    } else {
+                        final float damping = (float) Math.exp(-10 * dt);
+                        gift.velocityX = (gift.velocityX - 65 * gift.offsetX * dt) * damping;
+                        gift.velocityY = (gift.velocityY - 65 * gift.offsetY * dt) * damping;
+                        gift.offsetX += gift.velocityX * dt;
+                        gift.offsetY += gift.velocityY * dt;
+                    }
+                }
+                final float enter = gift.animatedFloat.set(1f);
+                final float x = centerX + ((float) Math.cos(angle) * radiusX + gift.offsetX) * collapseProgress;
+                final float y = centerY + (depth * radiusY + gift.offsetY) * collapseProgress;
+                final float scale = (.87f + .15f * depth) * lerp(.55f, 1f, enter)
+                        * gift.bounce.getScale(.10f);
+                gift.drawBubble(canvas, x, y, scale, alpha * enter);
+            }
+            canvas.restore();
+        }
+        canvas.restore();
+        if (animate && alpha > .01f) postInvalidateOnAnimation();
+    }
+
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
-        if (gifts.isEmpty() || expandProgress >= 1.0f || collapseProgress <= 0f) return;
+        bubbleHitHeight = 0;
+        if (gifts.isEmpty() || expandProgress >= 1.0f || collapseProgress <= 0f) {
+            finishBubbleGesture();
+            lastBubbleFrame = 0;
+            return;
+        }
+        if (AppearanceConfig.profileV2()) {
+            drawBubbles(canvas);
+            return;
+        }
 
         final float realX = avatarContainer.getX();
         final float realY = avatarContainer.getY();
@@ -467,7 +595,25 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         canvas.restore();
     }
 
+    private float bubbleHitHeight;
+
     public Gift getGiftUnder(float x, float y) {
+        if (AppearanceConfig.profileV2()) {
+            if (y < 0 || y >= bubbleHitHeight || expandProgress >= 1f) return null;
+            for (int i = gifts.size() - 1; i >= 0; i--) {
+                final Gift gift = gifts.get(i);
+                if (!gift.behindAvatar && gift.bounds.contains(x, y)) return gift;
+            }
+            if (!avatarClip.isEmpty()) {
+                final float width = avatarContainer.getWidth() * avatarContainer.getScaleX();
+                final float height = avatarContainer.getHeight() * avatarContainer.getScaleY();
+                if (width > 0 && height > 0) {
+                    final float dx = 2 * (x - avatarContainer.getX()) / width - 1;
+                    final float dy = 2 * (y - avatarContainer.getY()) / height - 1;
+                    if (dx * dx + dy * dy < 1) return null;
+                }
+            }
+        }
         for (int i = 0; i < gifts.size(); ++i) {
             if (gifts.get(i).bounds.contains(x, y))
                 return gifts.get(i);
@@ -476,10 +622,71 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     }
 
     private Gift pressedGift;
+    private VelocityTracker bubbleVelocity;
+    private float downX, downY, initialOffsetX, initialOffsetY;
+    private boolean draggingBubble;
+
+    private boolean handleBubbleTouch(MotionEvent event) {
+        final int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            finishBubbleGesture();
+            pressedGift = getGiftUnder(event.getX(), event.getY());
+            if (pressedGift == null) return false;
+            pressedGift.bounce.setPressed(true);
+            initialOffsetX = pressedGift.offsetX;
+            initialOffsetY = pressedGift.offsetY;
+            downX = event.getX();
+            downY = event.getY();
+            bubbleVelocity = VelocityTracker.obtain();
+            bubbleVelocity.addMovement(event);
+            invalidate();
+            return true;
+        }
+        if (pressedGift == null || bubbleVelocity == null) return false;
+        bubbleVelocity.addMovement(event);
+        if (action == MotionEvent.ACTION_MOVE) {
+            final float dx = event.getX() - downX;
+            final float dy = event.getY() - downY;
+            if (!draggingBubble && Math.hypot(dx, dy) > ViewConfiguration.get(getContext()).getScaledTouchSlop()) {
+                draggingBubble = true;
+                getParent().requestDisallowInterceptTouchEvent(true);
+            }
+            if (draggingBubble) {
+                pressedGift.offsetX = Utilities.clamp(initialOffsetX + dx, dp(72), -dp(72));
+                pressedGift.offsetY = Utilities.clamp(initialOffsetY + dy, dp(52), -dp(52));
+            }
+        } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            final Gift gift = pressedGift;
+            final boolean click = action == MotionEvent.ACTION_UP && !draggingBubble;
+            if (action == MotionEvent.ACTION_UP && draggingBubble) {
+                bubbleVelocity.computeCurrentVelocity(1000, dp(800));
+                gift.velocityX = bubbleVelocity.getXVelocity();
+                gift.velocityY = bubbleVelocity.getYVelocity();
+            }
+            finishBubbleGesture();
+            if (click) onGiftClick(gift);
+        }
+        invalidate();
+        return true;
+    }
+
+    private void finishBubbleGesture() {
+        if (bubbleVelocity == null) return;
+        bubbleVelocity.recycle();
+        bubbleVelocity = null;
+        if (pressedGift != null) {
+            pressedGift.bounce.setPressed(false);
+            pressedGift = null;
+        }
+        if (draggingBubble && getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
+        draggingBubble = false;
+    }
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         if (!active) return false;
+        if (AppearanceConfig.profileV2()) return handleBubbleTouch(event);
+        finishBubbleGesture();
         final Gift hit = getGiftUnder(event.getX(), event.getY());
         if (event.getAction() == MotionEvent.ACTION_DOWN) {
             pressedGift = hit;

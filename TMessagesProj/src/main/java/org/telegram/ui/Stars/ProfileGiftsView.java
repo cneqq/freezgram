@@ -183,6 +183,11 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         private StarsReactionsSheet.Particles particles;
         private float offsetX, offsetY, velocityX, velocityY;
         private RadialGradient bubbleTint;
+        private final float[] glintX = new float[7];
+        private final float[] glintY = new float[7];
+        private final long[] glintTime = new long[7];
+        private int nextGlint;
+        private long lastGlint;
 
         public int position = -1;
 
@@ -238,6 +243,31 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             bubbleTint = b.bubbleTint;
         }
 
+        private void drawBubbleTrail(Canvas canvas, float x, float y, float scale, float alpha, long now) {
+            final float reflectionX = x - dpf2(17) * scale;
+            final float reflectionY = y - dpf2(16) * scale;
+            if (now - lastGlint >= 100) {
+                glintX[nextGlint] = reflectionX;
+                glintY[nextGlint] = reflectionY;
+                glintTime[nextGlint] = now;
+                nextGlint = (nextGlint + 1) % glintTime.length;
+                lastGlint = now;
+            }
+            for (int i = 0; i < glintTime.length; i++) {
+                final long age = now - glintTime[i];
+                if (glintTime[i] == 0 || age >= 700) continue;
+                final float fade = 1f - age / 700f;
+                final float distance = (float) Math.hypot(reflectionX - glintX[i], reflectionY - glintY[i]);
+                final float visibility = alpha * fade * Utilities.clamp01(distance / dpf2(5));
+                glintPaint.setColor(color);
+                glintPaint.setAlpha(Math.round(visibility * 70));
+                canvas.drawCircle(glintX[i], glintY[i], dpf2(4) * fade, glintPaint);
+                glintPaint.setColor(0xffffffff);
+                glintPaint.setAlpha(Math.round(visibility * 135));
+                canvas.drawCircle(glintX[i], glintY[i], dpf2(1.3f) * fade, glintPaint);
+            }
+        }
+
         private void drawBubble(Canvas canvas, float cx, float cy, float scale, float alpha, float phase) {
             final float radius = dpf2(23);
             buildBubbleOutline(radius, phase);
@@ -257,11 +287,15 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             canvas.drawPath(bubbleOutline, bubblePaint);
             bubblePaint.setShader(null);
 
-            bubbleRimPaint.setAlpha(Math.round(alpha * 110));
+            bubbleRimPaint.setAlpha(Math.round(alpha * 76));
             canvas.drawPath(bubbleOutline, bubbleRimPaint);
             bubbleRimPaint.setAlpha(Math.round(alpha * 170));
+            final float shimmer = 10f * (float) Math.sin(phase);
             canvas.drawArc(-radius * .77f, -radius * .77f, radius * .77f, radius * .77f,
-                    205, 72, false, bubbleRimPaint);
+                    210 + shimmer, 51, false, bubbleRimPaint);
+            bubbleRimPaint.setAlpha(Math.round(alpha * 95));
+            canvas.drawArc(-radius * .83f, -radius * .83f, radius * .83f, radius * .83f,
+                    22 + shimmer, 35, false, bubbleRimPaint);
             drawEmoji(canvas, alpha, dp(28));
             canvas.restore();
         }
@@ -425,6 +459,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
     private final Paint bubblePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint bubbleRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint glintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final int BUBBLE_POINTS = 24;
     private static final float FULL_TURN = (float) (Math.PI * 2);
     private final Path bubbleOutline = new Path();
@@ -456,9 +491,6 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private void drawBubbles(Canvas canvas) {
         final long now = SystemClock.uptimeMillis();
         final boolean animate = active && isShown() && !LiteMode.isPowerSaverApplied();
-        final float dt = animate && lastBubbleFrame != 0 ? Math.min(.032f, (now - lastBubbleFrame) / 1000f) : 0f;
-        lastBubbleFrame = animate ? now : 0;
-        bubblePhase = (bubblePhase + dt * 1.3f) % FULL_TURN;
         final float avatarWidth = avatarContainer.getWidth() * avatarContainer.getScaleX();
         final float avatarHeight = avatarContainer.getHeight() * avatarContainer.getScaleY();
         final float centerX = avatarContainer.getX() + avatarWidth / 2;
@@ -467,11 +499,18 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         final float radiusY = Math.min(dp(46), avatarHeight * .43f);
         final float alpha = collapseProgress * (1f - expandProgress) * (1f - actionBarProgress)
                 * Utilities.clamp01((expandY - AndroidUtilities.statusBarHeight - ActionBar.getCurrentActionBarHeight()) / dp(50));
-        if (alpha <= .01f) return;
+        if (alpha <= .01f) {
+            lastBubbleFrame = 0;
+            return;
+        }
+        final float dt = animate && lastBubbleFrame != 0 ? Math.min(.032f, (now - lastBubbleFrame) / 1000f) : 0f;
+        lastBubbleFrame = animate ? now : 0;
+        bubblePhase = (bubblePhase + dt * .40f) % FULL_TURN;
         bubbleHitHeight = expandY;
         bubbleRimPaint.setColor(0xffffffff);
         bubbleRimPaint.setStyle(Paint.Style.STROKE);
         bubbleRimPaint.setStrokeWidth(dpf2(1));
+        bubbleRimPaint.setStrokeCap(Paint.Cap.ROUND);
         canvas.save();
         canvas.clipRect(0, 0, getWidth(), expandY);
         final float damping = (float) Math.exp(-10 * dt);
@@ -480,18 +519,19 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             if (gifts.get(i) == pressedGift) {
                 pressedIndex = i;
             } else {
-                drawFloatingGift(canvas, i, centerX, centerY, radiusX, radiusY, alpha, dt, damping, animate);
+                drawFloatingGift(canvas, i, centerX, centerY, radiusX, radiusY, alpha, dt, damping, animate, now);
             }
         }
         if (pressedIndex >= 0) {
-            drawFloatingGift(canvas, pressedIndex, centerX, centerY, radiusX, radiusY, alpha, dt, damping, animate);
+            drawFloatingGift(canvas, pressedIndex, centerX, centerY, radiusX, radiusY, alpha, dt, damping, animate, now);
         }
         canvas.restore();
         if (animate) postInvalidateOnAnimation();
     }
 
     private void drawFloatingGift(Canvas canvas, int index, float centerX, float centerY,
-                                  float radiusX, float radiusY, float alpha, float dt, float damping, boolean animate) {
+                                  float radiusX, float radiusY, float alpha, float dt, float damping, boolean animate,
+                                  long now) {
         final Gift gift = gifts.get(index);
         if (gift != pressedGift) {
             if (!animate) {
@@ -508,13 +548,16 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         final float row = rowCount == 1 ? 0f : 2f * (index / 2) / (rowCount - 1) - 1f;
         final float phase = bubblePhase + index * 2.1f;
         final float dx = (side == 0 ? -1 : 1) * (radiusX - dp(9) * Math.abs(row))
-                + dpf2(3) * (float) Math.sin(phase);
-        final float dy = radiusY * row + dpf2(4) * (float) Math.cos(phase);
+                + dpf2(7) * (float) Math.sin(phase);
+        final float dy = radiusY * row + dpf2(8) * (float) Math.cos(phase);
         final float enter = gift.animatedFloat.set(1f);
         final float inset = Math.min(dpf2(27), getWidth() / 2f);
         final float x = Utilities.clamp(centerX + (dx + gift.offsetX) * collapseProgress, getWidth() - inset, inset);
         final float y = centerY + (dy + gift.offsetY) * collapseProgress;
         final float scale = lerp(.55f, 1f, enter) * gift.bounce.getScale(.10f);
+        if (animate) {
+            gift.drawBubbleTrail(canvas, x, y, scale, alpha * enter, now);
+        }
         gift.drawBubble(canvas, x, y, scale, alpha * enter, phase);
     }
 

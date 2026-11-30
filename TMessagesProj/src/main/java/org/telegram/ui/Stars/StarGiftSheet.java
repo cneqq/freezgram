@@ -3582,7 +3582,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         return "";
     }
 
-    private void addAttributeRow(TL_stars.StarGiftAttribute attr) {
+    private TableRow addAttributeRow(TL_stars.StarGiftAttribute attr) {
         int index;
         Class clazz;
         String name;
@@ -3598,7 +3598,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             index = 0;
             clazz = TL_stars.starGiftAttributeBackdrop.class;
             name = getString(R.string.Gift2AttributeBackdrop);
-        } else return;
+        } else return null;
         if (rolling || roller != null && roller.isRolling()) {
             TextViewRoll textView = new TextViewRoll(getContext(), resourcesProvider, this::showHint);
 
@@ -3615,6 +3615,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                 if (index == 1) roller.patternText = textView;
                 if (index == 2) roller.modelText = textView;
             }
+            return row;
         } else {
             final boolean[] loading = new boolean[1];
             final ButtonSpan.TextViewButtons[] textViewArr = new ButtonSpan.TextViewButtons[1];
@@ -3643,6 +3644,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             }
             row = tableView.addRow(name, attr.name, rarity, onClick, color[0]);
             textViewArr[0] = (ButtonSpan.TextViewButtons) ((TableView.TableRowContent) row.getChildAt(1)).getChildAt(0);
+            return row;
         }
     }
 
@@ -4745,9 +4747,20 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                 }
             }
         }
-        addAttributeRow(findAttribute(gift.attributes, TL_stars.starGiftAttributeModel.class));
+        final TL_stars.starGiftAttributeBackdrop backdropAttribute = findAttribute(gift.attributes, TL_stars.starGiftAttributeBackdrop.class);
+        final TableRow modelRow = addAttributeRow(modelAttribute);
         addAttributeRow(findAttribute(gift.attributes, TL_stars.starGiftAttributePattern.class));
-        addAttributeRow(findAttribute(gift.attributes, TL_stars.starGiftAttributeBackdrop.class));
+        final TableRow backdropRow = addAttributeRow(backdropAttribute);
+        final int floorSetting = app.exteraless.appearance.AppearanceConfig.giftMarketFloor();
+        final boolean showFloor = floorSetting != 0 && gift.gift_id != 0 && !refunded
+                && !rolling && (roller == null || !roller.isRolling());
+        final AmountUtils.Currency floorCurrency = floorSetting == 2 ? AmountUtils.Currency.TON : AmountUtils.Currency.STARS;
+        if (showFloor) {
+            app.freezgram.GiftMarketFloor.addToRow(modelRow, currentAccount, gift.gift_id,
+                    modelAttribute, floorCurrency, Theme.key_windowBackgroundWhiteGreenText, resourcesProvider);
+            app.freezgram.GiftMarketFloor.addToRow(backdropRow, currentAccount, gift.gift_id,
+                    backdropAttribute, floorCurrency, Theme.key_windowBackgroundWhiteBlueText, resourcesProvider);
+        }
         if (!refunded) {
             if (messageObject != null) {
                 if (!messageObjectRepolled) {
@@ -4769,12 +4782,20 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             } else {
                 tableView.addRow(getString(R.string.Gift2Quantity), formatPluralStringComma("Gift2QuantityIssued1", gift.availability_issued) + formatPluralStringComma("Gift2QuantityIssued2", gift.availability_total));
             }
+            TableRow valueRow = null;
             if (!TextUtils.isEmpty(gift.slug) && (gift.flags & 256) != 0) {
                 final String roundedValue = BillingController.getInstance().formatCurrency(gift.value_amount, gift.value_currency, BillingController.getInstance().getCurrencyExp(gift.value_currency), true);
                 final String value = BillingController.getInstance().formatCurrency(gift.value_amount, gift.value_currency);
-                tableView.addRow(getString(R.string.GiftValue2), "~" + roundedValue, getString(R.string.GiftValue2LearnMore), () -> {
+                valueRow = tableView.addRow(getString(R.string.GiftValue2), "~" + roundedValue, getString(R.string.GiftValue2LearnMore), () -> {
                     openValueStats(gift.gift_id, gift.title, getGiftName(), value, gift.getDocument(), gift.slug);
                 });
+            }
+            if (showFloor) {
+                if (valueRow == null) {
+                    valueRow = tableView.addRow(getString(R.string.FreezgramGiftFloorCollection), "");
+                }
+                app.freezgram.GiftMarketFloor.addToRow(valueRow, currentAccount, gift.gift_id,
+                        null, floorCurrency, Theme.key_text_RedRegular, resourcesProvider);
             }
         }
         final TL_stars.starGiftAttributeOriginalDetails details = findAttribute(gift.attributes, TL_stars.starGiftAttributeOriginalDetails.class);

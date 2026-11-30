@@ -55,4 +55,13 @@
     <string name="FreezgramProfileV2">ProfileV2</string>
     <string name="FreezgramProfileV2Info">Floating bubbles for pinned collectible gifts</string>
     <string name="FreezgramGlassRequiresAndroid13">Requires Android 13 or later</string>
+    <string name="FreezgramGiftFloor">Show gift floor prices</string>
+    <string name="FreezgramGiftFloorStars">Stars</string>
+    <string name="FreezgramGiftFloorGram">GRAM</string>
+    <string name="FreezgramGiftFloorCollection">Floor</string>
+    <string name="FreezgramGiftFloorLoading">Loading floor price</string>
+    <string name="FreezgramGiftFloorUnavailable">Floor price unavailable</string>
+    <string name="FreezgramGiftFloorNoOffers">No listings in this currency</string>
+    <string name="FreezgramGiftFloorEstimate">Lowest price found: %1$s</string>
+    <string name="FreezgramGiftFloorPrice">Floor price: %1$s</string>
 </resources>

@@ -56,4 +56,13 @@
     <string name="FreezgramProfileV2">ProfileV2</string>
     <string name="FreezgramProfileV2Info">Парящие пузыри с закреплёнными коллекционными подарками</string>
     <string name="FreezgramGlassRequiresAndroid13">Требуется Android 13 или новее</string>
+    <string name="FreezgramGiftFloor">Показывать флор</string>
+    <string name="FreezgramGiftFloorStars">Звёзды</string>
+    <string name="FreezgramGiftFloorGram">Грам</string>
+    <string name="FreezgramGiftFloorCollection">Флор</string>
+    <string name="FreezgramGiftFloorLoading">Загрузка флора</string>
+    <string name="FreezgramGiftFloorUnavailable">Флор недоступен</string>
+    <string name="FreezgramGiftFloorNoOffers">Нет лотов в этой валюте</string>
+    <string name="FreezgramGiftFloorEstimate">Минимальная найденная цена — %1$s</string>
+    <string name="FreezgramGiftFloorPrice">Флор — %1$s</string>
 </resources>

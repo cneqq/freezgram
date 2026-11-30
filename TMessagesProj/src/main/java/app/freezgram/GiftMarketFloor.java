@@ -1,0 +1,181 @@
+package app.freezgram;
+
+import android.content.Context;
+import android.os.SystemClock;
+import android.text.TextUtils;
+import android.util.LruCache;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.TableRow;
+import android.widget.TextView;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.R;
+import org.telegram.messenger.utils.tlutils.AmountUtils;
+import org.telegram.tgnet.ConnectionsManager;
+import org.telegram.tgnet.tl.TL_stars;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.TableView;
+
+public final class GiftMarketFloor extends TextView {
+    private static final int PAGE_SIZE = 100;
+    private static final int MAX_PAGES = 5;
+    private static final long CACHE_TTL_MS = 60_000;
+    private static final LruCache<String, Result> CACHE = new LruCache<>(96);
+
+    private static final class Result {
+        final long nanos;
+        final boolean approximate;
+        final long loadedAt = SystemClock.elapsedRealtime();
+
+        Result(long nanos, boolean approximate) {
+            this.nanos = nanos;
+            this.approximate = approximate;
+        }
+    }
+
+    private final int account;
+    private final long collectionId;
+    private final TL_stars.StarGiftAttributeId attribute;
+    private final AmountUtils.Currency currency;
+    private final String cacheKey;
+    private int requestId;
+    private int generation;
+    private long minimum;
+    private boolean loaded;
+
+    public static void addToRow(TableRow row, int account, long collectionId, TL_stars.StarGiftAttribute attr,
+                                AmountUtils.Currency currency, int colorKey, Theme.ResourcesProvider resourcesProvider) {
+        if (row == null || collectionId == 0) return;
+        TL_stars.StarGiftAttributeId attribute = null;
+        String key = account + ":" + collectionId + ":" + currency;
+        if (attr instanceof TL_stars.starGiftAttributeModel) {
+            TL_stars.starGiftAttributeModel model = (TL_stars.starGiftAttributeModel) attr;
+            if (model.document == null) return;
+            TL_stars.starGiftAttributeIdModel filter = new TL_stars.starGiftAttributeIdModel();
+            filter.document_id = model.document.id;
+            attribute = filter;
+            key += ":model:" + filter.document_id;
+        } else if (attr instanceof TL_stars.starGiftAttributeBackdrop) {
+            TL_stars.starGiftAttributeIdBackdrop filter = new TL_stars.starGiftAttributeIdBackdrop();
+            filter.backdrop_id = ((TL_stars.starGiftAttributeBackdrop) attr).backdrop_id;
+            attribute = filter;
+            key += ":backdrop:" + filter.backdrop_id;
+        } else if (attr != null) {
+            return;
+        }
+
+        TableView.TableRowContent cell = (TableView.TableRowContent) row.getChildAt(1);
+        View value = cell.getChildAt(0);
+        cell.removeView(value);
+        Context context = row.getContext();
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.HORIZONTAL);
+        content.setGravity(Gravity.CENTER_VERTICAL);
+        content.addView(value, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        GiftMarketFloor price = new GiftMarketFloor(context, account, collectionId, attribute, currency, key);
+        price.setTextColor(Theme.getColor(colorKey, resourcesProvider));
+        LinearLayout.LayoutParams priceParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        priceParams.setMarginStart(AndroidUtilities.dp(8));
+        content.addView(price, priceParams);
+        cell.addView(content, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+    }
+
+    private GiftMarketFloor(Context context, int account, long collectionId, TL_stars.StarGiftAttributeId attribute,
+                            AmountUtils.Currency currency, String cacheKey) {
+        super(context);
+        this.account = account;
+        this.collectionId = collectionId;
+        this.attribute = attribute;
+        this.currency = currency;
+        this.cacheKey = cacheKey;
+        setTextSize(12);
+        setMaxWidth(AndroidUtilities.dp(108));
+        setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        setText("\u2026");
+        setContentDescription(LocaleController.getString(R.string.FreezgramGiftFloorLoading));
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (loaded || requestId != 0) return;
+        Result cached = CACHE.get(cacheKey);
+        if (cached != null && SystemClock.elapsedRealtime() - cached.loadedAt < CACHE_TTL_MS) {
+            showResult(cached);
+        } else {
+            minimum = 0;
+            requestPage("", 1, ++generation);
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        ++generation;
+        if (requestId != 0) {
+            ConnectionsManager.getInstance(account).cancelRequest(requestId, true);
+            requestId = 0;
+        }
+        super.onDetachedFromWindow();
+    }
+
+    private void requestPage(String offset, int page, int requestGeneration) {
+        TL_stars.getResaleStarGifts req = new TL_stars.getResaleStarGifts();
+        req.gift_id = collectionId;
+        req.sort_by_price = true;
+        req.stars_only = currency == AmountUtils.Currency.STARS;
+        req.offset = offset;
+        req.limit = req.stars_only ? 1 : PAGE_SIZE;
+        if (attribute != null) {
+            req.flags |= 8;
+            req.attributes.add(attribute);
+        }
+        requestId = ConnectionsManager.getInstance(account).sendRequest(req, (response, error) ->
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (requestGeneration != generation) return;
+                    requestId = 0;
+                    if (!(response instanceof TL_stars.resaleStarGifts)) {
+                        showResult(minimum > 0 ? new Result(minimum, true) : null);
+                        return;
+                    }
+                    TL_stars.resaleStarGifts result = (TL_stars.resaleStarGifts) response;
+                    for (TL_stars.StarGift lot : result.gifts) {
+                        long nanos = lot.getResellAmount(currency).asNano();
+                        if (nanos > 0 && (minimum == 0 || nanos < minimum)) {
+                            minimum = nanos;
+                        }
+                    }
+                    // The server has a currency filter for Stars. Gram prices may be mixed with Stars.
+                    boolean complete = req.stars_only && minimum > 0 || TextUtils.isEmpty(result.next_offset);
+                    if (!complete && page < MAX_PAGES && !offset.equals(result.next_offset)) {
+                        requestPage(result.next_offset, page + 1, requestGeneration);
+                        return;
+                    }
+                    Result floor = new Result(minimum, !complete);
+                    CACHE.put(cacheKey, floor);
+                    showResult(floor);
+                }), ConnectionsManager.RequestFlagFailOnServerErrors);
+    }
+
+    private void showResult(Result result) {
+        loaded = true;
+        if (result == null || result.nanos == 0) {
+            setText("\u2014");
+            setContentDescription(LocaleController.getString(result == null || result.approximate
+                    ? R.string.FreezgramGiftFloorUnavailable : R.string.FreezgramGiftFloorNoOffers));
+            return;
+        }
+        String amount = AmountUtils.Amount.fromNano(result.nanos, currency).asFormatString(' ');
+        String price = (result.approximate ? "\u2248" : "") + amount
+                + (currency == AmountUtils.Currency.STARS ? "\u00a0\u2605" : "\u00a0GRAM");
+        setText(price);
+        setContentDescription(LocaleController.formatString(result.approximate
+                ? R.string.FreezgramGiftFloorEstimate : R.string.FreezgramGiftFloorPrice, price));
+    }
+}

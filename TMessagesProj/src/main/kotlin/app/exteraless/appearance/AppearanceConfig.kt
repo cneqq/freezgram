@@ -395,6 +395,15 @@ object AppearanceConfig {
         return profileV2.Bool()
     }
 
+    @JvmField
+    val giftMarketFloor = addConfig("FreezgramGiftMarketFloor", ConfigItem.configTypeInt, 0)
+
+    @JvmStatic
+    fun giftMarketFloor(): Int {
+        ensureLoaded()
+        return giftMarketFloor.Int().coerceIn(0, 2)
+    }
+
     /** Широкая нижняя панель как в Telegram iOS. Уступает M3-панели, если включены обе. */
     @JvmField
     val iosNavigationBarStyle =

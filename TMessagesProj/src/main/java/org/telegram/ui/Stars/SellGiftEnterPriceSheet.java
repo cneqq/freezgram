@@ -26,6 +26,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.utils.tlutils.AmountUtils;
+import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
@@ -53,6 +54,7 @@ public class SellGiftEnterPriceSheet extends BottomSheet {
     private final AmountUtils.Amount inputAmountMinTON;
     private final AmountUtils.Amount inputAmountMaxTON;
     private AmountUtils.Amount inputAmount;
+    private Runnable cancelFloorCheck;
 
     private static final int ERROR_FLAG_INCORRECT_INPUT = 1;
     private static final int ERROR_FLAG_AMOUNT_TOO_SMALL = 1 << 1;
@@ -66,6 +68,7 @@ public class SellGiftEnterPriceSheet extends BottomSheet {
         Theme.ResourcesProvider resourcesProvider,
         int currentAccount,
         AmountUtils.Amount startParams,
+        TL_stars.StarGift gift,
         Utilities.Callback<AmountUtils.Amount> callback
     ) {
         super(context, true, resourcesProvider);
@@ -176,9 +179,27 @@ public class SellGiftEnterPriceSheet extends BottomSheet {
             if (!buttonView.isEnabled() || buttonView.isLoading()) {
                 return;
             }
-            AndroidUtilities.hideKeyboard(starsCountEditField);
+            final AmountUtils.Amount price = inputAmount;
             buttonView.setLoading(true);
-            callback.run(inputAmount);
+            app.exteraless.appearance.AppearanceConfig.ensureLoaded();
+            if (gift == null || !app.exteraless.appearance.AppearanceConfig.giftFloorSaleProtection.Bool()) {
+                AndroidUtilities.hideKeyboard(starsCountEditField);
+                callback.run(price);
+                return;
+            }
+            cancelFloorCheck = app.freezgram.GiftMarketFloor.checkSale(currentAccount, gift.gift_id, gift.id, price, error -> {
+                cancelFloorCheck = null;
+                if (isDismissed()) return;
+                if (inputAmount.currency != price.currency || inputAmount.asNano() != price.asNano()) {
+                    buttonView.setLoading(false);
+                } else if (error != null) {
+                    buttonView.setLoading(false);
+                    starsCountEditHint.setText(error);
+                } else {
+                    AndroidUtilities.hideKeyboard(starsCountEditField);
+                    callback.run(price);
+                }
+            });
         });
 
         buttonView.setText(getString(R.string.ResellGiftButton), false);
@@ -228,6 +249,15 @@ public class SellGiftEnterPriceSheet extends BottomSheet {
         });
     }
 
+
+    @Override
+    public void onDismissAnimationStart() {
+        super.onDismissAnimationStart();
+        if (cancelFloorCheck != null) {
+            cancelFloorCheck.run();
+            cancelFloorCheck = null;
+        }
+    }
 
     private void setAmount(@Nullable AmountUtils.Amount amount, boolean updateEditField, boolean force, boolean animated) {
         AmountUtils.Amount oldAmount = inputAmount;

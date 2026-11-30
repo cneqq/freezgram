@@ -46,6 +46,9 @@ public final class FreezgramStyleActivity extends BaseNekoSettingsActivity {
         addRow("iosMode");
         addRow("profileV2");
         addRow(GIFT_MARKET_FLOOR_ROW);
+        addRow("giftFloorFrom");
+        addRow("giftFloorNeutralColor");
+        addRow("giftFloorSaleProtection");
         addRow("navigation"); addRow("header"); addRow("composer"); addRow("chatList"); addRow("counters"); addRow("profileMusic"); addRow();
         addRow("chat"); addRow("messages"); addRow("messageDetails"); addRow("gifts"); addRow("surfaces"); addRow();
         addRow("effects");
@@ -116,6 +119,21 @@ public final class FreezgramStyleActivity extends BaseNekoSettingsActivity {
                     }).create());
             return;
         }
+        if (key.equals("giftFloorFrom")) {
+            AppearanceConfig.giftFloorFrom.setConfigBool(!AppearanceConfig.giftFloorFrom.Bool());
+            refreshRows();
+            return;
+        }
+        if (key.equals("giftFloorNeutralColor")) {
+            AppearanceConfig.giftFloorNeutralColor.setConfigBool(!AppearanceConfig.giftFloorNeutralColor.Bool());
+            refreshRows();
+            return;
+        }
+        if (key.equals("giftFloorSaleProtection")) {
+            AppearanceConfig.giftFloorSaleProtection.setConfigBool(!AppearanceConfig.giftFloorSaleProtection.Bool());
+            refreshRows();
+            return;
+        }
         if (key.equals("motion")) { motionExpanded = !motionExpanded; refreshRows(); return; }
         if (key.equals("snow")) { snowExpanded = !snowExpanded; refreshRows(); return; }
         if (key.equals("motionFreezgram") || key.equals("motionStandard")) {
@@ -160,6 +178,9 @@ public final class FreezgramStyleActivity extends BaseNekoSettingsActivity {
             case "counters": return R.string.FreezgramUnreadCountersGlass;
             case "profileMusic": return R.string.OEProfileMusicDesign;
             case GIFT_MARKET_FLOOR_ROW: return R.string.FreezgramGiftFloor;
+            case "giftFloorFrom": return R.string.FreezgramGiftFloorFormat;
+            case "giftFloorNeutralColor": return R.string.FreezgramGiftFloorColor;
+            case "giftFloorSaleProtection": return R.string.FreezgramGiftFloorProtection;
             case "messageDetails": return R.string.FreezgramMessageDecorationsGlass;
             case "messages": return R.string.FreezgramMessageSurfaces;
             case "gifts": return R.string.FreezgramGiftGlassSettings;
@@ -183,6 +204,12 @@ public final class FreezgramStyleActivity extends BaseNekoSettingsActivity {
             case "profileMusic": return text(AppearanceConfig.profileMusicCard()
                     ? R.string.OEProfileMusicUseCard : R.string.OEProfileMusicUseOfficial);
             case GIFT_MARKET_FLOOR_ROW: return text(GIFT_MARKET_FLOOR_CHOICES[AppearanceConfig.giftMarketFloor()]);
+            case "giftFloorFrom": return text(AppearanceConfig.giftFloorFrom.Bool()
+                    ? R.string.FreezgramGiftFloorFromExample : R.string.FreezgramGiftFloorIconFormat);
+            case "giftFloorNeutralColor": return text(AppearanceConfig.giftFloorNeutralColor.Bool()
+                    ? R.string.FreezgramGiftFloorNeutral : R.string.FreezgramGiftFloorColored);
+            case "giftFloorSaleProtection": return text(AppearanceConfig.giftFloorSaleProtection.Bool()
+                    ? R.string.FreezgramStyleOn : R.string.FreezgramStyleOff);
             case "messages": return text(AppearanceConfig.sameMessageSurfaces() ? R.string.FreezgramStyleLinked : R.string.FreezgramStyleSeparate);
             case "gifts": return text(new int[]{R.string.FreezgramGiftCardOrdinary, R.string.FreezgramGiftCardGlass, R.string.FreezgramGiftCardSoft}[GiftGlassStyle.style()]);
             case "glass": return LiquidGlassStyle.isSupported()

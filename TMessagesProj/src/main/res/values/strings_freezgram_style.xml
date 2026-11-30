@@ -65,4 +65,15 @@
     <string name="FreezgramGiftFloorNoOffers">No listings in this currency</string>
     <string name="FreezgramGiftFloorEstimate">Lowest price found: %1$s</string>
     <string name="FreezgramGiftFloorPrice">Floor price: %1$s</string>
+    <string name="FreezgramGiftFloorFormat">Floor price format</string>
+    <string name="FreezgramGiftFloorFromExample">From 500</string>
+    <string name="FreezgramGiftFloorIconFormat">With currency</string>
+    <string name="FreezgramGiftFloorColor">Floor price color</string>
+    <string name="FreezgramGiftFloorNeutral">Table text</string>
+    <string name="FreezgramGiftFloorColored">Colored</string>
+    <string name="FreezgramGiftFloorProtection" formatted="false">Protect sales below 80% of floor</string>
+    <string name="FreezgramGiftFloorFromValue">from %1$s</string>
+    <string name="FreezgramGiftFloorCheckUnavailable">Could not verify the collection floor. Try again later.</string>
+    <string name="FreezgramGiftFloorSaleMinStars">The minimum listing price is %1$s stars.</string>
+    <string name="FreezgramGiftFloorSaleMinGram">The minimum listing price is %1$s GRAM.</string>
 </resources>

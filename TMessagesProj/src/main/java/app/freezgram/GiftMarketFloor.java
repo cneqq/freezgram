@@ -16,6 +16,7 @@ import android.widget.TextView;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.Utilities;
 import org.telegram.messenger.utils.tlutils.AmountUtils;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.tl.TL_stars;
@@ -23,6 +24,8 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.ColoredImageSpan;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.TableView;
+
+import app.exteraless.appearance.AppearanceConfig;
 
 public final class GiftMarketFloor extends TextView {
     private static final int PAGE_SIZE = 100;
@@ -46,9 +49,7 @@ public final class GiftMarketFloor extends TextView {
     private final TL_stars.StarGiftAttributeId attribute;
     private final AmountUtils.Currency currency;
     private final String cacheKey;
-    private int requestId;
-    private int generation;
-    private long minimum;
+    private Lookup lookup;
     private boolean loaded;
 
     public static void addToRow(TableRow row, int account, long collectionId, TL_stars.StarGiftAttribute attr,
@@ -86,7 +87,7 @@ public final class GiftMarketFloor extends TextView {
         content.addView(value, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         GiftMarketFloor price = new GiftMarketFloor(context, account, collectionId, attribute, currency, key);
-        price.setTextColor(color);
+        price.setTextColor(AppearanceConfig.giftFloorNeutralColor.Bool() ? value.getCurrentTextColor() : color);
         price.setTypeface(value.getTypeface());
         price.setTextSize(TypedValue.COMPLEX_UNIT_PX, value.getTextSize());
         LinearLayout.LayoutParams priceParams = new LinearLayout.LayoutParams(
@@ -113,62 +114,124 @@ public final class GiftMarketFloor extends TextView {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        if (loaded || requestId != 0) return;
+        if (loaded || lookup != null) return;
         Result cached = CACHE.get(cacheKey);
         if (cached != null && SystemClock.elapsedRealtime() - cached.loadedAt < CACHE_TTL_MS) {
             showResult(cached);
         } else {
-            minimum = 0;
-            requestPage("", 1, ++generation);
+            lookup = new Lookup(account, collectionId, attribute, currency, 0, result -> {
+                lookup = null;
+                if (result != null) CACHE.put(cacheKey, result);
+                showResult(result);
+            });
+            lookup.requestPage("", 1);
         }
     }
 
     @Override
     protected void onDetachedFromWindow() {
-        ++generation;
-        if (requestId != 0) {
-            ConnectionsManager.getInstance(account).cancelRequest(requestId, true);
-            requestId = 0;
+        if (lookup != null) {
+            lookup.cancel();
+            lookup = null;
         }
         super.onDetachedFromWindow();
     }
 
-    private void requestPage(String offset, int page, int requestGeneration) {
-        TL_stars.getResaleStarGifts req = new TL_stars.getResaleStarGifts();
-        req.gift_id = collectionId;
-        req.sort_by_price = true;
-        req.stars_only = currency == AmountUtils.Currency.STARS;
-        req.offset = offset;
-        req.limit = req.stars_only ? 1 : PAGE_SIZE;
-        if (attribute != null) {
-            req.flags |= 8;
-            req.attributes.add(attribute);
+    public static Runnable checkSale(int account, long collectionId, long giftId, AmountUtils.Amount price,
+                                     Utilities.Callback<CharSequence> callback) {
+        Lookup sale = new Lookup(account, collectionId, null, price.currency, giftId, result -> {
+            if (result == null || result.nanos == 0) {
+                callback.run(LocaleController.getString(R.string.FreezgramGiftFloorCheckUnavailable));
+                return;
+            }
+            // Round the 80% threshold up to the precision accepted by the price field.
+            long minimum = result.nanos - result.nanos / 5;
+            long step = price.currency == AmountUtils.Currency.STARS ? 1_000_000_000L : 10_000_000L;
+            if (price.asNano() >= minimum) {
+                callback.run(null);
+            } else if (result.approximate) {
+                callback.run(LocaleController.getString(R.string.FreezgramGiftFloorCheckUnavailable));
+            } else {
+                long roundedMinimum = ((minimum - 1) / step + 1) * step;
+                String amount = AmountUtils.Amount.fromNano(roundedMinimum, price.currency).asFormatString(' ');
+                callback.run(LocaleController.formatString(price.currency == AmountUtils.Currency.STARS
+                        ? R.string.FreezgramGiftFloorSaleMinStars : R.string.FreezgramGiftFloorSaleMinGram, amount));
+            }
+        });
+        if (collectionId == 0) {
+            AndroidUtilities.runOnUIThread(() -> sale.finish(null));
+        } else {
+            sale.requestPage("", 1);
         }
-        requestId = ConnectionsManager.getInstance(account).sendRequest(req, (response, error) ->
-                AndroidUtilities.runOnUIThread(() -> {
-                    if (requestGeneration != generation) return;
-                    requestId = 0;
-                    if (!(response instanceof TL_stars.resaleStarGifts)) {
-                        showResult(minimum > 0 ? new Result(minimum, true) : null);
-                        return;
-                    }
-                    TL_stars.resaleStarGifts result = (TL_stars.resaleStarGifts) response;
-                    for (TL_stars.StarGift lot : result.gifts) {
-                        long nanos = lot.getResellAmount(currency).asNano();
-                        if (nanos > 0 && (minimum == 0 || nanos < minimum)) {
-                            minimum = nanos;
+        return sale::cancel;
+    }
+
+    private static final class Lookup {
+        private final int account;
+        private final long collectionId;
+        private final TL_stars.StarGiftAttributeId attribute;
+        private final AmountUtils.Currency currency;
+        private final long excludedGiftId;
+        private final Utilities.Callback<Result> callback;
+        private int requestId;
+        private long minimum;
+        private boolean cancelled;
+
+        Lookup(int account, long collectionId, TL_stars.StarGiftAttributeId attribute, AmountUtils.Currency currency,
+               long excludedGiftId, Utilities.Callback<Result> callback) {
+            this.account = account;
+            this.collectionId = collectionId;
+            this.attribute = attribute;
+            this.currency = currency;
+            this.excludedGiftId = excludedGiftId;
+            this.callback = callback;
+        }
+
+        void cancel() {
+            cancelled = true;
+            if (requestId != 0) ConnectionsManager.getInstance(account).cancelRequest(requestId, true);
+        }
+
+        void finish(Result result) {
+            if (!cancelled) callback.run(result);
+        }
+
+        void requestPage(String offset, int page) {
+            TL_stars.getResaleStarGifts req = new TL_stars.getResaleStarGifts();
+            req.gift_id = collectionId;
+            req.sort_by_price = true;
+            req.stars_only = currency == AmountUtils.Currency.STARS;
+            req.offset = offset;
+            req.limit = req.stars_only ? (excludedGiftId == 0 ? 1 : 2) : PAGE_SIZE;
+            if (attribute != null) {
+                req.flags |= 8;
+                req.attributes.add(attribute);
+            }
+            requestId = ConnectionsManager.getInstance(account).sendRequest(req, (response, error) ->
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (cancelled) return;
+                        requestId = 0;
+                        if (!(response instanceof TL_stars.resaleStarGifts)) {
+                            finish(minimum > 0 ? new Result(minimum, true) : null);
+                            return;
                         }
-                    }
-                    // The server has a currency filter for Stars. Gram prices may be mixed with Stars.
-                    boolean complete = req.stars_only && minimum > 0 || TextUtils.isEmpty(result.next_offset);
-                    if (!complete && page < MAX_PAGES && !offset.equals(result.next_offset)) {
-                        requestPage(result.next_offset, page + 1, requestGeneration);
-                        return;
-                    }
-                    Result floor = new Result(minimum, !complete);
-                    CACHE.put(cacheKey, floor);
-                    showResult(floor);
-                }), ConnectionsManager.RequestFlagFailOnServerErrors);
+                        TL_stars.resaleStarGifts result = (TL_stars.resaleStarGifts) response;
+                        for (TL_stars.StarGift lot : result.gifts) {
+                            if (excludedGiftId != 0 && lot.id == excludedGiftId) continue;
+                            long nanos = lot.getResellAmount(currency).asNano();
+                            if (nanos > 0 && (minimum == 0 || nanos < minimum)) {
+                                minimum = nanos;
+                            }
+                        }
+                        // The server has a currency filter for Stars. Gram prices may be mixed with Stars.
+                        boolean complete = req.stars_only && minimum > 0 || TextUtils.isEmpty(result.next_offset);
+                        if (!complete && page < MAX_PAGES && !offset.equals(result.next_offset)) {
+                            requestPage(result.next_offset, page + 1);
+                            return;
+                        }
+                        finish(new Result(minimum, !complete));
+                    }), ConnectionsManager.RequestFlagFailOnServerErrors);
+        }
     }
 
     private void showResult(Result result) {
@@ -184,7 +247,10 @@ public final class GiftMarketFloor extends TextView {
         boolean stars = currency == AmountUtils.Currency.STARS;
         String price = number + "\u00a0" + LocaleController.getString(stars
                 ? R.string.FreezgramGiftFloorStars : R.string.FreezgramGiftFloorGram);
-        if (stars) {
+        if (AppearanceConfig.giftFloorFrom.Bool()) {
+            setText(LocaleController.formatString(R.string.FreezgramGiftFloorFromValue,
+                    stars ? number : number + "\u00a0GRAM"));
+        } else if (stars) {
             SpannableString display = new SpannableString(number + "\u00a0\ufffc");
             ColoredImageSpan icon = new ColoredImageSpan(R.drawable.star_small_inner, ColoredImageSpan.ALIGN_CENTER);
             icon.recolorDrawable = false;

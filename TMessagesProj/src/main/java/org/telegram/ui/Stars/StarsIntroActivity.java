@@ -5604,7 +5604,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
 
     public static BottomSheet showGiftResellPriceSheet(Context context, int currentAccount, @Nullable TL_stars.StarGift gift, @Nullable AmountUtils.Amount price, Utilities.Callback2<AmountUtils.Amount, Runnable> whenDone, Theme.ResourcesProvider resourcesProvider) {
         if (price == null) {
-            if (gift == null) {
+            if (gift == null || gift.resell_amount == null || gift.resell_amount.isEmpty()) {
                 price = AmountUtils.Amount.fromDecimal(
                     MessagesController.getInstance(currentAccount).config.starsStarGiftResaleAmountMin.get(),
                     AmountUtils.Currency.STARS
@@ -5617,7 +5617,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
         }
 
         SellGiftEnterPriceSheet[] sheets = new SellGiftEnterPriceSheet[1];
-        sheets[0] = new SellGiftEnterPriceSheet(context, resourcesProvider, currentAccount, price, (a) -> whenDone.run(a, () -> sheets[0].dismiss()));
+        sheets[0] = new SellGiftEnterPriceSheet(context, resourcesProvider, currentAccount, price, gift, (a) -> whenDone.run(a, () -> sheets[0].dismiss()));
         sheets[0].show();
         return sheets[0];
 

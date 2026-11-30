@@ -66,4 +66,15 @@
     <string name="FreezgramGiftFloorNoOffers">Нет лотов в этой валюте</string>
     <string name="FreezgramGiftFloorEstimate">Минимальная найденная цена — %1$s</string>
     <string name="FreezgramGiftFloorPrice">Флор — %1$s</string>
+    <string name="FreezgramGiftFloorFormat">Формат флора</string>
+    <string name="FreezgramGiftFloorFromExample">От 500</string>
+    <string name="FreezgramGiftFloorIconFormat">С валютой</string>
+    <string name="FreezgramGiftFloorColor">Цвет флора</string>
+    <string name="FreezgramGiftFloorNeutral">Как в таблице</string>
+    <string name="FreezgramGiftFloorColored">Цветной</string>
+    <string name="FreezgramGiftFloorProtection" formatted="false">Запрет продажи ниже 80% флора</string>
+    <string name="FreezgramGiftFloorFromValue">от %1$s</string>
+    <string name="FreezgramGiftFloorCheckUnavailable">Не удалось проверить флор коллекции. Попробуйте позже.</string>
+    <string name="FreezgramGiftFloorSaleMinStars">Минимальная цена в звёздах — %1$s.</string>
+    <string name="FreezgramGiftFloorSaleMinGram">Минимальная цена в грамах — %1$s.</string>
 </resources>

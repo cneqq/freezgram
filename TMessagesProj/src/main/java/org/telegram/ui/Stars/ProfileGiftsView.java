@@ -25,6 +25,7 @@ import android.view.animation.LinearInterpolator;
 import androidx.annotation.NonNull;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ImageReceiver;
 import app.exteraless.appearance.AppearanceConfig;
 
 import org.telegram.messenger.LiteMode;
@@ -183,6 +184,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         private StarsReactionsSheet.Particles particles;
         private float offsetX, offsetY, velocityX, velocityY;
         private RadialGradient bubbleTint;
+        private RadialGradient avatarTint;
+        private float avatarGlintX, avatarGlintY, avatarGlintAlpha;
         private final float[] glintX = new float[7];
         private final float[] glintY = new float[7];
         private final long[] glintTime = new long[7];
@@ -460,6 +463,10 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private final Paint bubblePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint bubbleRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint glintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint avatarGlintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF avatarGlintBounds = new RectF();
+    private final Path avatarGlintClip = new Path();
+    private boolean avatarGlintsVisible;
     private static final int BUBBLE_POINTS = 24;
     private static final float FULL_TURN = (float) (Math.PI * 2);
     private final Path bubbleOutline = new Path();
@@ -519,18 +526,18 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             if (gifts.get(i) == pressedGift) {
                 pressedIndex = i;
             } else {
-                drawFloatingGift(canvas, i, centerX, centerY, radiusX, radiusY, alpha, dt, damping, animate, now);
+                drawFloatingGift(canvas, i, centerX, centerY, radiusX, radiusY, avatarWidth / 2f, alpha, dt, damping, animate, now);
             }
         }
         if (pressedIndex >= 0) {
-            drawFloatingGift(canvas, pressedIndex, centerX, centerY, radiusX, radiusY, alpha, dt, damping, animate, now);
+            drawFloatingGift(canvas, pressedIndex, centerX, centerY, radiusX, radiusY, avatarWidth / 2f, alpha, dt, damping, animate, now);
         }
         canvas.restore();
         if (animate) postInvalidateOnAnimation();
     }
 
     private void drawFloatingGift(Canvas canvas, int index, float centerX, float centerY,
-                                  float radiusX, float radiusY, float alpha, float dt, float damping, boolean animate,
+                                  float radiusX, float radiusY, float avatarRadius, float alpha, float dt, float damping, boolean animate,
                                   long now) {
         final Gift gift = gifts.get(index);
         if (gift != pressedGift) {
@@ -555,24 +562,70 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         final float x = Utilities.clamp(centerX + (dx + gift.offsetX) * collapseProgress, getWidth() - inset, inset);
         final float y = centerY + (dy + gift.offsetY) * collapseProgress;
         final float scale = lerp(.55f, 1f, enter) * gift.bounce.getScale(.10f);
+        final float distance = (float) Math.hypot(x - centerX, y - centerY);
+        gift.avatarGlintAlpha = alpha * enter * Utilities.clamp01(1f - (distance - avatarRadius) / dpf2(47));
+        if (gift.avatarGlintAlpha > .01f && avatarRadius > 0) {
+            final float direction = Math.max(avatarRadius * .65f, distance);
+            gift.avatarGlintX = (x - centerX) / direction;
+            gift.avatarGlintY = (y - centerY) / direction;
+            avatarGlintsVisible = true;
+        }
         if (animate) {
             gift.drawBubbleTrail(canvas, x, y, scale, alpha * enter, now);
         }
         gift.drawBubble(canvas, x, y, scale, alpha * enter, phase);
     }
 
+    public void drawAvatarGlints(Canvas canvas) {
+        if (!avatarGlintsVisible || !AppearanceConfig.profileV2()) return;
+        final ImageReceiver image = avatarImage.getImageReceiver();
+        final float left = image.getImageX(), top = image.getImageY();
+        final float width = image.getImageWidth(), height = image.getImageHeight();
+        if (width <= 0 || height <= 0) return;
+        avatarGlintBounds.set(left, top, left + width, top + height);
+        avatarGlintClip.rewind();
+        final float corner = avatarImage.roundRadiusCollapse > 0
+                ? avatarImage.roundRadiusCollapse : Math.min(width, height) / 2f;
+        avatarGlintClip.addRoundRect(avatarGlintBounds, corner, corner, Path.Direction.CW);
+        final int save = canvas.save();
+        canvas.clipPath(avatarGlintClip);
+        final float glowRadius = Math.min(width, height) * .28f;
+        for (Gift gift : gifts) {
+            if (gift.avatarGlintAlpha <= .01f) continue;
+            if (gift.avatarTint == null) {
+                gift.avatarTint = new RadialGradient(0, 0, 1,
+                        new int[]{0xcaffffff, gift.color, gift.color & 0x00ffffff},
+                        new float[]{0, .38f, 1}, Shader.TileMode.CLAMP);
+            }
+            avatarGlintPaint.setShader(gift.avatarTint);
+            avatarGlintPaint.setAlpha(Math.round(gift.avatarGlintAlpha * 230));
+            final int glow = canvas.save();
+            canvas.translate(left + width * (.5f + gift.avatarGlintX * .46f),
+                    top + height * (.5f + gift.avatarGlintY * .46f));
+            canvas.scale(glowRadius, glowRadius);
+            canvas.drawCircle(0, 0, 1, avatarGlintPaint);
+            canvas.restoreToCount(glow);
+        }
+        canvas.restoreToCount(save);
+    }
+
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         bubbleHitHeight = 0;
+        final boolean hadAvatarGlints = avatarGlintsVisible;
+        avatarGlintsVisible = false;
         if (gifts.isEmpty() || expandProgress >= 1.0f || collapseProgress <= 0f) {
             finishBubbleGesture();
             lastBubbleFrame = 0;
+            if (hadAvatarGlints) avatarImage.invalidate();
             return;
         }
         if (AppearanceConfig.profileV2()) {
             drawBubbles(canvas);
+            if (hadAvatarGlints || avatarGlintsVisible) avatarImage.invalidate();
             return;
         }
+        if (hadAvatarGlints) avatarImage.invalidate();
 
         final float realX = avatarContainer.getX();
         final float realY = avatarContainer.getY();

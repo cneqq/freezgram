@@ -1573,7 +1573,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                 showTimeoutAlertAt(getContext(), true, canResellAt());
                 return;
             }
-            StarsIntroActivity.showGiftResellPriceSheet(getContext(), currentAccount, (price, done) -> {
+            StarsIntroActivity.showGiftResellPriceSheet(getContext(), currentAccount, gift, null, (price, done) -> {
                 final TL_stars.StarsAmount tlAmount = price.toTl();
                 final TL_stars.updateStarGiftPrice req = new TL_stars.updateStarGiftPrice();
                 req.stargift = getInputStarGift();

@@ -2,10 +2,12 @@ package app.freezgram;
 
 import android.content.Context;
 import android.os.SystemClock;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.TextUtils;
 import android.util.LruCache;
+import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TableRow;
@@ -18,6 +20,7 @@ import org.telegram.messenger.utils.tlutils.AmountUtils;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.ColoredImageSpan;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.TableView;
 
@@ -49,10 +52,11 @@ public final class GiftMarketFloor extends TextView {
     private boolean loaded;
 
     public static void addToRow(TableRow row, int account, long collectionId, TL_stars.StarGiftAttribute attr,
-                                AmountUtils.Currency currency, int colorKey, Theme.ResourcesProvider resourcesProvider) {
+                                AmountUtils.Currency currency, Theme.ResourcesProvider resourcesProvider) {
         if (row == null || collectionId == 0) return;
         TL_stars.StarGiftAttributeId attribute = null;
         String key = account + ":" + collectionId + ":" + currency;
+        int color = Theme.getColor(Theme.key_text_RedRegular, resourcesProvider);
         if (attr instanceof TL_stars.starGiftAttributeModel) {
             TL_stars.starGiftAttributeModel model = (TL_stars.starGiftAttributeModel) attr;
             if (model.document == null) return;
@@ -60,17 +64,20 @@ public final class GiftMarketFloor extends TextView {
             filter.document_id = model.document.id;
             attribute = filter;
             key += ":model:" + filter.document_id;
+            color = Theme.getColor(Theme.key_windowBackgroundWhiteGreenText, resourcesProvider);
         } else if (attr instanceof TL_stars.starGiftAttributeBackdrop) {
             TL_stars.starGiftAttributeIdBackdrop filter = new TL_stars.starGiftAttributeIdBackdrop();
             filter.backdrop_id = ((TL_stars.starGiftAttributeBackdrop) attr).backdrop_id;
             attribute = filter;
             key += ":backdrop:" + filter.backdrop_id;
+            boolean dark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+            color = dark ? 0xff62c8ef : 0xff007594;
         } else if (attr != null) {
             return;
         }
 
         TableView.TableRowContent cell = (TableView.TableRowContent) row.getChildAt(1);
-        View value = cell.getChildAt(0);
+        TextView value = (TextView) cell.getChildAt(0);
         cell.removeView(value);
         Context context = row.getContext();
         LinearLayout content = new LinearLayout(context);
@@ -79,7 +86,9 @@ public final class GiftMarketFloor extends TextView {
         content.addView(value, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         GiftMarketFloor price = new GiftMarketFloor(context, account, collectionId, attribute, currency, key);
-        price.setTextColor(Theme.getColor(colorKey, resourcesProvider));
+        price.setTextColor(color);
+        price.setTypeface(value.getTypeface());
+        price.setTextSize(TypedValue.COMPLEX_UNIT_PX, value.getTextSize());
         LinearLayout.LayoutParams priceParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         priceParams.setMarginStart(AndroidUtilities.dp(8));
@@ -95,7 +104,6 @@ public final class GiftMarketFloor extends TextView {
         this.attribute = attribute;
         this.currency = currency;
         this.cacheKey = cacheKey;
-        setTextSize(12);
         setMaxWidth(AndroidUtilities.dp(108));
         setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         setText("\u2026");
@@ -172,9 +180,20 @@ public final class GiftMarketFloor extends TextView {
             return;
         }
         String amount = AmountUtils.Amount.fromNano(result.nanos, currency).asFormatString(' ');
-        String price = (result.approximate ? "\u2248" : "") + amount
-                + (currency == AmountUtils.Currency.STARS ? "\u00a0\u2605" : "\u00a0GRAM");
-        setText(price);
+        String number = (result.approximate ? "\u2248" : "") + amount;
+        boolean stars = currency == AmountUtils.Currency.STARS;
+        String price = number + "\u00a0" + LocaleController.getString(stars
+                ? R.string.FreezgramGiftFloorStars : R.string.FreezgramGiftFloorGram);
+        if (stars) {
+            SpannableString display = new SpannableString(number + "\u00a0\ufffc");
+            ColoredImageSpan icon = new ColoredImageSpan(R.drawable.star_small_inner, ColoredImageSpan.ALIGN_CENTER);
+            icon.recolorDrawable = false;
+            icon.setSize(Math.round(getTextSize()));
+            display.setSpan(icon, display.length() - 1, display.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            setText(display);
+        } else {
+            setText(number + "\u00a0GRAM");
+        }
         setContentDescription(LocaleController.formatString(result.approximate
                 ? R.string.FreezgramGiftFloorEstimate : R.string.FreezgramGiftFloorPrice, price));
     }

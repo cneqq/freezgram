@@ -1162,6 +1162,8 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             .addIf(walletCollectible == null && canTransfer(), R.drawable.menu_transfer, getString(R.string.Gift2TransferOption), this::openTransfer)
             .addIf(walletCollectible != null, R.drawable.menu_transfer, getString(R.string.Gift2TransferOption), this::openWalletTransfer)
             .addIf(savedStarGift == null && getDialogId() != 0, R.drawable.msg_view_file, getString(R.string.Gift2ViewInProfile), this::openInProfile)
+            .addIf(giftUnique != null && giftUnique.gift_id != 0, R.drawable.msg_settings,
+                    getString(R.string.FreezgramGiftFloorSettings), this::openGiftFloorSettings)
             .addIf(canDelete(), R.drawable.msg_delete, getString(R.string.Gift2DeleteOption), true, this::deleteGift)
             .setDrawScrim(false)
             .setOnTopOfScrim()
@@ -1171,6 +1173,17 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             options.setMinWidth(212).animateFromAnchor();
         }
         showSimpleMenu(btn, options);
+    }
+
+    private void openGiftFloorSettings() {
+        final BaseFragment fragment = LaunchActivity.getSafeLastFragment();
+        if (fragment == null) return;
+        final app.freezgram.FreezgramStyleActivity styles = new app.freezgram.FreezgramStyleActivity();
+        dismiss();
+        if (fragment.presentFragment(styles)) {
+            AndroidUtilities.runOnUIThread(() -> styles.scrollToRow(
+                    app.freezgram.FreezgramStyleActivity.GIFT_MARKET_FLOOR_ROW, null));
+        }
     }
 
     private void showGiftOfferSheet() {
@@ -4749,17 +4762,17 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         }
         final TL_stars.starGiftAttributeBackdrop backdropAttribute = findAttribute(gift.attributes, TL_stars.starGiftAttributeBackdrop.class);
         final TableRow modelRow = addAttributeRow(modelAttribute);
-        addAttributeRow(findAttribute(gift.attributes, TL_stars.starGiftAttributePattern.class));
         final TableRow backdropRow = addAttributeRow(backdropAttribute);
+        addAttributeRow(findAttribute(gift.attributes, TL_stars.starGiftAttributePattern.class));
         final int floorSetting = app.exteraless.appearance.AppearanceConfig.giftMarketFloor();
         final boolean showFloor = floorSetting != 0 && gift.gift_id != 0 && !refunded
                 && !rolling && (roller == null || !roller.isRolling());
         final AmountUtils.Currency floorCurrency = floorSetting == 2 ? AmountUtils.Currency.TON : AmountUtils.Currency.STARS;
         if (showFloor) {
             app.freezgram.GiftMarketFloor.addToRow(modelRow, currentAccount, gift.gift_id,
-                    modelAttribute, floorCurrency, Theme.key_windowBackgroundWhiteGreenText, resourcesProvider);
+                    modelAttribute, floorCurrency, resourcesProvider);
             app.freezgram.GiftMarketFloor.addToRow(backdropRow, currentAccount, gift.gift_id,
-                    backdropAttribute, floorCurrency, Theme.key_windowBackgroundWhiteBlueText, resourcesProvider);
+                    backdropAttribute, floorCurrency, resourcesProvider);
         }
         if (!refunded) {
             if (messageObject != null) {
@@ -4795,7 +4808,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                     valueRow = tableView.addRow(getString(R.string.FreezgramGiftFloorCollection), "");
                 }
                 app.freezgram.GiftMarketFloor.addToRow(valueRow, currentAccount, gift.gift_id,
-                        null, floorCurrency, Theme.key_text_RedRegular, resourcesProvider);
+                        null, floorCurrency, resourcesProvider);
             }
         }
         final TL_stars.starGiftAttributeOriginalDetails details = findAttribute(gift.attributes, TL_stars.starGiftAttributeOriginalDetails.class);

@@ -6,6 +6,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import app.exteraless.appearance.AppearanceConfig;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
+import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Cells.TextCheckCell;
@@ -18,6 +19,10 @@ import tw.nekomimi.nekogram.ui.cells.HeaderCell;
 
 /** Single entry point; opening this list never changes the selected styles. */
 public final class FreezgramStyleActivity extends BaseNekoSettingsActivity {
+    public static final String GIFT_MARKET_FLOOR_ROW = "giftMarketFloor";
+    private static final int[] GIFT_MARKET_FLOOR_CHOICES = {
+            R.string.FreezgramStyleOff, R.string.FreezgramGiftFloorStars, R.string.FreezgramGiftFloorGram
+    };
     private boolean motionExpanded, snowExpanded, effectsChanged;
     @Override protected String getKey() { return "freezgram_style"; }
     @Override public View createView(Context context) {
@@ -40,6 +45,7 @@ public final class FreezgramStyleActivity extends BaseNekoSettingsActivity {
         addRow("interface");
         addRow("iosMode");
         addRow("profileV2");
+        addRow(GIFT_MARKET_FLOOR_ROW);
         addRow("navigation"); addRow("header"); addRow("composer"); addRow("chatList"); addRow("counters"); addRow("profileMusic"); addRow();
         addRow("chat"); addRow("messages"); addRow("messageDetails"); addRow("gifts"); addRow("surfaces"); addRow();
         addRow("effects");
@@ -84,6 +90,19 @@ public final class FreezgramStyleActivity extends BaseNekoSettingsActivity {
             AppearanceConfig.profileV2.setConfigBool(enabled);
             ((TextCheckCell) view).setChecked(enabled);
             effectsChanged = true;
+            return;
+        }
+        if (key.equals(GIFT_MARKET_FLOOR_ROW)) {
+            String[] choices = new String[GIFT_MARKET_FLOOR_CHOICES.length];
+            for (int i = 0; i < choices.length; i++) {
+                choices[i] = text(GIFT_MARKET_FLOOR_CHOICES[i]);
+            }
+            showDialog(new AlertDialog.Builder(getParentActivity())
+                    .setTitle(text(R.string.FreezgramGiftFloor))
+                    .setItems(choices, (dialog, index) -> {
+                        AppearanceConfig.giftMarketFloor.setConfigInt(index);
+                        refreshRows();
+                    }).create());
             return;
         }
         if (key.equals("profileMusic")) {
@@ -140,6 +159,7 @@ public final class FreezgramStyleActivity extends BaseNekoSettingsActivity {
             case "chatList": return R.string.FreezgramStyleChatList;
             case "counters": return R.string.FreezgramUnreadCountersGlass;
             case "profileMusic": return R.string.OEProfileMusicDesign;
+            case GIFT_MARKET_FLOOR_ROW: return R.string.FreezgramGiftFloor;
             case "messageDetails": return R.string.FreezgramMessageDecorationsGlass;
             case "messages": return R.string.FreezgramMessageSurfaces;
             case "gifts": return R.string.FreezgramGiftGlassSettings;
@@ -162,6 +182,7 @@ public final class FreezgramStyleActivity extends BaseNekoSettingsActivity {
             case "composer": return AppearanceConfig.chatComposerStyle() == 1 ? "iOS" : "Android";
             case "profileMusic": return text(AppearanceConfig.profileMusicCard()
                     ? R.string.OEProfileMusicUseCard : R.string.OEProfileMusicUseOfficial);
+            case GIFT_MARKET_FLOOR_ROW: return text(GIFT_MARKET_FLOOR_CHOICES[AppearanceConfig.giftMarketFloor()]);
             case "messages": return text(AppearanceConfig.sameMessageSurfaces() ? R.string.FreezgramStyleLinked : R.string.FreezgramStyleSeparate);
             case "gifts": return text(new int[]{R.string.FreezgramGiftCardOrdinary, R.string.FreezgramGiftCardGlass, R.string.FreezgramGiftCardSoft}[GiftGlassStyle.style()]);
             case "glass": return LiquidGlassStyle.isSupported()

@@ -35,7 +35,6 @@ public final class GiftGlassSettingsActivity extends BaseFragment {
         info.setText(LocaleController.getString(R.string.FreezgramStyleGiftInfo));
         info.setTextSize(14); info.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
         info.setPadding(dp(22), dp(12), dp(22), dp(12)); content.addView(info);
-        addMarketFloorSetting(context, content);
         LinearLayout settings = StyleEditorUi.section(content, R.string.FreezgramStyleAppearance, resourceProvider);
         TextSettingsCell style = new TextSettingsCell(context, resourceProvider);
         style.setBackground(Theme.getSelectorDrawable(false));
@@ -98,26 +97,6 @@ public final class GiftGlassSettingsActivity extends BaseFragment {
         fragmentView = scroll;
         return scroll;
     }
-    private void addMarketFloorSetting(Context context, LinearLayout content) {
-        String title = LocaleController.getString(R.string.FreezgramGiftFloor);
-        String[] choices = {
-                LocaleController.getString(R.string.FreezgramStyleOff),
-                LocaleController.getString(R.string.FreezgramGiftFloorStars),
-                LocaleController.getString(R.string.FreezgramGiftFloorGram)
-        };
-        TextSettingsCell cell = new TextSettingsCell(context, resourceProvider);
-        cell.setBackground(Theme.getSelectorDrawable(false));
-        cell.setTextAndValue(title, choices[AppearanceConfig.giftMarketFloor()], false);
-        StyleEditorUi.section(content, 0, resourceProvider).addView(cell);
-        cell.setOnClickListener(v -> showDialog(new AlertDialog.Builder(context)
-                .setTitle(title)
-                .setItems(choices, (dialog, index) -> {
-                    AppearanceConfig.giftMarketFloor.setConfigInt(index);
-                    cell.setTextAndValue(title, choices[index], false);
-                })
-                .create()));
-    }
-
     private String[] styleNames() {
         return new String[] {LocaleController.getString(R.string.FreezgramGiftCardOrdinary),
                 LocaleController.getString(R.string.FreezgramGiftCardGlass), LocaleController.getString(R.string.FreezgramGiftCardSoft)};

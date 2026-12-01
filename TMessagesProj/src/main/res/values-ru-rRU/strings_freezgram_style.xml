@@ -57,6 +57,8 @@
     <string name="FreezgramProfileV2Info">Парящие пузыри с закреплёнными коллекционными подарками</string>
     <string name="FreezgramGlassRequiresAndroid13">Требуется Android 13 или новее</string>
     <string name="FreezgramGiftFloor">Показывать флор</string>
+    <string name="FreezgramGiftPrices">Цены подарков</string>
+    <string name="FreezgramGiftFloorProtectionPreview">При флоре в 500 звёзд минимальная цена продажи — 400 звёзд.</string>
     <string name="FreezgramGiftFloorSettings">Настройки флора</string>
     <string name="FreezgramGiftFloorStars">Звёзды</string>
     <string name="FreezgramGiftFloorGram">Грам</string>

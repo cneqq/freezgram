@@ -56,6 +56,8 @@
     <string name="FreezgramProfileV2Info">Floating bubbles for pinned collectible gifts</string>
     <string name="FreezgramGlassRequiresAndroid13">Requires Android 13 or later</string>
     <string name="FreezgramGiftFloor">Show gift floor prices</string>
+    <string name="FreezgramGiftPrices">Gift prices</string>
+    <string name="FreezgramGiftFloorProtectionPreview">At a floor of 500 stars, the minimum listing price is 400 stars.</string>
     <string name="FreezgramGiftFloorSettings">Floor price settings</string>
     <string name="FreezgramGiftFloorStars">Stars</string>
     <string name="FreezgramGiftFloorGram">GRAM</string>

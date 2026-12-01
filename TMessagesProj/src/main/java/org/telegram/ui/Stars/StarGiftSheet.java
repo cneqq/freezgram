@@ -1178,12 +1178,8 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     private void openGiftFloorSettings() {
         final BaseFragment fragment = LaunchActivity.getSafeLastFragment();
         if (fragment == null) return;
-        final app.freezgram.FreezgramStyleActivity styles = new app.freezgram.FreezgramStyleActivity();
         dismiss();
-        if (fragment.presentFragment(styles)) {
-            AndroidUtilities.runOnUIThread(() -> styles.scrollToRow(
-                    app.freezgram.FreezgramStyleActivity.GIFT_MARKET_FLOOR_ROW, null));
-        }
+        fragment.presentFragment(new app.freezgram.GiftPriceSettingsActivity());
     }
 
     private void showGiftOfferSheet() {

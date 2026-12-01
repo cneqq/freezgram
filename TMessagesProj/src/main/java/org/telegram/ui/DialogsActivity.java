@@ -950,6 +950,26 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             canvas.drawRect(0, 0, getWidth(), headerBottom, iosChatListBackgroundPaint);
         }
 
+        private void drawIosChatListHeaderGap(Canvas canvas, ViewPage page, float headerBottom) {
+            final DialogsRecyclerView list = page.listView;
+            if (list == null || list.getVisibility() != View.VISIBLE) return;
+            final float listTop = page.getY() + list.getY();
+            float gapBottom = listTop + list.getPaddingTop() + scrollYOffset + storiesOverscroll;
+            if (gapBottom <= headerBottom) return;
+            // Folder tabs and the list use different insets. Cover the empty space up to the
+            // first visible row, including during folder switches and item animations.
+            for (int i = 0; i < list.getChildCount(); i++) {
+                final View row = list.getChildAt(i);
+                final float top = listTop + row.getY();
+                if (row.getVisibility() == View.VISIBLE && row.getAlpha() > 0f && top + row.getHeight() > headerBottom) {
+                    gapBottom = Math.min(gapBottom, top);
+                    if (gapBottom <= headerBottom) return;
+                }
+            }
+            final float left = page.getX() + list.getX();
+            canvas.drawRect(left, headerBottom, left + list.getWidth(), gapBottom, iosChatListBackgroundPaint);
+        }
+
         @Override
         protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
             if (child == blurredView) {
@@ -967,8 +987,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 canvas.save();
 
                 final boolean doNotClip = child == topPanelLayout || child == filterTabsView;
+                float clipTop = -getY() + getActionBarTop() + getActionBarFullHeight();
                 if (!doNotClip) {
-                    float clipTop = -getY() + getActionBarTop() + getActionBarFullHeight();
                     if (solidIosHeader) clipTop = Math.max(clipTop, iosChatListHeaderBottom);
                     canvas.clipRect(0, clipTop, getMeasuredWidth(), getMeasuredHeight());
                 }
@@ -980,6 +1000,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         canvas.translate((-dp(4)) * (1f - slideFragmentProgress), 0);
                         canvas.scale(s, s, 0, -getY() + scrollYOffset + getActionBarFullHeight());
                     }
+                }
+                if (solidIosHeader && child instanceof ViewPage) {
+                    drawIosChatListHeaderGap(canvas, (ViewPage) child, clipTop);
                 }
                 result = super.drawChild(canvas, child, drawingTime);
                 canvas.restore();

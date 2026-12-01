@@ -271,13 +271,13 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             }
         }
 
-        private void drawBubble(Canvas canvas, float cx, float cy, float scale, float alpha, float phase) {
+        private void drawBubble(Canvas canvas, float cx, float cy, float scale, float alpha, float phase, boolean effects) {
             final float radius = dpf2(23);
             buildBubbleOutline(radius, phase);
             bubbleOutline.computeBounds(bounds, true);
             bounds.set(cx + bounds.left * scale, cy + bounds.top * scale,
                     cx + bounds.right * scale, cy + bounds.bottom * scale);
-            if (bubbleTint == null) {
+            if (effects && bubbleTint == null) {
                 bubbleTint = new RadialGradient(-radius * .26f, -radius * .33f, radius * 1.4f,
                         new int[]{0x44ffffff, (color & 0xffffff) | 0x63000000, (color & 0xffffff) | 0xbf000000},
                         new float[]{0f, .57f, 1f}, Shader.TileMode.CLAMP);
@@ -285,20 +285,23 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             canvas.save();
             canvas.translate(cx, cy);
             canvas.scale(scale, scale);
-            bubblePaint.setShader(bubbleTint);
-            bubblePaint.setAlpha(Math.round(alpha * 255));
+            bubblePaint.setShader(effects ? bubbleTint : null);
+            bubblePaint.setColor(effects ? 0xffffffff : color);
+            bubblePaint.setAlpha(Math.round(alpha * (effects ? 255 : 96)));
             canvas.drawPath(bubbleOutline, bubblePaint);
             bubblePaint.setShader(null);
 
-            bubbleRimPaint.setAlpha(Math.round(alpha * 76));
+            bubbleRimPaint.setAlpha(Math.round(alpha * (effects ? 76 : 50)));
             canvas.drawPath(bubbleOutline, bubbleRimPaint);
-            bubbleRimPaint.setAlpha(Math.round(alpha * 170));
-            final float shimmer = 10f * (float) Math.sin(phase);
-            canvas.drawArc(-radius * .77f, -radius * .77f, radius * .77f, radius * .77f,
-                    210 + shimmer, 51, false, bubbleRimPaint);
-            bubbleRimPaint.setAlpha(Math.round(alpha * 95));
-            canvas.drawArc(-radius * .83f, -radius * .83f, radius * .83f, radius * .83f,
-                    22 + shimmer, 35, false, bubbleRimPaint);
+            if (effects) {
+                bubbleRimPaint.setAlpha(Math.round(alpha * 170));
+                final float shimmer = 10f * (float) Math.sin(phase);
+                canvas.drawArc(-radius * .77f, -radius * .77f, radius * .77f, radius * .77f,
+                        210 + shimmer, 51, false, bubbleRimPaint);
+                bubbleRimPaint.setAlpha(Math.round(alpha * 95));
+                canvas.drawArc(-radius * .83f, -radius * .83f, radius * .83f, radius * .83f,
+                        22 + shimmer, 35, false, bubbleRimPaint);
+            }
             drawEmoji(canvas, alpha, dp(28));
             canvas.restore();
         }
@@ -316,7 +319,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 float cx, float cy,
                 float ascale, float rotate,
                 float alpha,
-                float gradientAlpha
+                boolean effects
         ) {
             if (alpha <= 0.0f) return;
             final float gsz = dp(45);
@@ -326,11 +329,13 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             canvas.rotate(rotate);
             final float scale = ascale * bounce.getScale(0.1f);
             canvas.scale(scale, scale);
-            particles.process();
-            particles.draw(canvas, color, alpha);
-            if (gradientPaint != null) {
-                gradientPaint.setAlpha((int) (0xFF * alpha * gradientAlpha));
-                canvas.drawRect(-gsz / 2.0f, -gsz / 2.0f, gsz / 2.0f, gsz / 2.0f, gradientPaint);
+            if (effects) {
+                particles.process();
+                particles.draw(canvas, color, alpha);
+                if (gradientPaint != null) {
+                    gradientPaint.setAlpha((int) (0xFF * alpha));
+                    canvas.drawRect(-gsz / 2.0f, -gsz / 2.0f, gsz / 2.0f, gsz / 2.0f, gradientPaint);
+                }
             }
             drawEmoji(canvas, alpha, dp(24));
             canvas.restore();
@@ -495,7 +500,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         bubbleOutline.close();
     }
 
-    private void drawBubbles(Canvas canvas) {
+    private void drawBubbles(Canvas canvas, boolean effects) {
         final long now = SystemClock.uptimeMillis();
         final boolean animate = active && isShown() && !LiteMode.isPowerSaverApplied();
         final float avatarWidth = avatarContainer.getWidth() * avatarContainer.getScaleX();
@@ -526,11 +531,11 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             if (gifts.get(i) == pressedGift) {
                 pressedIndex = i;
             } else {
-                drawFloatingGift(canvas, i, centerX, centerY, radiusX, radiusY, avatarWidth / 2f, alpha, dt, damping, animate, now);
+                drawFloatingGift(canvas, i, centerX, centerY, radiusX, radiusY, avatarWidth / 2f, alpha, dt, damping, animate, effects, now);
             }
         }
         if (pressedIndex >= 0) {
-            drawFloatingGift(canvas, pressedIndex, centerX, centerY, radiusX, radiusY, avatarWidth / 2f, alpha, dt, damping, animate, now);
+            drawFloatingGift(canvas, pressedIndex, centerX, centerY, radiusX, radiusY, avatarWidth / 2f, alpha, dt, damping, animate, effects, now);
         }
         canvas.restore();
         if (animate) postInvalidateOnAnimation();
@@ -538,7 +543,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
     private void drawFloatingGift(Canvas canvas, int index, float centerX, float centerY,
                                   float radiusX, float radiusY, float avatarRadius, float alpha, float dt, float damping, boolean animate,
-                                  long now) {
+                                  boolean effects, long now) {
         final Gift gift = gifts.get(index);
         if (gift != pressedGift) {
             if (!animate) {
@@ -555,29 +560,33 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         final float row = rowCount == 1 ? 0f : 2f * (index / 2) / (rowCount - 1) - 1f;
         final float phase = bubblePhase + index * 2.1f;
         final float dx = (side == 0 ? -1 : 1) * (radiusX - dp(9) * Math.abs(row))
-                + dpf2(7) * (float) Math.sin(phase);
-        final float dy = radiusY * row + dpf2(8) * (float) Math.cos(phase);
+                + dpf2(effects ? 7 : 3) * (float) Math.sin(phase);
+        final float dy = radiusY * row + dpf2(effects ? 8 : 4) * (float) Math.cos(phase);
         final float enter = gift.animatedFloat.set(1f);
         final float inset = Math.min(dpf2(27), getWidth() / 2f);
         final float x = Utilities.clamp(centerX + (dx + gift.offsetX) * collapseProgress, getWidth() - inset, inset);
         final float y = centerY + (dy + gift.offsetY) * collapseProgress;
         final float scale = lerp(.55f, 1f, enter) * gift.bounce.getScale(.10f);
-        final float distance = (float) Math.hypot(x - centerX, y - centerY);
-        gift.avatarGlintAlpha = alpha * enter * Utilities.clamp01(1f - (distance - avatarRadius) / dpf2(47));
-        if (gift.avatarGlintAlpha > .01f && avatarRadius > 0) {
-            final float direction = Math.max(avatarRadius * .65f, distance);
-            gift.avatarGlintX = (x - centerX) / direction;
-            gift.avatarGlintY = (y - centerY) / direction;
-            avatarGlintsVisible = true;
+        if (effects) {
+            final float distance = (float) Math.hypot(x - centerX, y - centerY);
+            gift.avatarGlintAlpha = alpha * enter * Utilities.clamp01(1f - (distance - avatarRadius) / dpf2(47));
+            if (gift.avatarGlintAlpha > .01f && avatarRadius > 0) {
+                final float direction = Math.max(avatarRadius * .65f, distance);
+                gift.avatarGlintX = (x - centerX) / direction;
+                gift.avatarGlintY = (y - centerY) / direction;
+                avatarGlintsVisible = true;
+            }
+            if (animate) {
+                gift.drawBubbleTrail(canvas, x, y, scale, alpha * enter, now);
+            }
+        } else {
+            gift.avatarGlintAlpha = 0f;
         }
-        if (animate) {
-            gift.drawBubbleTrail(canvas, x, y, scale, alpha * enter, now);
-        }
-        gift.drawBubble(canvas, x, y, scale, alpha * enter, phase);
+        gift.drawBubble(canvas, x, y, scale, alpha * enter, effects ? phase : index * 2.1f, effects);
     }
 
     public void drawAvatarGlints(Canvas canvas) {
-        if (!avatarGlintsVisible || !AppearanceConfig.profileV2()) return;
+        if (!avatarGlintsVisible || !AppearanceConfig.profileV2() || !app.freezgram.LiquidGlassStyle.canDrawGlass()) return;
         final ImageReceiver image = avatarImage.getImageReceiver();
         final float left = image.getImageX(), top = image.getImageY();
         final float width = image.getImageWidth(), height = image.getImageHeight();
@@ -620,8 +629,9 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             if (hadAvatarGlints) avatarImage.invalidate();
             return;
         }
+        final boolean effects = app.freezgram.LiquidGlassStyle.canDrawGlass();
         if (AppearanceConfig.profileV2()) {
-            drawBubbles(canvas);
+            drawBubbles(canvas, effects);
             if (hadAvatarGlints || avatarGlintsVisible) avatarImage.invalidate();
             return;
         }
@@ -713,7 +723,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 scale = AndroidUtilities.lerp(scale / 2f, scale, collapse);
             }
 
-            gift.draw(canvas, gx, gy, scale, 0, alpha, 1f);
+            gift.draw(canvas, gx, gy, scale, 0, alpha, effects);
         }
 
         canvas.restore();

@@ -374,6 +374,10 @@ public class ProfileActionsView extends View {
             return;
         }
 
+        final boolean roundIosActions = usesRoundIosActions();
+        final boolean useIosGlass = roundIosActions && glassFactory != null
+                && app.freezgram.LiquidGlassStyle.canDrawGlass() && canvas.isHardwareAccelerated();
+        final int roundIosTint = !roundIosActions || useIosGlass ? iosActionTint : solidIosActionColor();
         for (int i = 0; i < c; i++) {
             Action action = actions.get(i);
             if (action.isDeleted) {
@@ -388,19 +392,18 @@ public class ProfileActionsView extends View {
                 continue;
             }
             final float halfEdge = Math.min(AndroidUtilities.rectTmp.width(), AndroidUtilities.rectTmp.height()) / 2f;
-            final float radius = usesRoundIosActions() ? halfEdge : iosLayout ? Math.min(r, halfEdge) : r;
+            final float radius = roundIosActions ? halfEdge : iosLayout ? Math.min(r, halfEdge) : r;
             final float alpha = action.getAlpha() * alphaFraction1;
-            if (usesRoundIosActions() && iosActionTint != 0) {
+            if (roundIosActions && iosActionTint != 0) {
                 iosActionBounds.set(AndroidUtilities.rectTmp);
-                if (glassFactory != null) {
+                if (useIosGlass) {
                     drawGlass(canvas, iosActionBounds, radius, alpha);
                 }
-                // Apply the tint over the sampled glass so a flat cover still shows the circular button.
-                final int tint = usesIosChatActions() && !app.freezgram.LiquidGlassStyle.canDrawGlass()
-                        ? ColorUtils.compositeColors(iosActionTint, iosCoverColor) : iosActionTint;
-                iosActionPaint.setColor(Theme.multAlpha(tint, alpha));
+                iosActionPaint.setColor(Theme.multAlpha(roundIosTint, alpha));
                 canvas.drawCircle(iosActionBounds.centerX(), iosActionBounds.centerY(), radius, iosActionPaint);
-                iosActionRim.draw(canvas, iosActionBounds, radius, iosCoverColor, alpha);
+                if (useIosGlass) {
+                    iosActionRim.draw(canvas, iosActionBounds, radius, iosCoverColor, alpha);
+                }
                 continue;
             }
             if (glassFactory != null) {
@@ -431,6 +434,12 @@ public class ProfileActionsView extends View {
                 drawAction(canvas, actions.get(i), fraction, alphaFraction2);
             }
         }
+    }
+
+    private int solidIosActionColor() {
+        return ColorUtils.calculateLuminance(iosCoverColor) < .035
+                ? ColorUtils.blendARGB(iosCoverColor, Color.WHITE, .11f)
+                : ProfileButtonsGlass.iosSolidTint(iosCoverColor);
     }
 
     public void stopLoading(int key) {

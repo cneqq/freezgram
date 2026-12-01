@@ -59,6 +59,7 @@
     <string name="FreezgramGiftFloorSettings">Floor price settings</string>
     <string name="FreezgramGiftFloorStars">Stars</string>
     <string name="FreezgramGiftFloorGram">GRAM</string>
+    <string name="FreezgramGiftFloorBoth">GRAM and Stars</string>
     <string name="FreezgramGiftFloorCollection">Floor</string>
     <string name="FreezgramGiftFloorLoading">Loading floor price</string>
     <string name="FreezgramGiftFloorUnavailable">Floor price unavailable</string>

@@ -398,10 +398,14 @@ object AppearanceConfig {
     @JvmField
     val giftMarketFloor = addConfig("FreezgramGiftMarketFloor", ConfigItem.configTypeInt, 0)
 
+    const val GIFT_FLOOR_STARS = 1
+    const val GIFT_FLOOR_GRAM = 2
+    const val GIFT_FLOOR_BOTH = 3
+
     @JvmStatic
     fun giftMarketFloor(): Int {
         ensureLoaded()
-        return giftMarketFloor.Int().coerceIn(0, 2)
+        return giftMarketFloor.Int().coerceIn(0, GIFT_FLOOR_BOTH)
     }
 
     @JvmField

@@ -8,6 +8,7 @@ import android.text.TextUtils;
 import android.util.LruCache;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TableRow;
@@ -53,10 +54,10 @@ public final class GiftMarketFloor extends TextView {
     private boolean loaded;
 
     public static void addToRow(TableRow row, int account, long collectionId, TL_stars.StarGiftAttribute attr,
-                                AmountUtils.Currency currency, Theme.ResourcesProvider resourcesProvider) {
-        if (row == null || collectionId == 0) return;
+                                int mode, Theme.ResourcesProvider resourcesProvider) {
+        if (row == null || collectionId == 0 || mode == 0) return;
         TL_stars.StarGiftAttributeId attribute = null;
-        String key = account + ":" + collectionId + ":" + currency;
+        String key = account + ":" + collectionId;
         int color = Theme.getColor(Theme.key_text_RedRegular, resourcesProvider);
         if (attr instanceof TL_stars.starGiftAttributeModel) {
             TL_stars.starGiftAttributeModel model = (TL_stars.starGiftAttributeModel) attr;
@@ -82,19 +83,44 @@ public final class GiftMarketFloor extends TextView {
         cell.removeView(value);
         Context context = row.getContext();
         LinearLayout content = new LinearLayout(context);
-        content.setOrientation(LinearLayout.HORIZONTAL);
-        content.setGravity(Gravity.CENTER_VERTICAL);
-        content.addView(value, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout prices = content;
+        if (mode == AppearanceConfig.GIFT_FLOOR_BOTH) {
+            content.setOrientation(LinearLayout.VERTICAL);
+            content.addView(value, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            prices = new LinearLayout(context);
+            prices.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+            prices.setGravity(Gravity.CENTER_VERTICAL);
+            content.addView(prices, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT,
+                    Gravity.END, 0, 3, 0, 0));
+        } else {
+            content.setGravity(Gravity.CENTER_VERTICAL);
+            content.addView(value, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
 
-        GiftMarketFloor price = new GiftMarketFloor(context, account, collectionId, attribute, currency, key);
-        price.setTextColor(AppearanceConfig.giftFloorNeutralColor.Bool() ? value.getCurrentTextColor() : color);
+        final int textColor = AppearanceConfig.giftFloorNeutralColor.Bool() ? value.getCurrentTextColor() : color;
+        if ((mode & AppearanceConfig.GIFT_FLOOR_GRAM) != 0) {
+            addPrice(prices, value, account, collectionId, attribute, AmountUtils.Currency.TON, key, textColor);
+        }
+        if ((mode & AppearanceConfig.GIFT_FLOOR_STARS) != 0) {
+            addPrice(prices, value, account, collectionId, attribute, AmountUtils.Currency.STARS, key, textColor);
+        }
+        cell.addView(content, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+    }
+
+    private static void addPrice(LinearLayout prices, TextView value, int account, long collectionId,
+                                 TL_stars.StarGiftAttributeId attribute, AmountUtils.Currency currency,
+                                 String key, int color) {
+        GiftMarketFloor price = new GiftMarketFloor(prices.getContext(), account, collectionId, attribute, currency,
+                key + ":" + currency);
+        price.setTextColor(color);
         price.setTypeface(value.getTypeface());
         price.setTextSize(TypedValue.COMPLEX_UNIT_PX, value.getTextSize());
         LinearLayout.LayoutParams priceParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        priceParams.setMarginStart(AndroidUtilities.dp(8));
-        content.addView(price, priceParams);
-        cell.addView(content, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        if (prices.getChildCount() > 0) {
+            priceParams.setMarginStart(AndroidUtilities.dp(8));
+        }
+        prices.addView(price, priceParams);
     }
 
     private GiftMarketFloor(Context context, int account, long collectionId, TL_stars.StarGiftAttributeId attribute,
@@ -247,18 +273,18 @@ public final class GiftMarketFloor extends TextView {
         boolean stars = currency == AmountUtils.Currency.STARS;
         String price = number + "\u00a0" + LocaleController.getString(stars
                 ? R.string.FreezgramGiftFloorStars : R.string.FreezgramGiftFloorGram);
-        if (AppearanceConfig.giftFloorFrom.Bool()) {
-            setText(LocaleController.formatString(R.string.FreezgramGiftFloorFromValue,
-                    stars ? number : number + "\u00a0GRAM"));
-        } else if (stars) {
-            SpannableString display = new SpannableString(number + "\u00a0\ufffc");
-            ColoredImageSpan icon = new ColoredImageSpan(R.drawable.star_small_inner, ColoredImageSpan.ALIGN_CENTER);
+        boolean from = AppearanceConfig.giftFloorFrom.Bool();
+        String displayAmount = from ? LocaleController.formatString(R.string.FreezgramGiftFloorFromValue, number) : number;
+        if (stars && from) {
+            setText(displayAmount);
+        } else {
+            SpannableString display = new SpannableString(displayAmount + "\u00a0\ufffc");
+            int iconRes = stars ? R.drawable.star_small_inner : R.drawable.mini_gram_72;
+            ColoredImageSpan icon = new ColoredImageSpan(iconRes, ColoredImageSpan.ALIGN_CENTER);
             icon.recolorDrawable = false;
             icon.setSize(Math.round(getTextSize()));
             display.setSpan(icon, display.length() - 1, display.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             setText(display);
-        } else {
-            setText(number + "\u00a0GRAM");
         }
         setContentDescription(LocaleController.formatString(result.approximate
                 ? R.string.FreezgramGiftFloorEstimate : R.string.FreezgramGiftFloorPrice, price));

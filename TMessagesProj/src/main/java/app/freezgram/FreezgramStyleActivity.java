@@ -21,7 +21,8 @@ import tw.nekomimi.nekogram.ui.cells.HeaderCell;
 public final class FreezgramStyleActivity extends BaseNekoSettingsActivity {
     public static final String GIFT_MARKET_FLOOR_ROW = "giftMarketFloor";
     private static final int[] GIFT_MARKET_FLOOR_CHOICES = {
-            R.string.FreezgramStyleOff, R.string.FreezgramGiftFloorStars, R.string.FreezgramGiftFloorGram
+            R.string.FreezgramStyleOff, R.string.FreezgramGiftFloorStars, R.string.FreezgramGiftFloorGram,
+            R.string.FreezgramGiftFloorBoth
     };
     private boolean motionExpanded, snowExpanded, effectsChanged;
     @Override protected String getKey() { return "freezgram_style"; }

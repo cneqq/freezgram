@@ -4767,12 +4767,11 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         final int floorSetting = app.exteraless.appearance.AppearanceConfig.giftMarketFloor();
         final boolean showFloor = floorSetting != 0 && gift.gift_id != 0 && !refunded
                 && !rolling && (roller == null || !roller.isRolling());
-        final AmountUtils.Currency floorCurrency = floorSetting == 2 ? AmountUtils.Currency.TON : AmountUtils.Currency.STARS;
         if (showFloor) {
             app.freezgram.GiftMarketFloor.addToRow(modelRow, currentAccount, gift.gift_id,
-                    modelAttribute, floorCurrency, resourcesProvider);
+                    modelAttribute, floorSetting, resourcesProvider);
             app.freezgram.GiftMarketFloor.addToRow(backdropRow, currentAccount, gift.gift_id,
-                    backdropAttribute, floorCurrency, resourcesProvider);
+                    backdropAttribute, floorSetting, resourcesProvider);
         }
         if (!refunded) {
             if (messageObject != null) {
@@ -4808,7 +4807,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                     valueRow = tableView.addRow(getString(R.string.FreezgramGiftFloorCollection), "");
                 }
                 app.freezgram.GiftMarketFloor.addToRow(valueRow, currentAccount, gift.gift_id,
-                        null, floorCurrency, resourcesProvider);
+                        null, floorSetting, resourcesProvider);
             }
         }
         final TL_stars.starGiftAttributeOriginalDetails details = findAttribute(gift.attributes, TL_stars.starGiftAttributeOriginalDetails.class);

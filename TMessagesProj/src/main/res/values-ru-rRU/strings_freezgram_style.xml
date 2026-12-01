@@ -60,6 +60,7 @@
     <string name="FreezgramGiftFloorSettings">Настройки флора</string>
     <string name="FreezgramGiftFloorStars">Звёзды</string>
     <string name="FreezgramGiftFloorGram">Грам</string>
+    <string name="FreezgramGiftFloorBoth">Грам и звёзды</string>
     <string name="FreezgramGiftFloorCollection">Флор</string>
     <string name="FreezgramGiftFloorLoading">Загрузка флора</string>
     <string name="FreezgramGiftFloorUnavailable">Флор недоступен</string>

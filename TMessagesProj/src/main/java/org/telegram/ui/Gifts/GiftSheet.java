@@ -292,10 +292,8 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
             iosCatalogTitle.setEllipsize(TextUtils.TruncateAt.END);
             iosCatalogTitle.setOnClickListener(openProfile);
             topView.addView(iosCatalogTitle, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 86, 0, 86, 0));
-            topView.addView(balanceView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.END | Gravity.CENTER_VERTICAL, 8, 0, 8, 0));
         } else {
             iosCatalogTitle = null;
-            topView.addView(balanceView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.RIGHT | Gravity.TOP, 0, -3, -10, 0));
         }
 
         final LinearLayout bottomView = new LinearLayout(context);

@@ -1163,17 +1163,21 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
      * the rows dismissing it pour it back into the button. Without the button laid out, as a popup.
      */
     public void showSimpleMenu(View button, ItemOptions options) {
-        if (!tryShowSimpleMenu(button, options)) {
+        showSimpleMenu(button, options, false);
+    }
+
+    public void showSimpleMenu(View button, ItemOptions options, boolean down) {
+        if (!tryShowSimpleMenu(button, options, down)) {
             options.show();
         }
     }
 
     protected void bindSimpleMenuAnchor(View button) {
         button.setTag(R.id.freezgram_anchor_menu_presenter,
-                (ItemOptions.AnchorMenuPresenter) options -> tryShowSimpleMenu(button, options));
+                (ItemOptions.AnchorMenuPresenter) options -> tryShowSimpleMenu(button, options, false));
     }
 
-    private boolean tryShowSimpleMenu(View button, ItemOptions options) {
+    private boolean tryShowSimpleMenu(View button, ItemOptions options, boolean down) {
         if (!(options.getLayout() instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout)
                 || !button.isLaidOut() || !container.isAttachedToWindow()) {
             return false;
@@ -1183,6 +1187,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
             simpleButtonMenuHost = new SimpleButtonMenuHost(overlay, simpleMenuGlass, resourcesProvider);
         }
         simpleButtonMenuHost.setButton(button);
+        simpleButtonMenuHost.setMenuDown(down);
         return options.showInOverlay(overlay, simpleButtonMenuHost);
     }
 

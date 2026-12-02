@@ -1154,6 +1154,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     /* * */
 
     public interface TabFragmentDelegate {
+        default void onParentTabAppear() {
+        }
+
         default boolean canParentTabsSlide(MotionEvent ev, boolean forward) {
             return false;
         }

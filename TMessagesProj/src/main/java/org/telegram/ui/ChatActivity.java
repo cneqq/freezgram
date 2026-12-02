@@ -41822,6 +41822,7 @@ public class ChatActivity extends BaseFragment implements
             }
             MediaController.getInstance().cleanupPlayer(true, true, false, playingObject.equals(message));
         }
+        final boolean opened;
         MessageObject.GroupedMessages feedGroup = isFeedSearch() ? getValidGroupedMessage(message) : null;
         if (feedGroup != null && (message.isVideo() || message.type == MessageObject.TYPE_PHOTO)) {
             PhotoViewer.getInstance().setParentChatActivity(ChatActivity.this);
@@ -41833,7 +41834,7 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
             int index = album.indexOf(message);
-            PhotoViewer.getInstance().openPhoto(album, index < 0 ? 0 : index, 0, 0, 0, photoViewerProvider);
+            opened = PhotoViewer.getInstance().openPhoto(album, index < 0 ? 0 : index, 0, 0, 0, photoViewerProvider);
         } else if (chatMode == MODE_SCHEDULED && (message.isVideo() || message.type == MessageObject.TYPE_PHOTO)) {
             PhotoViewer.getInstance().setParentChatActivity(ChatActivity.this);
             ArrayList<MessageObject> arrayList = new ArrayList<>();

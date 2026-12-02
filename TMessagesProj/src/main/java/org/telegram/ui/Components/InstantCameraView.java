@@ -140,7 +140,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
 
     private int currentAccount = UserConfig.selectedAccount;
     private InstantViewCameraContainer cameraContainer;
-    private Delegate delegate;
+    private InstantCameraViewBase.Delegate delegate;
     private Paint paint;
     private RectF rect;
     private final FlashViews.ImageViewInvertable switchCameraButton;
@@ -302,7 +302,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
 
 
     @SuppressLint("ClickableViewAccessibility")
-    public InstantCameraView(Context context, Delegate delegate, Theme.ResourcesProvider resourcesProvider, boolean isNewDesign) {
+    public InstantCameraView(Context context, InstantCameraViewBase.Delegate delegate, Theme.ResourcesProvider resourcesProvider, boolean isNewDesign) {
         super(context);
         buttonsSizePx = dp(isNewDesign ? 24 : 28);
 
@@ -1027,10 +1027,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
             animatorSet.removeAllListeners();
             animatorSet.cancel();
         }
-        PipRoundVideoView pipRoundVideoView = PipRoundVideoView.getInstance();
-        if (pipRoundVideoView != null) {
-            pipRoundVideoView.showTemporary(!open);
-        }
+        MediaController.getInstance().setRoundPipHidden(open);
         if (open && !opened) {
             cameraContainer.setTranslationX(0);
             textureOverlayView.setTranslationX(0);

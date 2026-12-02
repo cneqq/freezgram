@@ -9287,6 +9287,11 @@ public class Theme {
         } else {
             previousPhase = 0;
         }
+        synchronized (wallpaperLock) {
+            wallpaper = null;
+            themedWallpaper = null;
+            ++wallpaperGeneration;
+        }
         loadWallpaper(async);
     }
 
@@ -9345,7 +9350,7 @@ public class Theme {
         TLRPC.Document finalWallpaperDocument = wallpaperDocument;
         if (async) {
             Utilities.themeQueue.postRunnable(wallpaperLoadTask = () -> {
-                Drawable drawable = loadWallpaperInternal(overrideWallpaper, patternSlug, intensity, wallpaperMotion, finalWallpaperDocument, defaultTheme);
+                Drawable drawable = loadWallpaperInternal(overrideWallpaper, patternSlug, intensity, wallpaperMotion, finalWallpaperDocument, defaultTheme, generation);
                 AndroidUtilities.runOnUIThread(() -> {
                     wallpaperLoadTask = null;
                     createCommonChatResources();
@@ -9357,7 +9362,7 @@ public class Theme {
                 });
             });
         } else {
-            Drawable drawable = loadWallpaperInternal(overrideWallpaper, patternSlug, intensity, wallpaperMotion, finalWallpaperDocument, defaultTheme);
+            Drawable drawable = loadWallpaperInternal(overrideWallpaper, patternSlug, intensity, wallpaperMotion, finalWallpaperDocument, defaultTheme, generation);
             createCommonChatResources();
             if (!disallowChangeServiceMessageColor) {
                 applyChatServiceMessageColor(null, null, drawable);
@@ -9367,7 +9372,7 @@ public class Theme {
         }
     }
 
-    private static Drawable loadWallpaperInternal(OverrideWallpaperInfo overrideWallpaper, String patternSlug, int intensity, boolean wallpaperMotion, TLRPC.Document finalWallpaperDocument, boolean defaultTheme) {
+    private static Drawable loadWallpaperInternal(OverrideWallpaperInfo overrideWallpaper, String patternSlug, int intensity, boolean wallpaperMotion, TLRPC.Document finalWallpaperDocument, boolean defaultTheme, int generation) {
         BackgroundDrawableSettings settings = createBackgroundDrawable(
                 currentTheme,
                 overrideWallpaper,
@@ -9393,10 +9398,10 @@ public class Theme {
             isCustomTheme = settings.isCustomTheme != null ? settings.isCustomTheme : isCustomTheme;
             patternIntensity = intensity;
             wallpaper = settings.wallpaper != null ? settings.wallpaper : wallpaper;
-            calcBackgroundColor(settings.wallpaper, 1);
+            calcBackgroundColor(wallpaper, 1);
             applyChatServiceMessageColor();
+            return wallpaper;
         }
-        return settings;
     }
 
 

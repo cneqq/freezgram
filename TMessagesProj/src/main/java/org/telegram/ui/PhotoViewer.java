@@ -10089,7 +10089,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             if (shouldManageAudioFocus()) {
                 return;
             }
-            switchToPip(false);
+            switchToPip();
         }
     }
 
@@ -11507,8 +11507,6 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         aspectRatioFrameLayout.addView(videoSubtitlesView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 16, 0, 16, 16));
         updateVideoSubtitlesMaxWidth(0);
 
-        pipPlaceholderView = new View(parentActivity);
-        aspectRatioFrameLayout.addView(pipPlaceholderView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         if (sendPhotoType == SELECT_TYPE_AVATAR) {
             flashView = new View(parentActivity);
@@ -11817,9 +11815,6 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         }
         if (videoSubtitlesView != null) {
             videoSubtitlesView.bringToFront();
-        }
-        if (pipPlaceholderView != null) {
-            pipPlaceholderView.bringToFront();
         }
         if (flashView != null) {
             flashView.bringToFront();

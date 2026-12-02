@@ -6794,7 +6794,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         MediaDataController.getInstance(currentAccount).pushDraftVoiceMessage(dialog_id, parentFragment != null && parentFragment.isTopic ? parentFragment.getTopicId() : 0, null);
         MediaController.getInstance().stopRecording(0, false, 0, false, 0);
         cancelVoiceTranscription();
-        if (processSendingText(text, notify, scheduleDate, scheduleRepeatPeriod, payStars)) {
+        if (processSendingText(text, notify, scheduleDate, scheduleRepeatPeriod, payStars, new SendMessageInternalParams())) {
             if (delegate != null) {
                 delegate.onMessageSend(text, notify, scheduleDate, scheduleRepeatPeriod, payStars);
             }
@@ -11531,7 +11531,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                         // at rest: EXACTLY the stock icon colour, alpha included (the semi-transparent composer grey)
                         if (dictEmojiTint == 0) return;
                         dictEmojiTint = 0;
-                        emojiButton.setColorFilter(new PorterDuffColorFilter(base, PorterDuff.Mode.SRC_IN));
+                        setIconColorFilter(emojiButton, new PorterDuffColorFilter(base, PorterDuff.Mode.SRC_IN));
                         return;
                     }
                     // the tint blends in proportionally to the glow, alpha too (stock alpha → opaque bright colour)
@@ -11545,7 +11545,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                         if (dictEmojiFilters.size() > 512) dictEmojiFilters.clear();
                         dictEmojiFilters.put(q, f);
                     }
-                    emojiButton.setColorFilter(f);
+                    setIconColorFilter(emojiButton, f);
                 }
                 @Override public void setEmojiShown(float t) {
                     dictationEmojiShown = t;
@@ -13932,6 +13932,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                 color = getThemedColor(Theme.key_chat_messagePanelSend);
             }
             boolean captionNearAttach = isCaptionNearAttach();
+            boolean recordShown = isRecordingAudioVideo() || voiceLiveClipActive() || audioToSend != null;
+            boolean attachInInput = sideButtons != null && !attachHiddenBySend(captionNearAttach);
 
             if (color != sendButtonBackgroundColor) {
                 sendButtonBackgroundColor = color;
@@ -21878,6 +21880,12 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
             updateColors();
             checkBackgroundRect();
+            final boolean aiFxOn = aiFx != null && isNewDesignSendButton && starsPrice <= 0 && Math.abs(backgroundRect.width() - backgroundRect.height()) < 1 // [AI-ALWAYS]
+                && (aiOwner == null || !aiOwner.isPlainMediaSend()); // [VOICE-SEND-SPARKLE] no AI sparkles on a plain voice / video note
+            if (!aiFxOn && aiFx != null && aiOwner != null && aiOwner.aiPlainMediaUptime != 0) { // [VOICE-SEND-SPARKLE] back after the grace
+                final long left = AI_PLAIN_MEDIA_GRACE - (SystemClock.uptimeMillis() - aiOwner.aiPlainMediaUptime);
+                if (left > 0) postInvalidateDelayed(left + 16);
+            }
             final boolean glassSend = drawComposerGlassBackground(canvas);
             if (isNewDesignSendButton && !glassSend) {
                 canvas.drawRoundRect(backgroundRect, dp(RADIUS), dp(RADIUS), backgroundPaint);

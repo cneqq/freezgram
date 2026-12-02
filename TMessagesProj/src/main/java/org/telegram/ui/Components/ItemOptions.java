@@ -1512,7 +1512,7 @@ public class ItemOptions {
     }
 
     public ItemOptions show() {
-        if (actionBarPopupWindow != null || linearLayout != null || menuOverlayShown) {
+        if (actionBarPopupWindow != null || linearLayout != null || anchorOverlay != null) {
             return this;
         }
 

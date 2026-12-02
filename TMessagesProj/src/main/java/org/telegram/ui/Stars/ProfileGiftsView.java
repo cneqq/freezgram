@@ -350,7 +350,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     public int maxCount;
 
     public void update() {
-        if (!MessagesController.getInstance(currentAccount).enableGiftsInProfile) {
+        if (!MessagesController.getInstance(currentAccount).config.enableGiftsInProfile.get()) {
             return;
         }
 

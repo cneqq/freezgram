@@ -17,14 +17,29 @@ else()
     enable_language(ASM_NASM)
 endif()
 
-# Abseil
+set(CAN_COMPILE_SME FALSE CACHE INTERNAL "Disable libyuv SME" FORCE)
+add_subdirectory(
+        third_party/libyuv
+        ${CMAKE_CURRENT_BINARY_DIR}/libyuv
+        EXCLUDE_FROM_ALL)
+
+# Abseil (WebRTC M159 needs C++20; absl picks its std:: aliases by the language level, so it is built as C++20 too)
+set(CMAKE_CXX_STANDARD 20)
 set(ABSL_PROPAGATE_CXX_STD ON)
 set(ABSL_BUILD_TESTING OFF)
 set(ABSL_ENABLE_INSTALL OFF)
+# NDEBUG in every build type, as WebRTC and tgcalls are compiled (voip/CMakeLists.txt): absl's containers change their
+# behaviour by NDEBUG (raw_hash_set's kIsDebug), so its compiled part must agree with the inline code in WebRTC, or a
+# Debug build corrupts hash tables (a crash in WebRtcVoiceEngine::RegisterSendChannel when a call starts)
+get_directory_property(ABSL_SAVED_COMPILE_DEFINITIONS COMPILE_DEFINITIONS)
+add_compile_definitions(NDEBUG)
 add_subdirectory(
         third_party/absl
         ${CMAKE_CURRENT_BINARY_DIR}/absl
         EXCLUDE_FROM_ALL)
+set_directory_properties(PROPERTIES COMPILE_DEFINITIONS "${ABSL_SAVED_COMPILE_DEFINITIONS}")
+
+set(CMAKE_CXX_STANDARD 17)
 
 add_library(webrtc_absl INTERFACE)
 target_link_libraries(webrtc_absl INTERFACE
@@ -49,40 +64,48 @@ target_link_libraries(webrtc_absl INTERFACE
 )
 
 add_library(avutil STATIC IMPORTED)
-set_target_properties(avutil PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/ffmpeg/${ANDROID_ABI}/libavutil.a)
+set_target_properties(avutil PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libavutil.a)
 
 add_library(avformat STATIC IMPORTED)
-set_target_properties(avformat PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/ffmpeg/${ANDROID_ABI}/libavformat.a)
+set_target_properties(avformat PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libavformat.a)
 
 add_library(avcodec STATIC IMPORTED)
-set_target_properties(avcodec PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/ffmpeg/${ANDROID_ABI}/libavcodec.a)
+set_target_properties(avcodec PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libavcodec.a)
 
 add_library(swresample STATIC IMPORTED)
-set_target_properties(swresample PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/ffmpeg/${ANDROID_ABI}/libswresample.a)
+set_target_properties(swresample PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libswresample.a)
 
 add_library(swscale STATIC IMPORTED)
-set_target_properties(swscale PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/ffmpeg/${ANDROID_ABI}/libswscale.a)
+set_target_properties(swscale PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libswscale.a)
 
 add_library(crypto STATIC IMPORTED)
-set_target_properties(crypto PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/boringssl/lib/${ANDROID_ABI}/libcrypto.a)
+set_target_properties(crypto PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libcrypto.a)
 
 add_library(ssl STATIC IMPORTED)
-set_target_properties(ssl PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/boringssl/lib/${ANDROID_ABI}/libssl.a)
+set_target_properties(ssl PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libssl.a)
+
+
+#aesige
+#add_library(aesige STATIC openssl/aes_ige.c)
+#target_compile_options(aesige PUBLIC -Wall -frtti -finline-functions -ffast-math -Oz)
+#target_include_directories(aesige PUBLIC third_party/boringssl/include openssl/include)
+#target_link_libraries(aesige crypto)
+
 
 add_library(libvpx STATIC IMPORTED)
-set_target_properties(libvpx PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/ffmpeg/${ANDROID_ABI}/libvpx.a)
+set_target_properties(libvpx PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libvpx.a)
 
 add_library(libdav1d STATIC IMPORTED)
-set_target_properties(libdav1d PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/ffmpeg/${ANDROID_ABI}/libdav1d.a)
+set_target_properties(libdav1d PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libdav1d.a)
 
 add_library(libopus STATIC IMPORTED)
-set_target_properties(libopus PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/ffmpeg/${ANDROID_ABI}/libopus.a)
+set_target_properties(libopus PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libopus.a)
 
 add_library(tde2e STATIC IMPORTED)
-set_target_properties(tde2e PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/tde2e/${ANDROID_ABI}/libtde2e.a)
+set_target_properties(tde2e PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libtde2e.a)
 
 add_library(tdutils STATIC IMPORTED)
-set_target_properties(tdutils PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/tde2e/${ANDROID_ABI}/libtdutils.a)
+set_target_properties(tdutils PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libtdutils.a)
 
 add_subdirectory(
         prisma
@@ -91,6 +114,7 @@ add_subdirectory(
 
 #tgnet
 add_library(tgnet STATIC
+        openssl/aes_ige.c
         tgnet/ApiScheme.cpp
         tgnet/BuffersStorage.cpp
         tgnet/ByteArray.cpp
@@ -98,6 +122,7 @@ add_library(tgnet STATIC
         tgnet/Connection.cpp
         tgnet/ConnectionSession.cpp
         tgnet/ConnectionsManager.cpp
+        tgnet/TLSHello.cpp
         tgnet/ConnectionSocket.cpp
         tgnet/Datacenter.cpp
         tgnet/EventObject.cpp
@@ -117,14 +142,25 @@ set_target_properties(tgnet PROPERTIES
 target_compile_definitions(tgnet PUBLIC
         HAVE_PTHREAD)
 target_include_directories(tgnet PUBLIC
-        boringssl/include/)
+        third_party/boringssl/include
+        openssl/include)
 target_link_libraries(tgnet
         crypto)
+
+# tinylid (prebuilt Rust static library, prebuild/build_tinylid.sh)
+add_library(tinylid STATIC IMPORTED)
+set_target_properties(tinylid PROPERTIES
+        IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libtinylid.a)
+
+# tinyasr (prebuilt Rust static library, prebuild/build_tinyasr.sh)
+add_library(tinyasr STATIC IMPORTED)
+set_target_properties(tinyasr PROPERTIES
+        IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libtinyasr.a)
 
 # tlottie (prebuilt Rust static library)
 add_library(tlottie STATIC IMPORTED)
 set_target_properties(tlottie PROPERTIES
-        IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/tlottie_lib/${ANDROID_ABI}/libtlottie.a)
+        IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libtlottie.a)
 
 # Wallet Engine: matching Rust archive and generated UniFFI C++20 wrapper.
 set(WALLET_ENGINE_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/prebuild/include/wallet-engine)
@@ -150,23 +186,50 @@ target_compile_features(wallet_engine_jni PRIVATE cxx_std_20)
 set_target_properties(wallet_engine_jni PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(wallet_engine_jni PRIVATE wallet_engine_cpp)
 
-#sqlite
-add_library(sqlite STATIC
-        sqlite/sqlite3.c)
-target_compile_options(sqlite PUBLIC
-        -fno-strict-aliasing -Oz)
+# sqlite (prebuilt from the third_party/sqlite submodule, prebuild/build_sqlite.sh)
+add_library(sqlite STATIC IMPORTED)
 set_target_properties(sqlite PROPERTIES
-        ANDROID_ARM_MODE arm)
-target_compile_definitions(sqlite PUBLIC
+        IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libsqlite.a)
+# The in-tree sqlite target published these as PUBLIC, so every target linking it
+# (tmessages) is compiled with them. Kept as they were so that code builds unchanged.
+set_property(TARGET sqlite PROPERTY INTERFACE_COMPILE_OPTIONS
+        -fno-strict-aliasing -Oz)
+set_property(TARGET sqlite PROPERTY INTERFACE_COMPILE_DEFINITIONS
         NULL=0 SOCKLEN_T=socklen_t LOCALE_NOT_USED ANDROID_NDK DISABLE_IMPORTGL AVOID_TABLES ANDROID_TILE_BASED_DECODE HAVE_STRCHRNUL=0 ANDROID_ARMV6_IDCT)
+
+#breakpad
+add_library(breakpad STATIC
+        third_party/breakpad/src/client/linux/crash_generation/crash_generation_client.cc
+        third_party/breakpad/src/client/linux/handler/exception_handler.cc
+        third_party/breakpad/src/client/linux/handler/minidump_descriptor.cc
+        third_party/breakpad/src/client/linux/log/log.cc
+        third_party/breakpad/src/client/linux/dump_writer_common/thread_info.cc
+        third_party/breakpad/src/client/linux/dump_writer_common/seccomp_unwinder.cc
+        third_party/breakpad/src/client/linux/dump_writer_common/ucontext_reader.cc
+        third_party/breakpad/src/client/linux/microdump_writer/microdump_writer.cc
+        third_party/breakpad/src/client/linux/minidump_writer/linux_dumper.cc
+        third_party/breakpad/src/client/linux/minidump_writer/linux_ptrace_dumper.cc
+        third_party/breakpad/src/client/linux/minidump_writer/minidump_writer.cc
+        third_party/breakpad/src/client/minidump_file_writer.cc
+        third_party/breakpad/src/common/android/breakpad_getcontext.S
+        third_party/breakpad/src/common/convert_UTF.c
+        third_party/breakpad/src/common/md5.cc
+        third_party/breakpad/src/common/string_conversion.cc
+        third_party/breakpad/src/common/linux/elfutils.cc
+        third_party/breakpad/src/common/linux/file_id.cc
+        third_party/breakpad/src/common/linux/guid_creator.cc
+        third_party/breakpad/src/common/linux/linux_libc_support.cc
+        third_party/breakpad/src/common/linux/memory_mapped_file.cc
+        third_party/breakpad/src/common/linux/safe_readlink.cc)
+set_target_properties(breakpad PROPERTIES ANDROID_ARM_MODE arm)
+set_property(SOURCE third_party/breakpad/src/common/android/breakpad_getcontext.S PROPERTY LANGUAGE C)
+target_include_directories(breakpad PUBLIC
+        third_party/breakpad/src/common/android/include
+        third_party/breakpad/src)
 
 
 #voip
 include(${CMAKE_HOME_DIRECTORY}/voip/CMakeLists.txt)
-
-# cpu features
-include_directories(${ANDROID_NDK}/sources/android/cpufeatures)
-add_library(cpufeatures ${ANDROID_NDK}/sources/android/cpufeatures/cpu-features.c)
 
 set(NATIVE_LIB "tmessages.49")
 
@@ -182,11 +245,12 @@ add_library(${NATIVE_LIB} SHARED
         gifvideo.cpp
         lottie.cpp
         TgNetWrapper.cpp
-        exoplayer/ffmpeg_jni.cc
+        ffmpeg_jni.cc
         fast-edge.cpp
         genann.c
         secureid_ocr.cpp
         tde2e/bridge.cpp
+        tests.cpp
 )
 
 # HTML widgets are libtwidget.so, apart from the client library: the isolated engine process loads only it
@@ -198,6 +262,11 @@ twidget_target_sources(twidget)
 twidget_client_sources(${NATIVE_LIB})
 target_link_options(twidget PRIVATE "-Wl,-z,max-page-size=16384")
 target_link_options(twidget PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/twidget/exports.map")
+
+# [DICTATION] tinylid: spoken language identification (Rust, C API) — JNI bridge; the library is prebuilt (tinylid below)
+target_sources(${NATIVE_LIB} PRIVATE tinylid_jni.c)
+# [DICTATION] tinyasr: speech recognition for en / ru / uk (Rust, C API) — JNI bridge; the library is prebuilt (tinyasr below)
+target_sources(${NATIVE_LIB} PRIVATE tinyasr_jni.c)
 
 # Compile JNI directly into the shared library so archive extraction cannot drop its exports.
 set(PRISMA_BRIDGE_SOURCES
@@ -215,33 +284,7 @@ target_compile_options(${NATIVE_LIB} PUBLIC
         -ffast-math -Oz -funroll-loops -ffast-math -fno-strict-aliasing -fno-math-errno)
 
 target_compile_definitions(${NATIVE_LIB} PUBLIC
-        BSD=1 NULL=0 SOCKLEN_T=socklen_t ANDROID_NDK DISABLE_IMPORTGL AVOID_TABLES ANDROID_TILE_BASED_DECODE __STDC_CONSTANT_MACROS ANDROID_ARMV6_IDCT OPUS_BUILD FIXED_POINT USE_ALLOCA restrict= __EMX__ LOCALE_NOT_USED HAVE_LRINT HAVE_LRINTF)
-
-if (${ANDROID_ABI} STREQUAL "armeabi-v7a")
-    set_target_properties(${NATIVE_LIB} PROPERTIES
-            ANDROID_ARM_NEON FALSE
-            ANDROID_ARM_MODE arm)
-    target_compile_definitions(${NATIVE_LIB} PUBLIC
-            ANDROID_ARM_NEON=false)
-    target_sources(${NATIVE_LIB} PRIVATE
-        third_party/libyuv/source/compare_neon.cc
-        third_party/libyuv/source/rotate_neon.cc
-        third_party/libyuv/source/row_neon.cc
-        third_party/libyuv/source/scale_neon.cc)
-else()
-    set_target_properties(${NATIVE_LIB} PROPERTIES
-            ANDROID_ARM_NEON FALSE
-            ANDROID_ARM_MODE arm)
-endif()
-
-if (${ANDROID_ABI} STREQUAL "armeabi-v7a" OR ${ANDROID_ABI} STREQUAL "arm64-v8a")
-    target_compile_definitions(${NATIVE_LIB} PUBLIC
-            LIBYUV_NEON)
-
-elseif(${ANDROID_ABI} STREQUAL "x86")
-    target_compile_definitions(${NATIVE_LIB} PUBLIC
-            x86fix)
-endif()
+        BSD=1 NULL=0 SOCKLEN_T=socklen_t ANDROID_NDK DISABLE_IMPORTGL AVOID_TABLES ANDROID_TILE_BASED_DECODE __STDC_CONSTANT_MACROS ANDROID_ARMV6_IDCT OPUS_BUILD USE_ALLOCA restrict= __EMX__ LOCALE_NOT_USED HAVE_LRINT HAVE_LRINTF)
 
 target_sources(${NATIVE_LIB} PRIVATE
 
@@ -250,69 +293,34 @@ target_sources(${NATIVE_LIB} PRIVATE
         third_party/xiph/opusfile/src/opusfile.c
         third_party/xiph/opusfile/src/stream.c
         third_party/xiph/ogg/src/bitwise.c
-        third_party/xiph/ogg/src/framing.c
-        third_party/libyuv/source/compare_common.cc
-        third_party/libyuv/source/compare_gcc.cc
-        third_party/libyuv/source/compare_neon64.cc
-        third_party/libyuv/source/compare_win.cc
-        third_party/libyuv/source/compare.cc
-        third_party/libyuv/source/convert_argb.cc
-        third_party/libyuv/source/convert_from_argb.cc
-        third_party/libyuv/source/convert_from.cc
-        third_party/libyuv/source/convert_jpeg.cc
-        third_party/libyuv/source/convert_to_argb.cc
-        third_party/libyuv/source/convert_to_i420.cc
-        third_party/libyuv/source/convert.cc
-        third_party/libyuv/source/cpu_id.cc
-        third_party/libyuv/source/mjpeg_decoder.cc
-        third_party/libyuv/source/mjpeg_validate.cc
-        third_party/libyuv/source/planar_functions.cc
-        third_party/libyuv/source/rotate_any.cc
-        third_party/libyuv/source/rotate_argb.cc
-        third_party/libyuv/source/rotate_common.cc
-        third_party/libyuv/source/rotate_gcc.cc
-        third_party/libyuv/source/rotate_neon64.cc
-        third_party/libyuv/source/rotate_win.cc
-        third_party/libyuv/source/rotate.cc
-        third_party/libyuv/source/row_any.cc
-        third_party/libyuv/source/row_common.cc
-        third_party/libyuv/source/row_gcc.cc
-        third_party/libyuv/source/row_neon64.cc
-        third_party/libyuv/source/row_win.cc
-        third_party/libyuv/source/scale_any.cc
-        third_party/libyuv/source/scale_argb.cc
-        third_party/libyuv/source/scale_common.cc
-        third_party/libyuv/source/scale_gcc.cc
-        third_party/libyuv/source/scale_neon64.cc
-        third_party/libyuv/source/scale_win.cc
-        third_party/libyuv/source/scale.cc
-        third_party/libyuv/source/video_common.cc
-        third_party/libyuv/source/scale_uv.cc
-        third_party/libyuv/source/rotate_lsx.cc
-        third_party/libyuv/source/row_lasx.cc
-        third_party/libyuv/source/row_lsx.cc
-        third_party/libyuv/source/scale_lsx.cc
-        third_party/libyuv/source/scale_rgb.cc)
+        third_party/xiph/ogg/src/framing.c)
 
 target_include_directories(${NATIVE_LIB} PUBLIC
         third_party/xiph/opus/include
         third_party/xiph/opus/silk
-        third_party/xiph/opus/silk/fixed
+        third_party/xiph/opus/silk/float
         third_party/xiph/opus/celt
         third_party/xiph/opus
         third_party/xiph/opusfile/include
         third_party/xiph/ogg/include
         third_party/libyuv/include
         third_party/absl
-        boringssl/include
-        ffmpeg/include
+        third_party/boringssl/include
+        openssl/include
+        prebuild/include/${ANDROID_ABI}
+        third_party/ffmpeg
+        third_party/libvpx
+        third_party/dav1d/include
         emoji
         exoplayer/include
         intro
         tlottie/include
+        tinylid/include
+        prebuild/include/tinyasr
         tgcalls/
         webrtc/
-        tde2e/include
+        td/tde2e
+        td/tde2e/td/e2e
 )
 
 target_link_options(${NATIVE_LIB} PRIVATE "-Wl,-z,max-page-size=16384")
@@ -320,14 +328,14 @@ target_link_options(${NATIVE_LIB} PRIVATE "-Wl,-z,common-page-size=16384")
 target_link_options(${NATIVE_LIB} PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/exports.map")
 target_link_libraries(${NATIVE_LIB}
         -Wl,--whole-archive rnnoise openh264 voipandroid -Wl,--no-whole-archive
-        tgvoip
         webrtc_absl
         tgcalls
-        wasm
         tgcalls_tp
         tgnet
         prisma
         tlottie
+        tinylid
+        tinyasr
         wallet_engine_jni
         wallet_engine_cpp
         sqlite
@@ -340,6 +348,7 @@ target_link_libraries(${NATIVE_LIB}
         libopus
         tde2e
         tdutils
+        yuv
         avutil
         ssl
         crypto
@@ -350,7 +359,8 @@ target_link_libraries(${NATIVE_LIB}
         EGL
         android
         OpenSLES
-        cpufeatures)
+        cpufeatures
+        breakpad)
 
 #if (${ANDROID_ABI} STREQUAL "x86" OR ${ANDROID_ABI} STREQUAL "x86_64")
 #    target_link_libraries(${NATIVE_LIB}
@@ -358,5 +368,5 @@ target_link_libraries(${NATIVE_LIB}
 #            c)
 #endif()
 
-#include(AndroidNdkModules)
-#android_ndk_import_module_cpufeatures()
+include(AndroidNdkModules)
+android_ndk_import_module_cpufeatures()

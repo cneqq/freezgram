@@ -5,6 +5,12 @@
 }
 -keep class org.webrtc.* { *; }
 -keep class org.webrtc.audio.* { *; }
+
+-keep @interface androidx.annotation.Keep
+-keep @androidx.annotation.Keep class * { *; }
+-keepclasseswithmembers class * { @androidx.annotation.Keep *; }
+
+# org.webrtc and org.jni_zero: TMessagesProj_Modules/webrtc/consumer-rules.pro
 -keep class org.webrtc.voiceengine.* { *; }
 -keep class org.telegram.messenger.* { *; }
 # org.telegram.messenger: only the names that native code and reflection resolve at runtime.
@@ -74,6 +80,8 @@
 -keep class org.telegram.utils.twidget.WidgetSandboxBackend { *; }
 # The isolated engine process's backend (WidgetEngineService): the same JNI callbacks.
 -keep class org.telegram.utils.twidget.WidgetEngineBackend { *; }
+# The app zygote instantiates it by the name in the manifest (android:zygotePreloadName).
+-keep class org.telegram.utils.twidget.WidgetEnginePreload { *; }
 
 -keep class io.nano.tex.** {*;}
 

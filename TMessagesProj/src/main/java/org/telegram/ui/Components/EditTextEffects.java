@@ -301,7 +301,9 @@ public class EditTextEffects extends ReceiveContentEditText {
                 !Build.MANUFACTURER.toLowerCase().contains("huawei") &&
                 !Build.MANUFACTURER.toLowerCase().contains("alps") &&
                 !Build.MANUFACTURER.toLowerCase().contains("vivo") &&
-                TextUtils.isEmpty(AndroidUtilities.getSystemProperty("ro.build.version.oplusrom"))
+                !Build.MANUFACTURER.toLowerCase().contains("oppo") &&
+                !Build.MANUFACTURER.toLowerCase().contains("oneplus") &&
+                !Build.MANUFACTURER.toLowerCase().contains("realme")
             ) && (
                 Build.MODEL == null ||
                 !Build.MODEL.toLowerCase().contains("mediapad")

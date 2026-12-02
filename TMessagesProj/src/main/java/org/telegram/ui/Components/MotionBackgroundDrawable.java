@@ -16,7 +16,6 @@ import android.graphics.PorterDuffXfermode;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.SystemClock;
 import android.view.View;
@@ -32,7 +31,7 @@ import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.Utilities;
-import org.telegram.messenger.wallpaper.WallpaperGiftPatternPosition;
+import org.telegram.utils.wallpaper.WallpaperGiftPatternPosition;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.Components.blur3.utils.BitmapChangeTracker;
 
@@ -92,7 +91,6 @@ public class MotionBackgroundDrawable extends Drawable {
 
     private boolean fastAnimation;
 
-    private GradientDrawable gradientDrawable = new GradientDrawable();
     private GenericProvider<MotionBackgroundDrawable, Float> animationProgressProvider;
 
     private boolean rotationBack;
@@ -152,7 +150,7 @@ public class MotionBackgroundDrawable extends Drawable {
         gradientFromBitmap.setHasAlpha(false);
         gradientFromCanvas = new Canvas(gradientFromBitmap);
 
-        Utilities.generateGradient(currentBitmap, phase, interpolator.getInterpolation(posAnimationProgress), colors);
+        generateGradient(currentBitmap, phase, interpolator.getInterpolation(posAnimationProgress));
         if (useSoftLight) {
             paint2.setBlendMode(BlendMode.SOFT_LIGHT);
         }
@@ -189,7 +187,7 @@ public class MotionBackgroundDrawable extends Drawable {
     }
 
     public static boolean isDark(int color1, int color2, int color3, int color4) {
-        int averageColor = AndroidUtilities.getAverageColor(color1, color2);
+        int averageColor = AndroidUtilities.getAverageColor(color1, color2 != 0 ? color2 : color1);
         if (color3 != 0) {
             averageColor = AndroidUtilities.getAverageColor(averageColor, color3);
         }
@@ -205,7 +203,10 @@ public class MotionBackgroundDrawable extends Drawable {
             return !useSoftLight ? 0x7fffffff : 0xffffffff;
         } else {
             if (!useSoftLight) {
-                int averageColor = AndroidUtilities.getAverageColor(color3, AndroidUtilities.getAverageColor(color1, color2));
+                int averageColor = AndroidUtilities.getAverageColor(color1, color2 != 0 ? color2 : color1);
+                if (color3 != 0) {
+                    averageColor = AndroidUtilities.getAverageColor(color3, averageColor);
+                }
                 if (color4 != 0) {
                     averageColor = AndroidUtilities.getAverageColor(color4, averageColor);
                 }
@@ -245,7 +246,7 @@ public class MotionBackgroundDrawable extends Drawable {
         } else if (phase > 7) {
             phase = 7;
         }
-        Utilities.generateGradient(currentBitmap, phase, interpolator.getInterpolation(posAnimationProgress), colors);
+        generateGradient(currentBitmap, phase, interpolator.getInterpolation(posAnimationProgress));
     }
 
     public float getPosAnimationProgress() {
@@ -282,7 +283,7 @@ public class MotionBackgroundDrawable extends Drawable {
     public void generateNextGradient() {
         for (int i = -1; i < ANIMATION_CACHE_BITMAPS_COUNT; i++) {
             float p = (i + 1) / (float) ANIMATION_CACHE_BITMAPS_COUNT;
-            Utilities.generateGradient(i < 0 ? gradientFromBitmap : gradientToBitmap[i], phase, p, colors);
+            generateGradient(i < 0 ? gradientFromBitmap : gradientToBitmap[i], phase, p);
         }
     }
 
@@ -295,7 +296,7 @@ public class MotionBackgroundDrawable extends Drawable {
         rotationBack = true;
         posAnimationProgress = 0.0f;
         invalidateParent();
-        Utilities.generateGradient(gradientFromBitmap, phase, 0, colors);
+        generateGradient(gradientFromBitmap, phase, 0);
         generateNextGradient();
     }
 
@@ -319,15 +320,10 @@ public class MotionBackgroundDrawable extends Drawable {
         colors[1] = c2;
         colors[2] = c3;
         colors[3] = c4;
-        Utilities.generateGradient(bitmap, phase, interpolator.getInterpolation(posAnimationProgress), colors);
+        generateGradient(bitmap, phase, interpolator.getInterpolation(posAnimationProgress));
     }
 
     public void setColors(int c1, int c2, int c3, int c4, int rotation, boolean invalidate) {
-        if (isPreview && c3 == 0 && c4 == 0) {
-            gradientDrawable = new GradientDrawable(BackgroundGradientDrawable.getGradientOrientation(rotation), new int[]{c1, c2});
-        } else {
-            gradientDrawable = null;
-        }
         if (colors[0] == c1 && colors[1] == c2 && colors[2] == c3 && colors[3] == c4) {
             return;
         }
@@ -336,11 +332,27 @@ public class MotionBackgroundDrawable extends Drawable {
         colors[2] = c3;
         colors[3] = c4;
         if (currentBitmap != null) {
-            Utilities.generateGradient(currentBitmap, phase, interpolator.getInterpolation(posAnimationProgress), colors);
+            generateGradient(currentBitmap, phase, interpolator.getInterpolation(posAnimationProgress));
             if (invalidate) {
                 invalidateParent();
             }
         }
+    }
+
+    private final int[] meshColors = new int[4];
+
+    // One or two colors are drawn as the same four-point gradient with neighbouring points of the same color.
+    private void generateGradient(Bitmap bitmap, int phase, float progress) {
+        if (colors[2] != 0 || colors[3] != 0) {
+            Utilities.generateGradient(bitmap, phase, progress, colors);
+            return;
+        }
+        final int second = colors[1] != 0 ? colors[1] : colors[0];
+        meshColors[0] = colors[0];
+        meshColors[1] = colors[0];
+        meshColors[2] = second;
+        meshColors[3] = second;
+        Utilities.generateGradient(bitmap, phase, progress, meshColors);
     }
 
     private void invalidateParent() {
@@ -602,20 +614,14 @@ public class MotionBackgroundDrawable extends Drawable {
                 }
             } else {
                 canvas.translate(0, tr);
-                if (gradientDrawable != null) {
-                    gradientDrawable.setBounds((int) x, (int) y, (int) (x + width), (int) (y + height));
-                    gradientDrawable.setAlpha((int) (255 * backgroundAlpha));
-                    gradientDrawable.draw(canvas);
-                } else {
-                    rect.set(x, y, x + width, y + height);
-                    Paint bitmapPaint = paint;
-                    int wasAlpha = bitmapPaint.getAlpha();
-                    bitmapPaint.setAlpha((int) (wasAlpha * backgroundAlpha));
-                    if (!isUseFastRender) {
-                        canvas.drawBitmap(currentBitmap, null, rect, bitmapPaint);
-                    }
-                    bitmapPaint.setAlpha(wasAlpha);
+                rect.set(x, y, x + width, y + height);
+                Paint bitmapPaint = paint;
+                int wasAlpha = bitmapPaint.getAlpha();
+                bitmapPaint.setAlpha((int) (wasAlpha * backgroundAlpha));
+                if (!isUseFastRender) {
+                    canvas.drawBitmap(currentBitmap, null, rect, bitmapPaint);
                 }
+                bitmapPaint.setAlpha(wasAlpha);
             }
 
             if (patternBitmap != null) {
@@ -776,7 +782,7 @@ public class MotionBackgroundDrawable extends Drawable {
             }
 
             if (isNeedGenerateGradient) {
-                Utilities.generateGradient(currentBitmap, phase, progress, colors);
+                generateGradient(currentBitmap, phase, progress);
             } else {
                 if (progress != 1f) {
                     float part = 1f / ANIMATION_CACHE_BITMAPS_COUNT;

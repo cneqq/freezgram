@@ -271,15 +271,7 @@ public class BitmapsCache {
                                 e.printStackTrace();
                             }
                         }
-                        if (bitmap[i] != null) {
-                            try {
-                                bitmap[i].recycle();
-                            } catch (Exception e) {
-
-                            }
-                            bitmap[i] = null;
-                        }
-                        bitmap[i] = null;
+                        // bitmaps belong to sharedTools and are reused by the next cache generation
                     }
                     randomAccessFile.close();
                     source.releaseForGenerateCache();
@@ -677,7 +669,7 @@ public class BitmapsCache {
                 bitmap[i] = null;
                 byteArrayOutputStream[i] = null;
             }
-            if (bitmapsToRecycle != null && !bitmapsToRecycle.isEmpty()) {
+            if (bitmapsToRecycle != null) {
                 ArrayList<Bitmap> finalBitmapsToRecycle = bitmapsToRecycle;
                 Utilities.globalQueue.postRunnable(() -> {
                     for (Bitmap bitmap : finalBitmapsToRecycle) {

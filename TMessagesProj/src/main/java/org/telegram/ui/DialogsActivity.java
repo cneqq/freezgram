@@ -10517,7 +10517,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return;
         }
 
-        int position = viewPages[0].dialogsType == 0 && hasHiddenArchive() && viewPages[0].archivePullViewState == ARCHIVE_ITEM_STATE_HIDDEN ? 1 : 0;
+        int position = getTopDialogPosition(viewPages[0]);
         int offset = 0;
         if (hasStories && !expandStories && !dialogStoriesCell.isExpanded()) {
             offset = -dp(getStoriesHeightDp());
@@ -10530,6 +10530,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             viewPages[0].layoutManager.scrollToPositionWithOffset(position, offset);
             resetScroll();
         }
+    }
+
+    private int getTopDialogPosition(ViewPage page) {
+        return page.dialogsType == DIALOGS_TYPE_DEFAULT && hasHiddenArchive()
+                && page.archivePullViewState == ARCHIVE_ITEM_STATE_HIDDEN ? 1 : 0;
     }
 
     private void updateCounters(boolean hide) {
@@ -15119,16 +15124,24 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onParentScrollToTop() {
-        // Как в Telegram для iOS: тап по вкладке «Чаты» сначала возвращает в первую папку,
-        // и только потом крутит список наверх. switchToCurrentSelectedMode уже ставит
-        // список нужной папки в начало, поэтому отдельный scrollToTop тут не нужен.
-        if (app.exteraless.appearance.MainTabsUiHelper.isIosNavigationBar()
-                && filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE
-                && !tabsAnimationInProgress && !filterTabsView.isAnimatingIndicator() && !startedTracking
-                && !filterTabsView.isFirstTabSelected()
-                && (rightSlidingDialogContainer == null || !rightSlidingDialogContainer.hasFragment())) {
-            filterTabsView.selectFirstTab();
-            return;
+        if (usesIosRootChatList() && app.exteraless.appearance.MainTabsUiHelper.isIosNavigationBar()) {
+            if (searchIsShowed) {
+                closeSearch();
+                return;
+            }
+            if (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE
+                    && !tabsAnimationInProgress && !filterTabsView.isAnimatingIndicator() && !startedTracking
+                    && !filterTabsView.isFirstTabSelected()
+                    && (rightSlidingDialogContainer == null || !rightSlidingDialogContainer.hasFragment())) {
+                // Match ChatListController.scrollToTopWithTabBar in Telegram-iOS.
+                final ViewPage page = viewPages[0];
+                final View firstDialog = page.layoutManager.findViewByPosition(getTopDialogPosition(page));
+                if (firstDialog != null && page.listView.getPaddingTop() - page.layoutManager.getDecoratedTop(firstDialog)
+                        <= getMaxScrollYOffset() + dp(1)) {
+                    filterTabsView.selectFirstTab();
+                    return;
+                }
+            }
         }
         scrollToTop(true, true);
     }

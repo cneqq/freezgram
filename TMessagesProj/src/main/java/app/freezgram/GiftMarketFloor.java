@@ -56,7 +56,6 @@ public final class GiftMarketFloor extends TextView {
     private final TL_stars.StarGiftAttributeId attribute;
     private final AmountUtils.Currency currency;
     private final String cacheKey;
-    private final boolean showCurrencyIcon;
     private Lookup lookup;
     private boolean loaded;
 
@@ -119,11 +118,10 @@ public final class GiftMarketFloor extends TextView {
                 ? value.getCurrentTextColor() : colorFor(kind, resourcesProvider);
         if ((mode & AppearanceConfig.GIFT_FLOOR_GRAM) != 0) {
             addPrice(prices, value, account, collectionId, attribute, AmountUtils.Currency.TON,
-                    key, textColor, true, previewGram);
+                    key, textColor, previewGram);
         }
         if ((mode & AppearanceConfig.GIFT_FLOOR_STARS) != 0) {
             addPrice(prices, value, account, collectionId, attribute, AmountUtils.Currency.STARS, key, textColor,
-                    mode == AppearanceConfig.GIFT_FLOOR_BOTH || !AppearanceConfig.giftFloorFrom.Bool(),
                     previewStars * 1_000_000_000L);
         }
         cell.addView(content, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
@@ -138,9 +136,9 @@ public final class GiftMarketFloor extends TextView {
 
     private static void addPrice(LinearLayout prices, TextView value, int account, long collectionId,
                                  TL_stars.StarGiftAttributeId attribute, AmountUtils.Currency currency,
-                                 String key, int color, boolean showCurrencyIcon, long previewNanos) {
+                                 String key, int color, long previewNanos) {
         GiftMarketFloor price = new GiftMarketFloor(prices.getContext(), account, collectionId, attribute, currency,
-                key + ":" + currency, showCurrencyIcon);
+                key + ":" + currency);
         price.setTextColor(color);
         price.setTypeface(value.getTypeface());
         price.setTextSize(TypedValue.COMPLEX_UNIT_PX, value.getTextSize());
@@ -152,14 +150,13 @@ public final class GiftMarketFloor extends TextView {
     }
 
     private GiftMarketFloor(Context context, int account, long collectionId, TL_stars.StarGiftAttributeId attribute,
-                            AmountUtils.Currency currency, String cacheKey, boolean showCurrencyIcon) {
+                            AmountUtils.Currency currency, String cacheKey) {
         super(context);
         this.account = account;
         this.collectionId = collectionId;
         this.attribute = attribute;
         this.currency = currency;
         this.cacheKey = cacheKey;
-        this.showCurrencyIcon = showCurrencyIcon;
         setMaxWidth(AndroidUtilities.dp(108));
         setMaxLines(1);
         setEllipsize(TextUtils.TruncateAt.END);
@@ -306,17 +303,13 @@ public final class GiftMarketFloor extends TextView {
                 ? R.string.FreezgramGiftFloorStars : R.string.FreezgramGiftFloorGram);
         boolean from = AppearanceConfig.giftFloorFrom.Bool();
         String displayAmount = from ? LocaleController.formatString(R.string.FreezgramGiftFloorFromValue, number) : number;
-        if (!showCurrencyIcon) {
-            setText(displayAmount);
-        } else {
-            SpannableString display = new SpannableString(displayAmount + "\u00a0\ufffc");
-            int iconRes = stars ? R.drawable.star_small_inner : R.drawable.mini_gram_72;
-            ColoredImageSpan icon = new ColoredImageSpan(iconRes, ColoredImageSpan.ALIGN_CENTER);
-            icon.recolorDrawable = false;
-            icon.setSize(Math.round(getTextSize()));
-            display.setSpan(icon, display.length() - 1, display.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            setText(display);
-        }
+        SpannableString display = new SpannableString(displayAmount + "\u00a0\ufffc");
+        int iconRes = stars ? R.drawable.star_small_inner : R.drawable.mini_gram_72;
+        ColoredImageSpan icon = new ColoredImageSpan(iconRes, ColoredImageSpan.ALIGN_CENTER);
+        icon.recolorDrawable = false;
+        icon.setSize(Math.round(getTextSize()));
+        display.setSpan(icon, display.length() - 1, display.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        setText(display);
         setContentDescription(LocaleController.formatString(result.approximate
                 ? R.string.FreezgramGiftFloorEstimate : R.string.FreezgramGiftFloorPrice, price));
     }

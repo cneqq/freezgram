@@ -70,7 +70,7 @@
     <string name="FreezgramGiftFloorPrice">Floor price: %1$s</string>
     <string name="FreezgramGiftFloorFormat">Floor price format</string>
     <string name="FreezgramGiftFloorFromExample">From 500</string>
-    <string name="FreezgramGiftFloorIconFormat">With currency</string>
+    <string name="FreezgramGiftFloorIconFormat">Without “from”</string>
     <string name="FreezgramGiftFloorColor">Floor price color</string>
     <string name="FreezgramGiftFloorNeutral">Table text</string>
     <string name="FreezgramGiftFloorColored">Colored</string>

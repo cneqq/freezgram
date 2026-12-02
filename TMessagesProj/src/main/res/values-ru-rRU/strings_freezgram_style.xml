@@ -71,7 +71,7 @@
     <string name="FreezgramGiftFloorPrice">Флор — %1$s</string>
     <string name="FreezgramGiftFloorFormat">Формат флора</string>
     <string name="FreezgramGiftFloorFromExample">От 500</string>
-    <string name="FreezgramGiftFloorIconFormat">С валютой</string>
+    <string name="FreezgramGiftFloorIconFormat">Без «от»</string>
     <string name="FreezgramGiftFloorColor">Цвет флора</string>
     <string name="FreezgramGiftFloorNeutral">Как в таблице</string>
     <string name="FreezgramGiftFloorColored">Цветной</string>

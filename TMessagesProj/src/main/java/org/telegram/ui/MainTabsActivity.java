@@ -339,6 +339,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
             @Override
             protected void dispatchDraw(@NonNull Canvas canvas) {
+                updateIosNavigationSolidColor();
                 final int color = getEstBackgroundColor();
                 if (insetLeft != 0) {
                     canvas.drawRect(0, 0, insetLeft, getHeight(), Theme.fillingPaint(color));
@@ -1130,8 +1131,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     public GlassTabView[] tabs;
+    private int selectedNavigationPosition = -1;
 
     public void selectTab(int position, boolean animated) {
+        selectedNavigationPosition = position;
         for (int a = 0; a < tabs.length; a++) {
             GlassTabView tab = tabs[a];
             tab.setSelected(indexToPosition(a) == position, animated);
@@ -1742,13 +1745,14 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private int lastIosNavigationSolidColor;
 
     private int getIosNavigationSolidColor() {
-        BaseFragment fragment = getCurrentVisibleFragment();
+        // The highlight changes on tap. The pager's current fragment changes only after the slide.
+        final FragmentState state = fragmentsArr.get(selectedNavigationPosition);
+        final BaseFragment fragment = state == null ? null : state.fragment;
         return fragment instanceof ProfileActivity profile ? profile.getIosNavigationSolidColor()
                 : getThemedColor(Theme.key_windowBackgroundWhite);
     }
 
-    private void blur3_updateFadeColors() {
-        iBlur3SourceColor.setColor(getEstBackgroundColor());
+    private void updateIosNavigationSolidColor() {
         if (tabsViewBackground != null && AppearanceConfig.iosMode() && !app.freezgram.IosLiquidGlassNavigation.isEnabled()) {
             final int color = getIosNavigationSolidColor();
             if (lastIosNavigationSolidColor != color) {
@@ -1756,6 +1760,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 tabsViewBackground.updateColors();
             }
         }
+    }
+
+    private void blur3_updateFadeColors() {
+        iBlur3SourceColor.setColor(getEstBackgroundColor());
         if (fadeView != null) {
             fadeView.invalidate();
         }
@@ -1763,6 +1771,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     private void blur3_updateColors() {
         blur3_updateFadeColors();
+        updateIosNavigationSolidColor();
         if (tabsViewBackground != null) {
             app.freezgram.IosLiquidGlassNavigation.refresh(tabsViewBackground);
             tabsViewBackground.updateColors();

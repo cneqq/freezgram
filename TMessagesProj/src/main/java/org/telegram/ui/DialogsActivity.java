@@ -952,24 +952,24 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             canvas.drawRect(0, 0, getWidth(), headerBottom, iosChatListBackgroundPaint);
         }
 
-        private void drawIosChatListHeaderGap(Canvas canvas, ViewPage page, float headerBottom) {
+        private void drawIosChatListHeaderGap(Canvas canvas, ViewPage page, float listClipTop) {
             final DialogsRecyclerView list = page.listView;
             if (list == null || list.getVisibility() != View.VISIBLE) return;
             final float listTop = page.getY() + list.getY();
-            float gapBottom = listTop + list.getPaddingTop() + scrollYOffset + storiesOverscroll;
-            if (gapBottom <= headerBottom) return;
-            // Folder tabs and the list use different insets. Cover the empty space up to the
-            // first visible row, including during folder switches and item animations.
+            float firstRowTop = Float.POSITIVE_INFINITY;
             for (int i = 0; i < list.getChildCount(); i++) {
                 final View row = list.getChildAt(i);
                 final float top = listTop + row.getY();
-                if (row.getVisibility() == View.VISIBLE && row.getAlpha() > 0f && top + row.getHeight() > headerBottom) {
-                    gapBottom = Math.min(gapBottom, top);
-                    if (gapBottom <= headerBottom) return;
+                if (row.getVisibility() == View.VISIBLE && row.getAlpha() > 0f && top + row.getHeight() > listClipTop) {
+                    firstRowTop = Math.min(firstRowTop, top);
                 }
             }
-            final float left = page.getX() + list.getX();
-            canvas.drawRect(left, headerBottom, left + list.getWidth(), gapBottom, iosChatListBackgroundPaint);
+            final float gapBottom = Math.max(listClipTop, Float.isInfinite(firstRowTop)
+                    ? listTop + list.getPaddingTop() + scrollYOffset + storiesOverscroll : firstRowTop);
+            if (gapBottom > iosChatListHeaderBottom) {
+                final float left = page.getX() + list.getX();
+                canvas.drawRect(left, iosChatListHeaderBottom, left + list.getWidth(), gapBottom, iosChatListBackgroundPaint);
+            }
         }
 
         @Override
@@ -991,7 +991,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 final boolean doNotClip = child == topPanelLayout || child == filterTabsView;
                 float clipTop = -getY() + getActionBarTop() + getActionBarFullHeight();
                 if (!doNotClip) {
-                    if (solidIosHeader) clipTop = Math.max(clipTop, iosChatListHeaderBottom);
+                    if (solidIosHeader) {
+                        clipTop = Math.max(clipTop, iosChatListHeaderBottom);
+                        if (child instanceof ViewPage) {
+                            drawIosChatListHeaderGap(canvas, (ViewPage) child, clipTop);
+                        }
+                    }
                     canvas.clipRect(0, clipTop, getMeasuredWidth(), getMeasuredHeight());
                 }
                 if (slideFragmentProgress != 1f) {
@@ -1002,9 +1007,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         canvas.translate((-dp(4)) * (1f - slideFragmentProgress), 0);
                         canvas.scale(s, s, 0, -getY() + scrollYOffset + getActionBarFullHeight());
                     }
-                }
-                if (solidIosHeader && child instanceof ViewPage) {
-                    drawIosChatListHeaderGap(canvas, (ViewPage) child, clipTop);
                 }
                 result = super.drawChild(canvas, child, drawingTime);
                 canvas.restore();

@@ -971,6 +971,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         titleTextLargerCopyView.setRightDrawable(titleTextView.getRightDrawable());
         titleTextLargerCopyView.setRightDrawable2(titleTextView.getRightDrawable2());
         titleTextLargerCopyView.setRightDrawableOutside(titleTextView.getRightDrawableOutside());
+        titleTextLargerCopyView.setDrawablePadding(getTitleDrawablePadding());
         titleTextLargerCopyView.setLeftDrawable(titleTextView.getLeftDrawable());
         titleTextLargerCopyView.setText(titleTextView.getText());
         titleTextLargerCopyView.animate().alpha(0).setDuration(350).setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).withEndAction(() -> {
@@ -2145,7 +2146,16 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         }
     }
 
+    private int getTitleDrawablePadding() {
+        final boolean premiumAndMuted = app.exteraless.appearance.AppearanceConfig.iosMode()
+                && titleTextView.getRightDrawable() == emojiStatusDrawable
+                && titleTextView.getRightDrawable2() != null
+                && getString(R.string.NotificationsMuted).equals(rightDrawable2ContentDescription);
+        return dp(premiumAndMuted ? 2 : 4);
+    }
+
     private void checkActionBar(boolean animated) {
+        titleTextView.setDrawablePadding(getTitleDrawablePadding());
         if (actionBar != null) {
             actionBar.checkAvatarContainerWidth(animated);
         }

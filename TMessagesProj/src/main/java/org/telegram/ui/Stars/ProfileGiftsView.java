@@ -354,7 +354,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             return;
         }
 
-        maxCount = MessagesController.getInstance(currentAccount).stargiftsPinnedToTopLimit;
+        maxCount = MessagesController.getInstance(currentAccount).config.stargiftsPinnedToTopLimit.get();
         finishBubbleGesture();
         oldGifts.clear();
         oldGifts.addAll(gifts);

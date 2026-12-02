@@ -378,7 +378,7 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
             }
         }
 
-        messageEdit = new EditEmojiTextCell(context, (SizeNotifierFrameLayout) containerView, getString(iosGiftLayout || starGift == null ? R.string.Gift2MessageOptional : R.string.Gift2Message), true, MessagesController.getInstance(currentAccount).stargiftsMessageLengthMax, EditTextEmoji.STYLE_GIFT, resourcesProvider) {
+        messageEdit = new EditEmojiTextCell(context, (SizeNotifierFrameLayout) containerView, getString(iosGiftLayout || starGift == null ? R.string.Gift2MessageOptional : R.string.Gift2Message), true, MessagesController.getInstance(currentAccount).config.stargiftsMessageLengthMax.get(), EditTextEmoji.STYLE_GIFT, resourcesProvider) {
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                 setPadding(dp(iosGiftLayout ? 30 : 16), 0, dp(iosGiftLayout ? 24 : 12), 0);

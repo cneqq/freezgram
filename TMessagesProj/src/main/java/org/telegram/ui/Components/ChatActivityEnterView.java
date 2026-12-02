@@ -17068,7 +17068,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         final MessagesController messages = MessagesController.getInstance(currentAccount);
         final boolean canSendPremium = !messages.premiumPurchaseBlocked() && !BuildVars.IS_BILLING_UNAVAILABLE
                 && (restrictions == null || !restrictions.disallow_premium_gifts);
-        final boolean canSendStarGift = !messages.stargiftsBlocked && (restrictions == null
+        final boolean canSendStarGift = !messages.config.stargiftsBlocked.get() && (restrictions == null
                 || !restrictions.disallow_limited_stargifts || !restrictions.disallow_unlimited_stargifts
                 || !restrictions.disallow_unique_stargifts);
         return canSendPremium || canSendStarGift;

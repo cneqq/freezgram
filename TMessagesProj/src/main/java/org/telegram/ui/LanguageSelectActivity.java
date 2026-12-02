@@ -648,7 +648,7 @@ public class LanguageSelectActivity extends BaseFragment implements Notification
                         count++;
                     }
                     count++;
-                    //if (!("system".equals(getMessagesController().translationsManualEnabled) && "system".equals(getMessagesController().translationsAutoEnabled))) {
+                    //if (!("system".equals(getMessagesController().isTranslationsManualEnabled()) && "system".equals(getMessagesController().isTranslationsAutoEnabled()))) {
                     //    count++;
                     //}
                 }*/
@@ -870,7 +870,7 @@ public class LanguageSelectActivity extends BaseFragment implements Notification
                         infoPosition1 = position;
                         return VIEW_TYPE_INFO;
                     }
-                    //if ("system".equals(getMessagesController().translationsManualEnabled) && "system".equals(getMessagesController().translationsAutoEnabled)) {
+                    //if ("system".equals(getMessagesController().isTranslationsManualEnabled()) && "system".equals(getMessagesController().isTranslationsAutoEnabled())) {
                     //    infoPosition2 = -1;
                     //} else {
                     //    if (i-- == 0) {

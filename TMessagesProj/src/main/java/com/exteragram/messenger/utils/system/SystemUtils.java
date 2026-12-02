@@ -13,15 +13,15 @@ public final class SystemUtils {
 
     public static int getRoundVideoResolution() {
         return AppUtils.getRoundVideoResolution(
-                MessagesController.getInstance(UserConfig.selectedAccount).roundVideoSize);
+                MessagesController.getInstance(UserConfig.selectedAccount).config.roundVideoSize.get());
     }
 
     public static int getRoundVideoBitrate() {
-        return MessagesController.getInstance(UserConfig.selectedAccount).roundVideoBitrate;
+        return MessagesController.getInstance(UserConfig.selectedAccount).config.roundVideoBitrate.get();
     }
 
     public static int getRoundAudioBitrate() {
-        return MessagesController.getInstance(UserConfig.selectedAccount).roundAudioBitrate;
+        return MessagesController.getInstance(UserConfig.selectedAccount).config.roundAudioBitrate.get();
     }
 
     public static long getRoundVideoMaxDurationMs() {

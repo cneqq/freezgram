@@ -345,6 +345,10 @@ public class AppGlobalConfig {
     public final ConfigBoolean starsLocked = ConfigBoolean.builder().name("stars_purchase_blocked").storageKey("starsLocked").defaultValue(true).ifAbsent(AbsentPolicy.RESET_TO_DEFAULT).build(registry);
     public final ConfigString verifyAgeBotUsername = ConfigString.builder().name("verify_age_bot_username").storageKey("verifyAgeBotUsername").ifAbsent(AbsentPolicy.RESET_TO_DEFAULT).build(registry);
     public final ConfigString verifyAgeCountry = ConfigString.builder().name("verify_age_country").storageKey("verifyAgeCountry").defaultValue("GB").ifAbsent(AbsentPolicy.RESET_TO_DEFAULT).build(registry);
+    public final ConfigInt roundVideoSize = ConfigInt.builder().name("round_video_size").storageKey("roundVideoSize").defaultValue(384).build(registry);
+    public final ConfigInt roundVideoBitrate = ConfigInt.builder().name("round_video_bitrate").storageKey("roundVideoBitrate").defaultValue(1000).build(registry);
+    public final ConfigInt roundAudioBitrate = ConfigInt.builder().name("round_audio_bitrate").storageKey("roundAudioBitrate").defaultValue(64).build(registry);
+
     public final ConfigBoolean getfileExperimentalParams = ConfigBoolean.builder().name("getfile_experimental_params").storageKey("getfileExperimentalParams").ifAbsent(AbsentPolicy.RESET_TO_DEFAULT).build(registry);
     public final ConfigBoolean smsjobsStickyNotificationEnabled = ConfigBoolean.builder().name("smsjobs_sticky_notification_enabled").storageKey("smsjobsStickyNotificationEnabled").ifAbsent(AbsentPolicy.RESET_TO_DEFAULT).build(registry);
     public final ConfigBoolean videoIgnoreAltDocuments = ConfigBoolean.builder().name("video_ignore_alt_documents").storageKey("videoIgnoreAltDocuments").ifAbsent(AbsentPolicy.RESET_TO_DEFAULT).build(registry);

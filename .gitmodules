@@ -82,3 +82,6 @@
 	path = TMessagesProj/chaquopy
 	url = https://github.com/exteraless/chaquopy.git
 	branch = exteraless
+[submodule "TMessagesProj/jni/third_party/libsrtp"]
+	path = TMessagesProj/jni/third_party/libsrtp
+	url = https://chromium.googlesource.com/chromium/deps/libsrtp

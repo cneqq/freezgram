@@ -213,9 +213,11 @@ jobs:
               settings.pluginManagement.repositories.gradlePluginPortal()
           }
           GRADLE
-          ./gradlew --init-script "$CENTRAL_MIRROR_INIT" --no-daemon --console=plain --max-workers="$BUILD_WORKERS" \
+          gradle_command=(./gradlew --init-script "$CENTRAL_MIRROR_INIT" --no-daemon --console=plain --max-workers="$BUILD_WORKERS" \
             "-Dorg.gradle.jvmargs=-Xmx${BUILD_HEAP_GIB}g -XX:+UseG1GC -XX:MaxHeapFreeRatio=40 -Dfile.encoding=UTF-8" \
-            :TMessagesProj:compileReleaseJavaWithJavac :TMessagesProj:assembleRelease
+            )
+          NATIVE_TARGET=SKIP "${gradle_command[@]}" :TMessagesProj:compileReleaseJavaWithJavac
+          "${gradle_command[@]}" :TMessagesProj:assembleRelease
 
       - name: Verify APK contents, manifest and signature
         id: verify_apk

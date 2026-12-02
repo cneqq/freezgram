@@ -9612,24 +9612,7 @@ public class Theme {
     }
 
     public static Drawable createDefaultWallpaper(int w, int h) {
-        MotionBackgroundDrawable motionBackgroundDrawable = new MotionBackgroundDrawable(0xffdbddbb, 0xff6ba587, 0xffd5d88d, 0xff88b884, w != 0);
-        Bitmap patternBitmap = null;
-        if (w <= 0 || h <= 0) {
-            w = Math.min(AndroidUtilities.displaySize.x, AndroidUtilities.displaySize.y);
-            h = Math.max(AndroidUtilities.displaySize.x, AndroidUtilities.displaySize.y);
-            patternBitmap = getDefaultPatternMask();
-        }
-        if (patternBitmap == null) {
-            patternBitmap = SvgHelper.getBitmap(R.raw.default_pattern, w, h, Color.BLACK, 1f, SvgHelper.ScaleMode.ByWidth);
-        }
-        motionBackgroundDrawable.setPatternBitmap(34, patternBitmap);
-        motionBackgroundDrawable.setPatternColorFilter(motionBackgroundDrawable.getPatternColor());
-        return motionBackgroundDrawable;
-    }
-
-    private static Bitmap getDefaultPatternMask() {
-        final WallpaperBitmapHolder holder = WallpaperMaskStore.loadBundled();
-        return holder != null ? holder.bitmap : null;
+        return new MotionBackgroundDrawable(0xffdbddbb, 0xff6ba587, 0xffd5d88d, 0xff88b884, w != 0);
     }
 
     private static final HashSet<String> accentMaskReloads = new HashSet<>();

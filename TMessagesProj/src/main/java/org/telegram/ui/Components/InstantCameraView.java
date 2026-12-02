@@ -189,7 +189,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
     private CameraGLThread cameraThread;
     private Size[] previewSize = new Size[2];
     private Size pictureSize;
-    private Size aspectRatio = new Size(16, 9);
+    private Size aspectRatio = SharedConfig.roundCamera16to9 ? new Size(16, 9) : new Size(4, 3);
     private TextureView textureView;
     private BackupImageView textureOverlayView;
     /**

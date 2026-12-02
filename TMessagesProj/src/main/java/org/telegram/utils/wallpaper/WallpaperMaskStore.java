@@ -8,7 +8,6 @@ import androidx.annotation.Nullable;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
-import org.telegram.messenger.R;
 import org.telegram.messenger.SvgHelper;
 import org.telegram.messenger.Utilities;
 import org.telegram.utils.file.pgm.PGMImage;
@@ -145,10 +144,10 @@ public final class WallpaperMaskStore {
         return BUNDLED_PATTERN_SLUG.equals(slug);
     }
 
-    /** Mask of the bundled pattern: read from disk or rasterized from the app's resources. */
+    /** Cached mask of the legacy default pattern, if available. */
     @Nullable
     public static WallpaperBitmapHolder loadBundled() {
-        return loadOrCreate(Key.ofBundled(), () -> ApplicationLoader.applicationContext.getResources().openRawResource(R.raw.default_pattern));
+        return load(Key.ofBundled());
     }
 
     /** Screen sized mask of a pattern if it can be had without the network: from disk, or from resources for the bundled one. */

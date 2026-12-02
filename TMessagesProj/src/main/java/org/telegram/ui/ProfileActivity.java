@@ -5521,6 +5521,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         captionAlpha = 1f - Utilities.clamp01(mediaHeaderAnimationProgress * 2f);
                     }
                 }
+                if (child != actionsView && child != musicView && child != balanceView) {
+                    captionAlpha *= headerTitlesAlpha;
+                }
                 if (captionAlpha <= 0f) return false;
                 if (captionAlpha >= 1f) return super.drawChild(canvas, child, drawingTime);
                 final int saved = canvas.saveLayerAlpha(null, Math.round(255 * captionAlpha), Canvas.ALL_SAVE_FLAG);
@@ -5586,21 +5589,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         }
                     }
                 }
-            }
-
-            @Override
-            protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
-                // the selection of the media hides the profile's titles, the buttons under them stay
-                if (headerTitlesAlpha < 1f && child != actionsView && child != musicView && child != balanceView) {
-                    if (headerTitlesAlpha <= 0f) {
-                        return false;
-                    }
-                    canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), (int) (0xFF * headerTitlesAlpha), Canvas.ALL_SAVE_FLAG);
-                    final boolean result = super.drawChild(canvas, child, drawingTime);
-                    canvas.restore();
-                    return result;
-                }
-                return super.drawChild(canvas, child, drawingTime);
             }
 
             @Override

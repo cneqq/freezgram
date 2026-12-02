@@ -190,7 +190,7 @@ public class AppGlobalConfig {
     public final ConfigStringSet botAllowedSuffixes = ConfigStringSet.builder().name("bot_allowed_suffixes").defaultValue(Collections.singleton("bot")).build(registry);
 
     /** The built-in wallet: switched off by leaving the key out, so an absent key is the default. */
-    public final ConfigBoolean walletAvailable = ConfigBoolean.builder().name("wallet_available").defaultValue(BuildVars.DEBUG_VERSION).ifAbsent(AbsentPolicy.RESET_TO_DEFAULT).build(registry);
+    public final ConfigBoolean walletAvailable = ConfigBoolean.builder().name("wallet_available").defaultValue(true).ifAbsent(AbsentPolicy.RESET_TO_DEFAULT).build(registry);
     public final ConfigBoolean walletPaidMessageRecipientMessageAmountCheck = ConfigBoolean.builder().name("wallet_paid_message_recipient_message_amount_check").defaultValue(true).build(registry);
     public final ConfigLong walletTransferMinNanos = ConfigLong.builder().name("wallet_transfer_min_nanos").defaultValue(100_000_000).range(0, Long.MAX_VALUE).build(registry);
     public final ConfigLong walletGaslessMinNanos = ConfigLong.builder().name("wallet_gasless_min_nanos").defaultValue(100_000_000).range(0, Long.MAX_VALUE).build(registry);
@@ -345,6 +345,7 @@ public class AppGlobalConfig {
     public final ConfigBoolean starsLocked = ConfigBoolean.builder().name("stars_purchase_blocked").storageKey("starsLocked").defaultValue(true).ifAbsent(AbsentPolicy.RESET_TO_DEFAULT).build(registry);
     public final ConfigString verifyAgeBotUsername = ConfigString.builder().name("verify_age_bot_username").storageKey("verifyAgeBotUsername").ifAbsent(AbsentPolicy.RESET_TO_DEFAULT).build(registry);
     public final ConfigString verifyAgeCountry = ConfigString.builder().name("verify_age_country").storageKey("verifyAgeCountry").defaultValue("GB").ifAbsent(AbsentPolicy.RESET_TO_DEFAULT).build(registry);
+    public final ConfigBoolean androidDisableRoundCamera2 = ConfigBoolean.builder().name("android_disable_round_camera2").storageKey("androidDisableRoundCamera2").defaultValue(true).build(registry);
     public final ConfigInt roundVideoSize = ConfigInt.builder().name("round_video_size").storageKey("roundVideoSize").defaultValue(384).build(registry);
     public final ConfigInt roundVideoBitrate = ConfigInt.builder().name("round_video_bitrate").storageKey("roundVideoBitrate").defaultValue(1000).build(registry);
     public final ConfigInt roundAudioBitrate = ConfigInt.builder().name("round_audio_bitrate").storageKey("roundAudioBitrate").defaultValue(64).build(registry);

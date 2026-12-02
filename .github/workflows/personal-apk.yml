@@ -201,9 +201,20 @@ jobs:
         run: |
           set -euo pipefail
           export BUILD_TIMESTAMP=$(date +%s)
-          ./gradlew --no-daemon --console=plain --max-workers="$BUILD_WORKERS" \
+          # The included Media3 build also resolves the Gradle Kotlin plugin from Central.
+          CENTRAL_MIRROR_INIT="$RUNNER_TEMP/central-mirror.gradle"
+          cat >"$CENTRAL_MIRROR_INIT" <<'GRADLE'
+          gradle.beforeSettings { settings ->
+              settings.pluginManagement.repositories.maven {
+                  name = 'KotlinCentralMirror'
+                  url = 'https://maven-central.storage-download.googleapis.com/maven2'
+                  content { includeGroupByRegex('org[.]jetbrains[.]kotlin([.].*)?') }
+              }
+          }
+          GRADLE
+          ./gradlew --init-script "$CENTRAL_MIRROR_INIT" --no-daemon --console=plain --max-workers="$BUILD_WORKERS" \
             "-Dorg.gradle.jvmargs=-Xmx${BUILD_HEAP_GIB}g -XX:+UseG1GC -XX:MaxHeapFreeRatio=40 -Dfile.encoding=UTF-8" \
-            :TMessagesProj:assembleRelease
+            :TMessagesProj:compileReleaseJavaWithJavac :TMessagesProj:assembleRelease
 
       - name: Verify APK contents, manifest and signature
         id: verify_apk

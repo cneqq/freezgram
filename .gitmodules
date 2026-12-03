@@ -85,3 +85,6 @@
 [submodule "TMessagesProj/jni/third_party/libsrtp"]
 	path = TMessagesProj/jni/third_party/libsrtp
 	url = https://chromium.googlesource.com/chromium/deps/libsrtp
+[submodule "TMessagesProj/jni/mtproto-engine"]
+	path = TMessagesProj/jni/mtproto-engine
+	url = https://github.com/TelegramMessenger/mtproto-engine.git

@@ -67,6 +67,10 @@ public class SimpleActionBarDoneButton extends View implements FactorAnimator.Ta
 
     private int accentColor, inactiveColor, contentColor, glassContentColor;
 
+    SimpleActionBarDoneButton(Context context, SimpleActionBar bar, int id, CharSequence text) {
+        this(context, bar, id, text, SharedSettings.headerDoneButtonStyle.get(), SharedSettings.headerDoneButtonShape.get());
+    }
+
     SimpleActionBarDoneButton(Context context, SimpleActionBar bar, int id, CharSequence text, Style style, Shape shape) {
         super(context);
         this.parentBar = bar;

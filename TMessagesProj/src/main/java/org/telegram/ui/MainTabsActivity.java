@@ -1560,10 +1560,14 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     /* * */
 
+    public void setTabsVisibleByTab(boolean visible) {
+        animatorTabsVisible.setValue(visible, true);
+    }
+
     private class MainTabsActivityControllerImpl implements MainTabsActivityController {
         @Override
         public void setTabsVisible(boolean visible) {
-            animatorTabsVisible.setValue(visible, true);
+            setTabsVisibleByTab(visible);
         }
     }
 

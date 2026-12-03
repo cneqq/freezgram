@@ -143,7 +143,6 @@ import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.Premium.PremiumFeatureBottomSheet;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.BlurredBackgroundWithFadeDrawable;
-import org.telegram.ui.Components.blur3.DownscaleScrollableNoiseSuppressor;
 import org.telegram.ui.Components.blur3.capture.IBlur3Capture;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProvider;
@@ -1759,14 +1758,8 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
             iBlur3FactoryLiquidGlass = new BlurredBackgroundDrawableViewFactory(iBlur3SourceColor);
             iBlur3FactoryFrostedLiquidGlass = new BlurredBackgroundDrawableViewFactory(iBlur3SourceColor);
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            attachmentPanelsSource = new GlassSourceRenderNode(iBlur3SourceColor);
-            attachmentPanelsSource.setUnderSource(iBlur3SourceColor);
-            attachmentPanelsSource.setScrollableNoiseSuppressor(scrollableViewNoiseSuppressor, DownscaleScrollableNoiseSuppressor.DRAW_HEADER_GLASS);
-        } else {
-            attachmentPanelsSource = null;
-        }
-        attachmentPanelsFactory = new BlurredBackgroundDrawableViewFactory(attachmentPanelsSource != null ? attachmentPanelsSource : iBlur3SourceColor);
+        attachmentPanelsFactory = new BlurredBackgroundDrawableViewFactory(
+                iBlur3SourceGlass != null ? iBlur3SourceGlass : iBlur3SourceColor);
         attachmentPanelsFactory.setLiquidGlassEffectAllowed(SharedConfig.chatBlurEnabled());
         iBlur3FactoryFade = new BlurredBackgroundDrawableViewFactory(iBlur3SourceColor);
 
@@ -4502,11 +4495,6 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                 })
                 .setNegativeButton(getString("Cancel", R.string.Cancel), null)
                 .show();
-    }
-
-    @Override
-    protected boolean shouldOverlayCameraViewOverNavBar() {
-        return currentAttachLayout == photoLayout && photoLayout.cameraExpanded;
     }
 
     private void translateComment(Context ctx, Locale target) {
@@ -9466,7 +9454,6 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
 
 
 
-    private final @Nullable GlassSourceRenderNode attachmentPanelsSource;
     private final BlurredBackgroundDrawableViewFactory attachmentPanelsFactory;
 
     private BlurredBackgroundDrawable createAttachmentPanel(View view, BlurredBackgroundProvider fallback) {

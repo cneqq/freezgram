@@ -54,7 +54,7 @@ public final class SmallElementsGlass {
         return new SnapshotSource(source, false, 18);
     }
 
-    public static GlassSource createComposerWallpaperSource(GlassSource source) {
+    public static GlassSource createIosChatWallpaperSource(GlassSource source) {
         return new SnapshotSource(source, false, 8);
     }
 

@@ -569,7 +569,6 @@ public class ChatActivity extends BaseFragment implements
     private final @Nullable GlassSourceRenderNode glassBackgroundSourceFrostedRenderNode;
     private final @Nullable GlassSourceRenderNode iosHeaderGlassSource;
     private final @NonNull BlurredBackgroundDrawableViewFactory iosHeaderGlassFactory;
-    private final @Nullable GlassSourceRenderNode iosComposerGlassSource;
     private final @NonNull BlurredBackgroundDrawableViewFactory composerGlassFactory;
     private @NonNull BlurredBackgroundDrawableViewFactory glassBackgroundDrawableFactory;
     private @NonNull BlurredBackgroundDrawableViewFactory glassBackgroundDrawableFactoryFrosted;
@@ -3051,29 +3050,24 @@ public class ChatActivity extends BaseFragment implements
             glassBackgroundDrawableFactory = new BlurredBackgroundDrawableViewFactory(navbarContentSourceWallpaper);
             glassBackgroundDrawableFactoryFrosted = new BlurredBackgroundDrawableViewFactory(navbarContentSourceWallpaper);
         }
+        final boolean iosMode = AppearanceConfig.iosMode();
+        final GlassSource chatChromeWallpaper = iosMode
+                ? this::drawIosGlassWallpaper : navbarContentSourceWallpaper;
         if (scrollableViewNoiseSuppressor != null && (app.freezgram.IosLiquidGlassChatHeader.isRequested() || app.freezgram.ChatComposerGlass.isRequested() || app.freezgram.SmallElementsGlass.isRequested())) {
-            iosHeaderGlassSource = new GlassSourceRenderNode(navbarContentSourceWallpaper);
+            iosHeaderGlassSource = new GlassSourceRenderNode(chatChromeWallpaper);
             iosHeaderGlassSource.setScrollableNoiseSuppressor(scrollableViewNoiseSuppressor, DownscaleScrollableNoiseSuppressor.DRAW_HEADER_GLASS);
-            iosHeaderGlassSource.setUnderSource(app.freezgram.SmallElementsGlass.createSource(navbarContentSourceWallpaper));
+            iosHeaderGlassSource.setUnderSource(iosMode
+                    ? app.freezgram.SmallElementsGlass.createIosChatWallpaperSource(chatChromeWallpaper)
+                    : app.freezgram.SmallElementsGlass.createSource(chatChromeWallpaper));
             iosHeaderGlassFactory = new BlurredBackgroundDrawableViewFactory(iosHeaderGlassSource);
         } else {
             iosHeaderGlassSource = null;
-            iosHeaderGlassFactory = new BlurredBackgroundDrawableViewFactory(navbarContentSourceWallpaper);
+            iosHeaderGlassFactory = new BlurredBackgroundDrawableViewFactory(chatChromeWallpaper);
         }
         iosHeaderGlassFactory.setLiquidGlassEffectAllowed(app.freezgram.IosLiquidGlassChatHeader.isEnabled());
-        final GlassSource composerWallpaper = AppearanceConfig.iosMode()
-                ? this::drawComposerWallpaper : navbarContentSourceWallpaper;
-        if (AppearanceConfig.iosMode() && iosHeaderGlassSource != null) {
-            iosComposerGlassSource = new GlassSourceRenderNode(composerWallpaper);
-            iosComposerGlassSource.setScrollableNoiseSuppressor(scrollableViewNoiseSuppressor, DownscaleScrollableNoiseSuppressor.DRAW_HEADER_GLASS);
-            iosComposerGlassSource.setUnderSource(app.freezgram.SmallElementsGlass.createComposerWallpaperSource(composerWallpaper));
-        } else {
-            iosComposerGlassSource = null;
-        }
-        final GlassSource composerSource = iosComposerGlassSource != null ? iosComposerGlassSource
-                : iosHeaderGlassSource != null ? iosHeaderGlassSource
+        final GlassSource composerSource = iosHeaderGlassSource != null ? iosHeaderGlassSource
                 : glassBackgroundSourceFrostedRenderNode != null ? glassBackgroundSourceFrostedRenderNode
-                : composerWallpaper;
+                : chatChromeWallpaper;
         composerGlassFactory = new BlurredBackgroundDrawableViewFactory(composerSource) {
             @Override public BlurredBackgroundDrawable create(View view,
                     org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider provider, boolean multiwindow) {
@@ -19880,10 +19874,11 @@ public class ChatActivity extends BaseFragment implements
         @Override
         protected void onBackgroundViewInvalidate() {
             super.onBackgroundViewInvalidate();
-            // Animated wallpaper/snow can change while the message list stays still.
+            // Animated wallpaper can change while the message list stays still.
             app.freezgram.LiveGlassBackdrop.invalidateOwners(this);
-            if (iosComposerGlassSource != null && app.freezgram.ChatComposerGlass.isEnabled()) {
-                iosComposerGlassSource.invalidateDisplayListForDrawables();
+            if (iosHeaderGlassSource != null && AppearanceConfig.iosMode()
+                    && (app.freezgram.ChatComposerGlass.isEnabled() || app.freezgram.IosLiquidGlassChatHeader.isEnabled())) {
+                iosHeaderGlassSource.invalidateDisplayListForDrawables();
             }
             glassEngine.invalidate();
         }
@@ -53329,7 +53324,7 @@ public class ChatActivity extends BaseFragment implements
      * only re-recorded when the chat content changes: re-record them when the wallpaper or the theme colors change, or
      * they keep showing the previous wallpaper.
      */
-    private void drawComposerWallpaper(Canvas canvas, float left, float top, float right, float bottom) {
+    private void drawIosGlassWallpaper(Canvas canvas, float left, float top, float right, float bottom) {
         final int save = canvas.save();
         canvas.clipRect(left, top, right, bottom);
         if (contentView == null || !contentView.drawWallpaperForGlass(canvas)) {
@@ -53348,9 +53343,6 @@ public class ChatActivity extends BaseFragment implements
         }
         if (iosHeaderGlassSource != null) {
             iosHeaderGlassSource.invalidateDisplayListForDrawables();
-        }
-        if (iosComposerGlassSource != null) {
-            iosComposerGlassSource.invalidateDisplayListForDrawables();
         }
     }
 
@@ -53764,9 +53756,6 @@ public class ChatActivity extends BaseFragment implements
                 AndroidUtilities.dpf2(app.freezgram.LiquidGlassStyle.blurRadiusDp()),
                 app.freezgram.LiquidGlassStyle.enhanceColors())) {
             iosHeaderGlassSource.invalidateDisplayListForDrawables();
-            if (iosComposerGlassSource != null) {
-                iosComposerGlassSource.invalidateDisplayListForDrawables();
-            }
         }
         final boolean hasChanges = scrollableViewNoiseSuppressor.invalidateResultRenderNodes(contentView.mDrawList, contentView.getWidth(), contentView.getHeight());
         if (hasChanges && glassSourceInvalidationCallback != null) {

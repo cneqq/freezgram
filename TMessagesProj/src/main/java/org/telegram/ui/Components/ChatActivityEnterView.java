@@ -4359,7 +4359,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                 }
             };
             attachButton.setScaleType(ImageView.ScaleType.CENTER);
-            ThemeBind.colorFilter(attachButton, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.MULTIPLY);
+            ThemeBind.colorFilter(attachButton, Theme.key_glass_defaultIcon, resourcesProvider,
+                    app.exteraless.appearance.AppearanceConfig.iosMode() ? PorterDuff.Mode.SRC_IN : PorterDuff.Mode.MULTIPLY);
             attachButton.setImageResource(R.drawable.msg_input_attach2);
             ThemeBind.selectorBackground(attachButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
             messageEditTextContainer.addView(attachButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT));
@@ -16337,7 +16338,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         return trendingStickersAlert;
     }
 
-    // [INPUT-ICON-VIBRANT] (from Anim) Night: the attach / emoji glyphs and the "Message" placeholder are drawn white through
+    // [INPUT-ICON-VIBRANT] Night: the placeholder and, outside iOS mode, the attach / emoji glyphs are drawn through
     // a hardware layer that adds them (PLUS) over the input island's blurred backdrop — see-through, tinted by what's
     // behind. Typed text stays solid: the field's layer exists only while it is empty.
     private Paint iosIconLayerPaint, iosHintLayerPaint;
@@ -16358,8 +16359,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             iosIconLayerPaint.setColorFilter(new PorterDuffColorFilter(ColorUtils.blendARGB(0xFFFFFFFF, getThemedColor(Theme.key_chat_messagePanelSend) | 0xFF000000, ICON_TINT_K), PorterDuff.Mode.SRC_IN));
             iosHintLayerPaint.setAlpha(Math.round(255 * ICON_HINT_A));
             iosIconVibrantOn = true;
-            setIosIconLayer(emojiButton, true, iosIconLayerPaint);
-            setIosIconLayer(attachButton, true, iosIconLayerPaint);
+            final boolean tintComposerIcons = !app.exteraless.appearance.AppearanceConfig.iosMode();
+            setIosIconLayer(emojiButton, tintComposerIcons, iosIconLayerPaint);
+            setIosIconLayer(attachButton, tintComposerIcons, iosIconLayerPaint);
             setIosIconLayer(messageEditText, messageEditText != null && messageEditText.length() == 0, iosHintLayerPaint);
         } else if (iosIconVibrantOn) {
             iosIconVibrantOn = false;

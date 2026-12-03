@@ -6,6 +6,7 @@ import android.graphics.Rect;
 import android.view.View;
 import android.view.ViewTreeObserver;
 import java.lang.ref.WeakReference;
+import java.util.function.DoubleSupplier;
 import app.exteraless.appearance.AppearanceConfig;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
@@ -51,11 +52,11 @@ public final class SmallElementsGlass {
     }
 
     public static GlassSource createFrostedSource(GlassSource source) {
-        return new SnapshotSource(source, false, 18);
+        return new SnapshotSource(source, false, () -> Math.max(18, LiquidGlassStyle.blurRadiusDp()));
     }
 
     public static GlassSource createIosChatWallpaperSource(GlassSource source) {
-        return new SnapshotSource(source, false, 8);
+        return new SnapshotSource(source, false, () -> LiquidGlassStyle.blurRadiusDp() * .5);
     }
 
     /** Gift optics are independent; unwrap an existing bridge to avoid blurring twice. */
@@ -66,22 +67,24 @@ public final class SmallElementsGlass {
     private static final class SnapshotSource extends GlassSourceRenderNode {
         private final GlassSource input;
         private final boolean gift;
-        private final int minimumBlur;
+        private final DoubleSupplier blurRadiusDp;
         private Bitmap lastBitmap;
         private GlassSourceRenderNode recording;
         private int lastRevision = Integer.MIN_VALUE;
         private int lastLeft = Integer.MIN_VALUE, lastTop = Integer.MIN_VALUE;
         SnapshotSource(GlassSource source) { this(source, false); }
-        SnapshotSource(GlassSource source, boolean gift) { this(source, gift, 0); }
-        SnapshotSource(GlassSource source, boolean gift, int minimumBlur) {
+        SnapshotSource(GlassSource source, boolean gift) {
+            this(source, gift, gift ? GiftGlassStyle::blurRadiusDp : LiquidGlassStyle::blurRadiusDp);
+        }
+        SnapshotSource(GlassSource source, boolean gift, DoubleSupplier blurRadiusDp) {
             super(source);
             input = source;
             this.gift = gift;
-            this.minimumBlur = minimumBlur;
+            this.blurRadiusDp = blurRadiusDp;
         }
         @Override public BlurredBackgroundDrawable createDrawable() {
             // Each shape owns its recording. Reaction bubbles must not resize the main panel's source.
-            return new BlurredBackgroundDrawable(new SnapshotSource(input, gift, minimumBlur));
+            return new BlurredBackgroundDrawable(new SnapshotSource(input, gift, blurRadiusDp));
         }
         @Override public void draw(Canvas canvas, float left, float top, float right, float bottom) {
             if (!canvas.isHardwareAccelerated()) { input.draw(canvas, left, top, right, bottom); return; }
@@ -103,7 +106,7 @@ public final class SmallElementsGlass {
                 capture.translate(-originX, -originY);
                 input.draw(capture, originX, originY, originX + width, originY + height);
                 recording.endRecording();
-                recording.setBlur(AndroidUtilities.dpf2(Math.max(minimumBlur, gift ? GiftGlassStyle.blurRadiusDp() : LiquidGlassStyle.blurRadiusDp())), !gift && LiquidGlassStyle.enhanceColors()
+                recording.setBlur(AndroidUtilities.dpf2((float) blurRadiusDp.getAsDouble()), !gift && LiquidGlassStyle.enhanceColors()
                         ? org.telegram.messenger.utils.RenderNodeEffects.getSaturationX3RenderEffect() : null);
             }
             canvas.save();

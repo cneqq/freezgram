@@ -54,6 +54,10 @@ public final class SmallElementsGlass {
         return new SnapshotSource(source, false, 18);
     }
 
+    public static GlassSource createComposerWallpaperSource(GlassSource source) {
+        return new SnapshotSource(source, false, 8);
+    }
+
     /** Gift optics are independent; unwrap an existing bridge to avoid blurring twice. */
     public static GlassSource createGiftSource(GlassSource source) {
         return new SnapshotSource(source instanceof SnapshotSource ? ((SnapshotSource) source).input : source, true);

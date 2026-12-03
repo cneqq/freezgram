@@ -92,6 +92,8 @@ public class SizeNotifierFrameLayout extends FrameLayout implements Theme.Colora
     private boolean animationInProgress;
     private boolean skipBackgroundDrawing;
     SnowflakesEffect snowflakesEffect;
+    private boolean capturingWallpaperForGlass;
+    private boolean drawingSnowflakes;
     public View backgroundView;
     boolean attached;
 
@@ -358,7 +360,9 @@ public class SizeNotifierFrameLayout extends FrameLayout implements Theme.Colora
         @Override
         public void invalidate() {
             super.invalidate();
-            onBackgroundViewInvalidate();
+            if (!drawingSnowflakes) {
+                onBackgroundViewInvalidate();
+            }
         }
     }
 
@@ -369,8 +373,14 @@ public class SizeNotifierFrameLayout extends FrameLayout implements Theme.Colora
     /** Capture only the displayed wallpaper, including its filters and dimming. */
     public boolean drawWallpaperForGlass(Canvas canvas) {
         if (backgroundView == null || backgroundView.getMeasuredWidth() <= 0 || backgroundView.getMeasuredHeight() <= 0) return false;
-        backgroundView.draw(canvas);
-        return true;
+        final boolean wasCapturing = capturingWallpaperForGlass;
+        capturingWallpaperForGlass = true;
+        try {
+            backgroundView.draw(canvas);
+            return true;
+        } finally {
+            capturingWallpaperForGlass = wasCapturing;
+        }
     }
 
     public void onUpdateBackgroundDrawable(Drawable drawable) {
@@ -587,12 +597,19 @@ public class SizeNotifierFrameLayout extends FrameLayout implements Theme.Colora
     }
 
     private void checkSnowflake(Canvas canvas) {
+        if (capturingWallpaperForGlass) return;
         if (((backgroundView != null && Theme.canStartHolidayAnimation() && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BACKGROUND)) || NaConfig.INSTANCE.getChatDecoration().Int() == 1) && NaConfig.INSTANCE.getChatDecoration().Int() != 2) {
             if (snowflakesEffect == null) {
                 snowflakesEffect = new SnowflakesEffect(1);
                 snowflakesEffect.setForcedColor(0xFFFFFFFF);
             }
-            snowflakesEffect.onDraw(backgroundView, canvas);
+            // The particle animation needs a redraw, but the glass contains only the wallpaper.
+            drawingSnowflakes = true;
+            try {
+                snowflakesEffect.onDraw(backgroundView, canvas);
+            } finally {
+                drawingSnowflakes = false;
+            }
         }
     }
 

@@ -3066,7 +3066,7 @@ public class ChatActivity extends BaseFragment implements
         if (AppearanceConfig.iosMode() && iosHeaderGlassSource != null) {
             iosComposerGlassSource = new GlassSourceRenderNode(composerWallpaper);
             iosComposerGlassSource.setScrollableNoiseSuppressor(scrollableViewNoiseSuppressor, DownscaleScrollableNoiseSuppressor.DRAW_HEADER_GLASS);
-            iosComposerGlassSource.setUnderSource(composerWallpaper);
+            iosComposerGlassSource.setUnderSource(app.freezgram.SmallElementsGlass.createComposerWallpaperSource(composerWallpaper));
         } else {
             iosComposerGlassSource = null;
         }
@@ -53335,6 +53335,7 @@ public class ChatActivity extends BaseFragment implements
         if (contentView == null || !contentView.drawWallpaperForGlass(canvas)) {
             navbarContentSourceWallpaper.draw(canvas, left, top, right, bottom);
         }
+        canvas.drawColor(0x1a000000);
         canvas.restoreToCount(save);
     }
 

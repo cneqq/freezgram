@@ -23,7 +23,6 @@ public enum MainMenuItem {
     BROWSER(101),
     PLUGINS(102),
     QR(17),
-    FEED(106),
     /** Пункт наш, а не из exteraGram, поэтому id взят выше их диапазона. */
     GHOST_MODE(107),
     RECENT_CHATS(108),

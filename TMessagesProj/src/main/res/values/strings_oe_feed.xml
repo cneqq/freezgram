@@ -40,4 +40,6 @@
     <string name="FeedCategoryUnsavedChanges">You have edited this category. Save changes?</string>
     <string name="FeedHiddenFromAll">Hidden from All</string>
     <string name="FeedAllChannelsExcludedInfo">Hidden channels still appear in their categories.</string>
+    <string name="FreezgramShowNewsTab">Show News Tab</string>
+    <string name="FreezgramHideNewsTab">Hide News Tab</string>
 </resources>

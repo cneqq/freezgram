@@ -781,6 +781,15 @@ object AppearanceConfig {
         return showFeedTab.Bool()
     }
 
+    @JvmField
+    val hideNewsTab = addConfig("OEAppearanceHideNewsTab", ConfigItem.configTypeBool, false)
+
+    @JvmStatic
+    fun hideNewsTab(): Boolean {
+        ensureLoaded()
+        return hideNewsTab.Bool()
+    }
+
     /** Счётчик непрочитанных постов на вкладке ленты. */
     @JvmField
     val showFeedUnreadCounter =

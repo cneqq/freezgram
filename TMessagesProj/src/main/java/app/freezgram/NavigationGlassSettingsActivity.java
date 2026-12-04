@@ -16,6 +16,7 @@ import app.exteraless.appearance.AvatarCornersSeekBar;
 import app.exteraless.appearance.MainTabsUiHelper;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -159,7 +160,20 @@ public final class NavigationGlassSettingsActivity extends BaseFragment {
                 xyz.nextalone.nagram.NaConfig.INSTANCE.getMainTabsHideContacts().setConfigBool(hidden);
                 contacts.setChecked(!hidden); geometryChanged = true; preview.updateGeometry();
             });
-            StyleEditorUi.section(content, 0, resourceProvider).addView(contacts);
+            LinearLayout optionalTabs = StyleEditorUi.section(content, 0, resourceProvider);
+            final boolean newsAllowed = getMessagesController().newsFeedAllowed();
+            optionalTabs.addView(contacts);
+            if (newsAllowed) {
+                org.telegram.ui.Cells.TextCheckCell news = new org.telegram.ui.Cells.TextCheckCell(context, resourceProvider);
+                news.setTextAndCheck(text(R.string.FreezgramShowNewsTab), !AppearanceConfig.hideNewsTab(), false);
+                news.setOnClickListener(v -> {
+                    final boolean hidden = !AppearanceConfig.hideNewsTab();
+                    AppearanceConfig.hideNewsTab.setConfigBool(hidden);
+                    news.setChecked(!hidden);
+                    NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.feedTabVisibleToggled);
+                });
+                optionalTabs.addView(news);
+            }
         }
         if (mode == COMPOSER) {
             LinearLayout styleGroup = StyleEditorUi.section(content, R.string.FreezgramStyleAppearance, resourceProvider);

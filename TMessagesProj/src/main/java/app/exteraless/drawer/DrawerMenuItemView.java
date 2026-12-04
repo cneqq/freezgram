@@ -12,7 +12,6 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
 
-import app.exteraless.feed.FeedController;
 import app.exteraless.utils.UIUtil;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -90,9 +89,6 @@ public class DrawerMenuItemView extends FrameLayout {
     private int resolveUnreadCounter(int currentAccount) {
         if (layoutButtonId == MainMenuItem.ARCHIVE.getId()) {
             return MessagesStorage.getInstance(currentAccount).getArchiveUnreadCount();
-        }
-        if (layoutButtonId == MainMenuItem.FEED.getId()) {
-            return FeedController.getInstance(currentAccount).getUnreadCount();
         }
         return 0;
     }

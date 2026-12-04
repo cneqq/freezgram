@@ -3,6 +3,7 @@ package tw.nekomimi.nekogram.helpers;
 import app.exteraless.appearance.AppearanceConfig;
 import app.exteraless.appearance.MainTabsUiHelper;
 
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.UserConfig;
 import org.telegram.ui.MainTabsActivity;
 
@@ -55,12 +56,12 @@ public final class MainTabsHelper {
         return NaConfig.INSTANCE.getMainTabsHideProfile().Bool();
     }
 
-    public static boolean isFeedTabShown() {
-        return AppearanceConfig.showFeedTab();
+    public static boolean isNewsTabShown(int account) {
+        return !AppearanceConfig.hideNewsTab() && MessagesController.getInstance(account).newsFeedAllowed();
     }
 
     public static boolean hasContactsOrFeedTab() {
-        return !isContactsTabHidden() || isFeedTabShown();
+        return !isContactsTabHidden() || isNewsTabShown(UserConfig.selectedAccount);
     }
 
     public static int getChatsPosition() {

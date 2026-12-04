@@ -796,6 +796,16 @@ public class ChannelMonetizationLayout extends SiblingRecyclerPagerLayout implem
             starsRevenueChart.chartData.lines.get(0).colorKey = Theme.key_statisticChartLine_golden;
             starsRevenueChart.chartData.yRate = (float) (1.0 / stars_rate / 100.0);
         }
+        if (starsRevenueChart != null && starsRevenueChart.chartData == null
+                && stats.revenue_graph instanceof TL_stats.TL_statsGraphAsync) {
+            final StatisticActivity.ChartViewData chart = starsRevenueChart;
+            chart.load(currentAccount, fragment.getClassGuid(), DEFAULT_DATACENTER_ID, () -> {
+                if (starsRevenueChart == chart && chart.chartData != null && listView != null) {
+                    listView.adapter.update(false);
+                }
+                return null;
+            });
+        }
         setupBalances(false, stats.status);
 
         if (!tonRevenueAvailable && progress != null) {

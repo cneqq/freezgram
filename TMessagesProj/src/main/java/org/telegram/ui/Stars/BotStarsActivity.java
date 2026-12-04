@@ -1004,6 +1004,16 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
                 revenueChartData.chartData.lines.get(0).colorKey = Theme.key_color_yellow;
                 revenueChartData.chartData.yRate = (float) (1.0 / rate / 100.0);
             }
+            if (revenueChartData != null && revenueChartData.chartData == null
+                    && stats.revenue_graph instanceof org.telegram.tgnet.tl.TL_stats.TL_statsGraphAsync) {
+                final StatisticActivity.ChartViewData chart = revenueChartData;
+                chart.load(currentAccount, getClassGuid(), ConnectionsManager.DEFAULT_DATACENTER_ID, () -> {
+                    if (!destroyed && revenueChartData == chart && chart.chartData != null && listView != null) {
+                        listView.adapter.update(false);
+                    }
+                    return null;
+                });
+            }
             setStarsBalance(stats.status.available_balance, stats.status.next_withdrawal_at);
             if (listView != null) {
                 boolean pinned = scrollCoordinator != null && scrollCoordinator.areTabsPinned();

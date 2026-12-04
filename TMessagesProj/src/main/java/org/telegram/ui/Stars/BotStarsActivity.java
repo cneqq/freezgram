@@ -316,20 +316,11 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
             public void onTextChanged(CharSequence s, int start, int before, int count) {}
             @Override
             public void afterTextChanged(Editable s) {
-                long balance = BotStarsController.getInstance(currentAccount).getAvailableBalance(bot_id);
-                balanceEditTextValue = TextUtils.isEmpty(s) ? 0 : Long.parseLong(s.toString());
-                if (balanceEditTextValue > balance) {
-                    balanceEditTextValue = balance;
-                    balanceEditTextIgnore = true;
-                    balanceEditText.setText(Long.toString(balanceEditTextValue));
-                    balanceEditText.setSelection(balanceEditText.getText().length());
-                    balanceEditTextIgnore = false;
-                }
-                balanceEditTextAll = balanceEditTextValue == balance;
+                if (balanceEditTextIgnore) return;
+                balanceEditTextValue = StarsWithdrawalAvailability.parseAmount(s);
+                balanceEditTextAll = false;
                 AndroidUtilities.cancelRunOnUIThread(setBalanceButtonText);
                 setBalanceButtonText.run();
-                if (balanceEditTextIgnore) return;
-                balanceEditTextAll = false;
             }
         });
         LinearLayout balanceEditTextLayout = new LinearLayout(context);
@@ -717,26 +708,7 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
             return;
         }
 
-        if (balanceEditTextValue < getMessagesController().config.starsRevenueWithdrawalMin.get()) {
-            Drawable starDrawable = getContext().getResources().getDrawable(R.drawable.star_small_inner).mutate();
-            BulletinFactory.of(this).createSimpleBulletin(starDrawable, AndroidUtilities.replaceSingleTag(LocaleController.formatPluralString("BotStarsWithdrawMinLimit", (int) getMessagesController().config.starsRevenueWithdrawalMin.get()), () -> {
-                Bulletin.hideVisible();
-                long balance = BotStarsController.getInstance(currentAccount).getAvailableBalance(bot_id);
-                if (balance < getMessagesController().config.starsRevenueWithdrawalMin.get()) {
-                    balanceEditTextAll = true;
-                    balanceEditTextValue = balance;
-                } else {
-                    balanceEditTextAll = false;
-                    balanceEditTextValue = getMessagesController().config.starsRevenueWithdrawalMin.get();
-                }
-                balanceEditTextIgnore = true;
-                balanceEditText.setText(Long.toString(balanceEditTextValue));
-                balanceEditText.setSelection(balanceEditText.getText().length());
-                balanceEditTextIgnore = false;
-
-                AndroidUtilities.cancelRunOnUIThread(setBalanceButtonText);
-                setBalanceButtonText.run();
-            })).show();
+        if (!canWithdrawStars(balanceEditTextValue)) {
             return;
         }
 
@@ -791,13 +763,17 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
 
                 balanceButtonsLayout.setVisibility(stats.status.withdrawal_enabled ? View.VISIBLE : View.GONE);
             }
+            final CharSequence estimate = StarsWithdrawalAvailability.estimate(revenueChartData, lastStatsStatus,
+                    StarsWithdrawalAvailability.minimum(currentAccount), getConnectionsManager().getCurrentTime());
+            final String availableTitle = getString(R.string.BotStarsOverviewAvailableBalance);
+            availableValue.text = estimate == null ? availableTitle : TextUtils.concat(availableTitle, "\n", estimate);
             items.add(UItem.asProceedOverview(availableValue));
             items.add(UItem.asProceedOverview(totalValue));
             items.add(UItem.asProceedOverview(totalProceedsValue));
             items.add(UItem.asShadow(-2, getString(self ? R.string.SelfStarsOverviewInfo : R.string.BotStarsOverviewInfo)));
             items.add(UItem.asBlackHeader(getString(R.string.BotStarsAvailableBalance)));
             items.add(UItem.asCustom(BALANCE, balanceLayout));
-            items.add(UItem.asShadow(-3, withdrawInfo));
+            items.add(UItem.asShadow(-3, estimate == null ? withdrawInfo : TextUtils.concat(estimate, "\n\n", withdrawInfo)));
             if (!self) {
                 if (getMessagesController().config.starrefConnectAllowed.get()) {
                     items.add(AffiliateProgramFragment.ColorfulTextCell.Factory.as(BUTTON_AFFILIATE, Theme.getColor(Theme.key_color_green, resourceProvider), R.drawable.filled_earn_stars, applyNewSpan(getString(R.string.BotAffiliateProgramRowTitle)), getString(R.string.BotAffiliateProgramRowText)));
@@ -902,14 +878,22 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
         }
         balanceTitle.setText(ssb);
         balanceSubtitle.setText("≈" + BillingController.getInstance().formatCurrency(amount, "USD"));
-        balanceEditTextContainer.setVisibility(amount > 0 ? View.VISIBLE : View.GONE);
+        final boolean canEnterAmount = crypto_amount.amount >= StarsWithdrawalAvailability.minimum(currentAccount);
+        balanceEditTextContainer.setVisibility(canEnterAmount ? View.VISIBLE : View.GONE);
+        if (!canEnterAmount) {
+            if (balanceEditText.hasFocus()) {
+                AndroidUtilities.hideKeyboard(balanceEditText);
+                balanceEditText.clearFocus();
+            }
+            balanceEditTextAll = true;
+        }
         if (balanceEditTextAll) {
             balanceEditTextIgnore = true;
-            balanceEditText.setText(Long.toString(balanceEditTextValue = crypto_amount.amount));
+            balanceEditTextValue = canEnterAmount ? crypto_amount.amount : 0;
+            balanceEditText.setText(canEnterAmount ? Long.toString(balanceEditTextValue) : "");
             balanceEditText.setSelection(balanceEditText.getText().length());
             balanceEditTextIgnore = false;
 
-            balanceButton.setEnabled(balanceEditTextValue > 0);
         }
         balanceBlockedUntil = blockedUntil;
 
@@ -937,10 +921,18 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
         tonBalanceSubtitle.setText("≈" + BillingController.getInstance().formatCurrency(amount, "USD"));
     }
 
+    private boolean canWithdrawStars(long amount) {
+        return StarsWithdrawalAvailability.canWithdraw(lastStatsStatus, amount, StarsWithdrawalAvailability.minimum(currentAccount));
+    }
+
     private SpannableStringBuilder lock;
     private Runnable setBalanceButtonText = () -> {
         final int now = getConnectionsManager().getCurrentTime();
-        balanceButton.setEnabled(balanceEditTextValue > 0 || balanceBlockedUntil > now);
+        final long available = lastStatsStatus == null || lastStatsStatus.available_balance == null
+                ? 0 : lastStatsStatus.available_balance.amount;
+        balanceEditTextContainer.setText(StarsWithdrawalAvailability.amountHint(balanceEditTextValue,
+                available, StarsWithdrawalAvailability.minimum(currentAccount)));
+        balanceButton.setEnabled(canWithdrawStars(balanceEditTextValue) || balanceBlockedUntil > now);
         if (now < balanceBlockedUntil) {
             balanceButton.setText(getString(R.string.BotStarsButtonWithdrawShortUntil), true);
 
@@ -1024,6 +1016,7 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
     @Override
     public void onFragmentDestroy() {
         destroyed = true;
+        AndroidUtilities.cancelRunOnUIThread(setBalanceButtonText);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.botStarsUpdated);
         super.onFragmentDestroy();
     }
@@ -1052,6 +1045,14 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
         Activity parentActivity = getParentActivity();
         TLRPC.User currentUser = UserConfig.getInstance(currentAccount).getCurrentUser();
         if (parentActivity == null || currentUser == null) return;
+
+        if (stars && (!canWithdrawStars(stars_amount) || balanceBlockedUntil > getConnectionsManager().getCurrentTime())) {
+            if (passwordFragment != null) {
+                passwordFragment.needHideProgress();
+                passwordFragment.finishFragment();
+            }
+            return;
+        }
 
         TLObject r;
         if (stars) {

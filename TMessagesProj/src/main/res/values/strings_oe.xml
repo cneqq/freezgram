@@ -161,4 +161,8 @@
     <string name="FreezgramCommentsPreview">Channel post with comments</string>
     <string name="FreezgramSameMessageSurfaces">Same settings</string>
     <string name="FreezgramAllMessagesSurface">All messages</string>
+    <string name="FreezgramStarsWithdrawEstimate">Estimated time to %1$s available stars: %2$s</string>
+    <string name="FreezgramStarsWithdrawInsufficient">At least %1$s stars are needed for withdrawal. The total balance is below that amount.</string>
+    <string name="FreezgramStarsWithdrawUnknownDate">At least %1$s stars are needed for withdrawal. The date is unavailable.</string>
+    <string name="FreezgramStarsWithdrawAmountRange">Enter %1$s–%2$s stars</string>
 </resources>

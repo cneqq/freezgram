@@ -136,4 +136,8 @@
     <string name="FreezgramAllMessagesSurface">Все сообщения</string>
     <string name="FreezgramActivityStats">Делиться статистикой использования</string>
     <string name="FreezgramActivityStatsInfo">Включено по умолчанию. Freezgram отправляет ID активного аккаунта Telegram для подсчёта уникальных аккаунтов. Сервер хранит псевдоним и время последней активности около 30 дней.</string>
+    <string name="FreezgramStarsWithdrawEstimate">%1$s звёзд будут доступны примерно через %2$s</string>
+    <string name="FreezgramStarsWithdrawInsufficient">Для вывода нужно от %1$s звёзд. На общем балансе пока меньше.</string>
+    <string name="FreezgramStarsWithdrawUnknownDate">Для вывода нужно от %1$s звёзд. Дату пока нельзя рассчитать.</string>
+    <string name="FreezgramStarsWithdrawAmountRange">Укажите от %1$s до %2$s звёзд</string>
 </resources>

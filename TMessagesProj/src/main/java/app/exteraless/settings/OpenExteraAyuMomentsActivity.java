@@ -13,6 +13,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.StringRes;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.radolyn.ayugram.database.AyuData;
@@ -392,8 +393,8 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
     }
 
     /** Заголовок берётся из ключа настройки — так же, как это делают ячейки NagramX. */
-    private void bindAyuCheck(TextCheckCell cell, ConfigItem config, boolean divider) {
-        cell.setTextAndCheck(getString(config.getKey()), config.Bool(), divider);
+    private void bindAyuCheck(TextCheckCell cell, @StringRes int label, ConfigItem config, boolean divider) {
+        cell.setTextAndCheck(getString(label), config.Bool(), divider);
     }
 
     /** Переключает пункт AyuMoments; rebuild нужен там, где от него зависит состав строк. */
@@ -459,6 +460,11 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
         }
     }
 
+    @StringRes
+    private int getExceptionsModeLabel(int row) {
+        return row == deletedExceptionsModeRow ? R.string.SaveDeletedExceptionsMode : R.string.SaveEditedExceptionsMode;
+    }
+
     private void showSaveExceptionsModeDialog(ConfigItem config, int row) {
         Context context = getParentActivity();
         if (context == null) {
@@ -469,7 +475,7 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
                 getString(R.string.SaveExceptionsOnlySelected)
         };
         new AlertDialog.Builder(context, getResourceProvider())
-                .setTitle(getString(config.getKey()))
+                .setTitle(getString(getExceptionsModeLabel(row)))
                 .setItems(modes, (dialog, which) -> {
                     config.setConfigInt(which);
                     if (listAdapter != null) {
@@ -492,7 +498,7 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
         ConfigItem config = NaConfig.INSTANCE.getCustomDeletedMark();
 
         AlertDialog.Builder builder = new AlertDialog.Builder(context);
-        builder.setTitle(getString(config.getKey()));
+        builder.setTitle(getString(R.string.CustomDeletedMark));
 
         LinearLayout linearLayout = new LinearLayout(context);
         linearLayout.setOrientation(LinearLayout.VERTICAL);
@@ -652,7 +658,7 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
         private void bindSaveMediaGroup(TextCheckCell2 cell) {
             cell.useStandardSwitchColors();
             int selected = saveMediaSelectedCount();
-            cell.setTextAndCheck(getString(NaConfig.INSTANCE.getMessageSavingSaveMedia().getKey()),
+            cell.setTextAndCheck(getString(R.string.MessageSavingSaveMedia),
                     NaConfig.INSTANCE.getMessageSavingSaveMedia().Bool(), saveMediaExpanded);
             cell.setCollapseArrow(ratio(selected, SAVE_MEDIA_TOTAL), !saveMediaExpanded,
                     OpenExteraAyuMomentsActivity.this::toggleSaveMedia);
@@ -713,44 +719,44 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
                                 NaConfig.INSTANCE.getAskBeforeOpeningStory().Bool(), true, false);
                     } else if (position == regexRow) {
                         cell.setTextAndValueAndCheck(
-                                getString(NaConfig.INSTANCE.getRegexFiltersEnabled().getKey()),
+                                getString(R.string.RegexFilters),
                                 getString(R.string.RegexFiltersNotice),
                                 NaConfig.INSTANCE.getRegexFiltersEnabled().Bool(), true, true);
                     } else if (position == saveLastSeenRow) {
-                        bindAyuCheck(cell, NaConfig.INSTANCE.getSaveLocalLastSeen(), true);
+                        bindAyuCheck(cell, R.string.SaveLocalLastSeen, NaConfig.INSTANCE.getSaveLocalLastSeen(), true);
                     } else if (position == saveReadDateRow) {
                         cell.setTextAndValueAndCheck(
                                 getString(R.string.OEAyuSaveReadDate),
                                 getString(R.string.OEAyuSaveReadDateInfo),
                                 NaConfig.INSTANCE.getSaveReadDate().Bool(), true, false);
                     } else if (position == saveDeletedRow) {
-                        bindAyuCheck(cell, NaConfig.INSTANCE.getEnableSaveDeletedMessages(), true);
+                        bindAyuCheck(cell, R.string.EnableSaveDeletedMessages, NaConfig.INSTANCE.getEnableSaveDeletedMessages(), true);
                     } else if (position == saveEditsRow) {
-                        bindAyuCheck(cell, NaConfig.INSTANCE.getEnableSaveEditsHistory(), true);
+                        bindAyuCheck(cell, R.string.EnableSaveEditsHistory, NaConfig.INSTANCE.getEnableSaveEditsHistory(), true);
                     } else if (position == saveInArchivedRow) {
                         cell.setTextAndValueAndCheck(
                                 getString(R.string.OEAyuSaveInArchived),
                                 getString(R.string.OEAyuSaveInArchivedInfo),
                                 NaConfig.INSTANCE.getSaveInArchivedChats().Bool(), true, true);
                     } else if (position == botUserRow) {
-                        bindAyuCheck(cell, NaConfig.INSTANCE.getSaveDeletedMessageForBotUser(), true);
+                        bindAyuCheck(cell, R.string.SaveDeletedMessageForBotUser, NaConfig.INSTANCE.getSaveDeletedMessageForBotUser(), true);
                     } else if (position == botChatRow) {
-                        bindAyuCheck(cell, NaConfig.INSTANCE.getSaveDeletedMessageForBot(), true);
+                        bindAyuCheck(cell, R.string.SaveDeletedMessageForBot, NaConfig.INSTANCE.getSaveDeletedMessageForBot(), true);
                     } else if (position == saveDeletedPrivateRow) {
-                        bindAyuCheck(cell, NaConfig.INSTANCE.getSaveDeletedInPrivateChats(), true);
+                        bindAyuCheck(cell, R.string.SaveDeletedInPrivateChats, NaConfig.INSTANCE.getSaveDeletedInPrivateChats(), true);
                     } else if (position == saveDeletedGroupsRow) {
-                        bindAyuCheck(cell, NaConfig.INSTANCE.getSaveDeletedInGroups(), true);
+                        bindAyuCheck(cell, R.string.SaveDeletedInGroups, NaConfig.INSTANCE.getSaveDeletedInGroups(), true);
                     } else if (position == saveDeletedChannelsRow) {
-                        bindAyuCheck(cell, NaConfig.INSTANCE.getSaveDeletedInChannels(), true);
+                        bindAyuCheck(cell, R.string.SaveDeletedInChannels, NaConfig.INSTANCE.getSaveDeletedInChannels(), true);
                     } else if (position == replyToDeletedRow) {
                         cell.setTextAndValueAndCheck(
                                 getString(R.string.ReplyToDeletedAsQuote),
                                 getString(R.string.ReplyToDeletedAsQuoteInfo),
                                 NaConfig.INSTANCE.getReplyToDeletedAsQuote().Bool(), true, true);
                     } else if (position == translucentRow) {
-                        bindAyuCheck(cell, NaConfig.INSTANCE.getTranslucentDeletedMessages(), true);
+                        bindAyuCheck(cell, R.string.TranslucentDeletedMessages, NaConfig.INSTANCE.getTranslucentDeletedMessages(), true);
                     } else if (position == deletedIconRow) {
-                        bindAyuCheck(cell, NaConfig.INSTANCE.getUseDeletedIcon(), deletedMarkColorRow != -1);
+                        bindAyuCheck(cell, R.string.UseDeletedIcon, NaConfig.INSTANCE.getUseDeletedIcon(), deletedMarkColorRow != -1);
                     } else if (position == forwardProtectedRow) {
                         cell.setTextAndValueAndCheck(
                                 getString(R.string.ForwardProtectedAsCopy),
@@ -783,14 +789,14 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
                                 ? NaConfig.INSTANCE.getSaveDeletedExceptionsMode()
                                 : NaConfig.INSTANCE.getSaveEditedExceptionsMode();
                         cell.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-                        cell.setTextAndValue(getString(config.getKey()), getSaveExceptionsModeValue(config), true);
+                        cell.setTextAndValue(getString(getExceptionsModeLabel(position)), getSaveExceptionsModeValue(config), true);
                     } else if (position == deletedMarkRow) {
                         cell.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-                        cell.setTextAndValue(getString(NaConfig.INSTANCE.getCustomDeletedMark().getKey()),
+                        cell.setTextAndValue(getString(R.string.CustomDeletedMark),
                                 NaConfig.INSTANCE.getCustomDeletedMark().String(), true);
                     } else if (position == deletedMarkColorRow) {
                         cell.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-                        cell.setTextAndValue(getString(NaConfig.INSTANCE.getDeletedMarkColor().getKey()),
+                        cell.setTextAndValue(getString(R.string.DeletedMarkColor),
                                 getDeletedMarkColorValue(), false);
                     } else if (position == clearDbRow) {
                         cell.setTextColor(getThemedColor(Theme.key_text_RedRegular));

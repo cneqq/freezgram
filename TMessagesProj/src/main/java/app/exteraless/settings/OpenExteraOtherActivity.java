@@ -73,10 +73,6 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
     private int activityStatsRow;
     private int contentCaptureRow;
     private int googleDividerRow;
-    private int nagramHeaderRow;
-    private int nagramSettingsRow;
-    private int ayuMomentsRow;
-    private int nagramDividerRow;
 
     private int experimentalHeaderRow;
     private int localPremiumRow;
@@ -129,18 +125,12 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
         // Секции Google (Analytics + Crashlytics) здесь больше нет. Отправлять
         // было нечего: shouldEnableCrashlytics требует applicationId
         // «nu.gpu.nagram», а у нас com.exteraless.app — переключатель стоял
-        // мёртвым. На его месте вход в настройки NagramX, выключенный по
-        // умолчанию.
+        // мёртвым.
         googleHeaderRow = addRow("googleHeader");
         crashReportsRow = BuildConfig.ISOLATED_BUILD ? -1 : addRow("crashReports");
         contentCaptureRow = addRow("contentCapture");
         activityStatsRow = addRow("freezgramActivity", "FreezgramActivityStats");
         googleDividerRow = addRow();
-
-        nagramHeaderRow = addRow("nagramHeader");
-        nagramSettingsRow = -1;
-        ayuMomentsRow = addRow("ayuMoments");
-        nagramDividerRow = addRow();
 
         experimentalHeaderRow = addRow("experimentalHeader");
         localPremiumRow = addRow("localPremium");
@@ -211,20 +201,6 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
         } else if (position == contentCaptureRow) {
             toggleCheck(view, GeneralConfig.contentCapture);
             GeneralHelper.applyContentCapture(getParentActivity());
-        } else if (position == nagramSettingsRow) {
-            boolean enabled = GeneralConfig.showNagramSettings.toggleConfigBool();
-            if (view instanceof TextCheckCell) {
-                ((TextCheckCell) view).setChecked(enabled);
-            }
-            // Строка появляется и исчезает в общем списке настроек, а он уже
-            // построен и на свои уведомления её не пересобирает — поэтому
-            // пересобираем вьюхи стека целиком, как это делают остальные
-            // настройки, меняющие чужие экраны.
-            if (getParentLayout() != null) {
-                getParentLayout().rebuildAllFragmentViews(false, false);
-            }
-        } else if (position == ayuMomentsRow) {
-            presentFragment(new OpenExteraAyuMomentsActivity());
         } else if (position == localPremiumRow) {
             toggleCheck(view, NekoConfig.localPremium);
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainUserInfoChanged);
@@ -513,8 +489,6 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
                     HeaderCell cell = (HeaderCell) holder.itemView;
                     if (position == backupHeaderRow) {
                         cell.setText(getString(R.string.OEGeneralBackupHeader));
-                    } else if (position == nagramHeaderRow) {
-                        cell.setText(getString(R.string.OEGeneralNagramHeader));
                     } else if (position == experimentalHeaderRow) {
                         cell.setText(getString(R.string.Experimental));
                     } else if (position == googleHeaderRow) {
@@ -538,11 +512,6 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
                         cell.setTextAndValueAndCheck(getString(R.string.OEGeneralContentCapture),
                                 getString(R.string.OEGeneralContentCaptureInfo), GeneralConfig.contentCapture(), true, false);
                         cell.setIcon(R.drawable.msg_photo_text_framed3);
-                    } else if (position == nagramSettingsRow) {
-                        cell.setTextAndCheck(getString(R.string.OEGeneralNagramSettings),
-                                GeneralConfig.showNagramSettings(), true);
-                        // setIcon после setTextAndCheck — тот сбрасывает отступы текста.
-                        cell.setIcon(R.drawable.msg_settings);
                     } else {
                         cell.setIcon(0);
                         if (position == localPremiumRow) {
@@ -568,10 +537,7 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
                 }
                 case TYPE_TEXT: {
                     TextCell cell = (TextCell) holder.itemView;
-                    if (position == ayuMomentsRow) {
-                        cell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
-                        cell.setTextAndIcon(getString(R.string.OEGeneralAyuMoments), R.drawable.ayu_ghost, false);
-                    } else if (position == exportEtgRow) {
+                    if (position == exportEtgRow) {
                         cell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
                         cell.setTextAndIcon(getString(R.string.OEGeneralExportEtgSettings), R.drawable.msg_shareout, true);
                     } else if (position == importEtgRow) {
@@ -609,10 +575,10 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
 
         @Override
         public int getItemViewType(int position) {
-            if (position == nagramHeaderRow || position == googleHeaderRow
+            if (position == googleHeaderRow
                     || position == experimentalHeaderRow || position == backupHeaderRow) {
                 return TYPE_HEADER;
-            } else if (position == nagramDividerRow || position == experimentalDividerRow
+            } else if (position == experimentalDividerRow
                     || position == etgDividerRow) {
                 return TYPE_SHADOW;
             } else if (position == googleDividerRow || position == glyphDividerRow
@@ -620,7 +586,7 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
                 return TYPE_INFO_PRIVACY;
             } else if (position == exportEtgRow || position == importEtgRow
                     || position == resetSettingsRow || position == deleteAccountRow
-                    || position == glyphRow || position == ayuMomentsRow) {
+                    || position == glyphRow) {
                 return TYPE_TEXT;
             }
             return TYPE_CHECK;

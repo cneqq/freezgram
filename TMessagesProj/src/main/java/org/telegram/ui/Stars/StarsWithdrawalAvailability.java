@@ -44,32 +44,26 @@ public final class StarsWithdrawalAvailability {
         }
     }
 
-    public static String estimate(StatisticActivity.ChartViewData revenue, TLRPC.TL_starsRevenueStatus status,
-                                        long minimum, int nowSeconds) {
+    public static String belowMinimumButtonText(StatisticActivity.ChartViewData revenue,
+                                                TLRPC.TL_starsRevenueStatus status, long minimum, int nowSeconds) {
         if (status == null || status.available_balance == null || status.available_balance.amount >= minimum) {
             return null;
         }
-        final String threshold = LocaleController.formatNumber(minimum, ' ');
-        if (status.current_balance == null) {
-            return LocaleController.formatString(R.string.FreezgramStarsWithdrawUnknownDate, threshold);
-        }
-        if (status.current_balance.amount < minimum) {
-            return LocaleController.formatString(R.string.FreezgramStarsWithdrawInsufficient, threshold);
+        final String minimumLabel = LocaleController.formatString(R.string.FreezgramStarsWithdrawMinimum,
+                LocaleController.formatNumber(minimum, ' '));
+        if (status.current_balance == null || status.current_balance.amount < minimum) {
+            return minimumLabel;
         }
         final ChartData chart = revenue == null ? null : revenue.chartData;
         final long[] amounts = chart instanceof StackBarChartData
                 ? ((StackBarChartData) chart).ySum
                 : chart != null && chart.lines.size() == 1 ? chart.lines.get(0).y : null;
-        final long days = estimateDays(chart == null ? null : chart.x, amounts, nowSeconds * 1000L,
+        final long unlockAt = estimateUnlockAt(chart == null ? null : chart.x, amounts, nowSeconds * 1000L,
                 minimum - Math.max(0, status.available_balance.amount));
-        if (days < 0) {
-            return LocaleController.formatString(R.string.FreezgramStarsWithdrawUnknownDate, threshold);
-        }
-        return LocaleController.formatString(R.string.FreezgramStarsWithdrawEstimate, threshold,
-                LocaleController.formatPluralString("Days", (int) days));
+        return unlockAt < 0 ? minimumLabel : LocaleController.getInstance().getChatDate().format(unlockAt);
     }
 
-    static long estimateDays(long[] timestamps, long[] amounts, long now, long missing) {
+    static long estimateUnlockAt(long[] timestamps, long[] amounts, long now, long missing) {
         if (timestamps == null || amounts == null || timestamps.length != amounts.length || missing <= 0) {
             return -1;
         }
@@ -87,7 +81,7 @@ public final class StarsWithdrawalAvailability {
             // A bucket already past its nominal start of release can overlap the available balance.
             if (day + HOLD_MS <= now || amounts[i] <= 0) continue;
             if (amounts[i] >= missing) {
-                return (unlockAt - now + DAY_MS - 1) / DAY_MS;
+                return unlockAt;
             }
             missing -= amounts[i];
         }

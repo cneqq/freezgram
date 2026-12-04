@@ -132,7 +132,6 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
 
     private int balanceBlockedUntil;
     private LinearLayout balanceLayout;
-    private LinearLayout balanceButtonsLayout;
     private RelativeSizeSpan balanceTitleSizeSpan;
     private AnimatedTextView balanceTitle;
     private AnimatedTextView balanceSubtitle;
@@ -342,7 +341,7 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
         balanceLayout.addView(balanceEditTextContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 18, 14, 18, 2));
         balanceEditTextContainer.setVisibility(View.GONE);
 
-        balanceButtonsLayout = new LinearLayout(context);
+        LinearLayout balanceButtonsLayout = new LinearLayout(context);
         balanceButtonsLayout.setOrientation(LinearLayout.HORIZONTAL);
 
         balanceButton = new ButtonWithCounterView(context, getResourceProvider()) {
@@ -351,8 +350,8 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
                 return false;
             }
         }.setRound();
-        balanceButton.setEnabled(MessagesController.getInstance(currentAccount).config.channelRevenueWithdrawalEnabled.get());
-        balanceButton.setText(getString(R.string.BotStarsButtonWithdrawShortAll), false);
+        balanceButton.setEnabled(false);
+        balanceButton.setText(getString(R.string.BotStarsButtonWithdrawShortUntil), false);
         balanceButton.setOnClickListener(v -> {
             withdraw();
         });
@@ -760,20 +759,15 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
                 totalProceedsValue.amount2 = (long) (stats.status.overall_revenue.amount * rate * 100.0);
                 totalProceedsValue.currency = "USD";
                 setStarsBalance(stats.status.available_balance, stats.status.next_withdrawal_at);
-
-                balanceButtonsLayout.setVisibility(stats.status.withdrawal_enabled ? View.VISIBLE : View.GONE);
             }
-            final CharSequence estimate = StarsWithdrawalAvailability.estimate(revenueChartData, lastStatsStatus,
-                    StarsWithdrawalAvailability.minimum(currentAccount), getConnectionsManager().getCurrentTime());
-            final String availableTitle = getString(R.string.BotStarsOverviewAvailableBalance);
-            availableValue.text = estimate == null ? availableTitle : TextUtils.concat(availableTitle, "\n", estimate);
+            availableValue.text = getString(R.string.BotStarsOverviewAvailableBalance);
             items.add(UItem.asProceedOverview(availableValue));
             items.add(UItem.asProceedOverview(totalValue));
             items.add(UItem.asProceedOverview(totalProceedsValue));
             items.add(UItem.asShadow(-2, getString(self ? R.string.SelfStarsOverviewInfo : R.string.BotStarsOverviewInfo)));
             items.add(UItem.asBlackHeader(getString(R.string.BotStarsAvailableBalance)));
             items.add(UItem.asCustom(BALANCE, balanceLayout));
-            items.add(UItem.asShadow(-3, estimate == null ? withdrawInfo : TextUtils.concat(estimate, "\n\n", withdrawInfo)));
+            items.add(UItem.asShadow(-3, withdrawInfo));
             if (!self) {
                 if (getMessagesController().config.starrefConnectAllowed.get()) {
                     items.add(AffiliateProgramFragment.ColorfulTextCell.Factory.as(BUTTON_AFFILIATE, Theme.getColor(Theme.key_color_green, resourceProvider), R.drawable.filled_earn_stars, applyNewSpan(getString(R.string.BotAffiliateProgramRowTitle)), getString(R.string.BotAffiliateProgramRowText)));
@@ -930,8 +924,16 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
         final int now = getConnectionsManager().getCurrentTime();
         final long available = lastStatsStatus == null || lastStatsStatus.available_balance == null
                 ? 0 : lastStatsStatus.available_balance.amount;
-        balanceEditTextContainer.setText(StarsWithdrawalAvailability.amountHint(balanceEditTextValue,
-                available, StarsWithdrawalAvailability.minimum(currentAccount)));
+        final long minimum = StarsWithdrawalAvailability.minimum(currentAccount);
+        balanceEditTextContainer.setText(StarsWithdrawalAvailability.amountHint(balanceEditTextValue, available, minimum));
+        final String belowMinimumText = StarsWithdrawalAvailability.belowMinimumButtonText(
+                revenueChartData, lastStatsStatus, minimum, now);
+        if (belowMinimumText != null) {
+            balanceButton.setEnabled(false);
+            balanceButton.setSubText(null, true);
+            balanceButton.setText(belowMinimumText, true);
+            return;
+        }
         balanceButton.setEnabled(canWithdrawStars(balanceEditTextValue) || balanceBlockedUntil > now);
         if (now < balanceBlockedUntil) {
             balanceButton.setText(getString(R.string.BotStarsButtonWithdrawShortUntil), true);
@@ -954,7 +956,8 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
             AndroidUtilities.runOnUIThread(this.setBalanceButtonText, 1000);
         } else {
             balanceButton.setSubText(null, true);
-            balanceButton.setText(StarsIntroActivity.replaceStars(balanceEditTextAll ? getString(R.string.BotStarsButtonWithdrawShortAll) : LocaleController.formatPluralStringSpaced("BotStarsButtonWithdrawShort", (int) balanceEditTextValue), starRef), true);
+            balanceButton.setText(StarsIntroActivity.replaceStars(LocaleController.formatString(
+                    R.string.FreezgramStarsWithdrawAmount, LocaleController.formatNumber(balanceEditTextValue, ' ')), starRef), true);
         }
     };
 

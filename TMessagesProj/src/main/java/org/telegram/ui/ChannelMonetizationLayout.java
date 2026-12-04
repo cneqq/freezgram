@@ -142,7 +142,6 @@ public class ChannelMonetizationLayout extends SiblingRecyclerPagerLayout implem
     private final AnimatedTextView starsBalanceSubtitle;
     private final ButtonWithCounterView starsBalanceButton;
     private ColoredImageSpan[] starRef = new ColoredImageSpan[1];
-    private final LinearLayout starsBalanceButtonsLayout;
     private final ButtonWithCounterView starsAdsButton;
     private OutlineTextContainerView starsBalanceEditTextContainer;
     private boolean starsBalanceEditTextIgnore = false;
@@ -406,7 +405,7 @@ public class ChannelMonetizationLayout extends SiblingRecyclerPagerLayout implem
         starsBalanceEditTextContainer.addView(balanceEditTextLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
         starsBalanceLayout.addView(starsBalanceEditTextContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 18, 14, 18, 2));
 
-        starsBalanceButtonsLayout = new LinearLayout(context);
+        LinearLayout starsBalanceButtonsLayout = new LinearLayout(context);
         starsBalanceButtonsLayout.setOrientation(LinearLayout.HORIZONTAL);
 
         starsBalanceButton = new ButtonWithCounterView(context, resourcesProvider) {
@@ -417,7 +416,6 @@ public class ChannelMonetizationLayout extends SiblingRecyclerPagerLayout implem
         }.setRound();
         starsBalanceButton.setEnabled(false);
         starsBalanceButton.setText(formatPluralString("MonetizationStarsWithdraw", 0), false);
-        starsBalanceButton.setVisibility(View.VISIBLE);
         starsBalanceButton.setOnClickListener(v -> withdrawStars());
 
         starsAdsButton = new ButtonWithCounterView(context, resourcesProvider).setRound();
@@ -455,8 +453,17 @@ public class ChannelMonetizationLayout extends SiblingRecyclerPagerLayout implem
         });
         setStarsBalanceButtonText = () -> {
             final int now = ConnectionsManager.getInstance(currentAccount).getCurrentTime();
+            final long minimum = StarsWithdrawalAvailability.minimum(currentAccount);
             starsBalanceEditTextContainer.setText(StarsWithdrawalAvailability.amountHint(starsBalanceEditTextValue,
-                    starsBalance.amount, StarsWithdrawalAvailability.minimum(currentAccount)));
+                    starsBalance.amount, minimum));
+            final String belowMinimumText = StarsWithdrawalAvailability.belowMinimumButtonText(
+                    starsRevenueChart, starsWithdrawalStatus, minimum, now);
+            if (belowMinimumText != null) {
+                starsBalanceButton.setEnabled(false);
+                starsBalanceButton.setSubText(null, true);
+                starsBalanceButton.setText(belowMinimumText, true);
+                return;
+            }
             starsBalanceButton.setEnabled(canWithdrawStars(starsBalanceEditTextValue) || starsBalanceBlockedUntil > now);
             if (now < starsBalanceBlockedUntil) {
                 starsBalanceButton.setText(getString(R.string.MonetizationStarsWithdrawUntil), true);
@@ -479,7 +486,8 @@ public class ChannelMonetizationLayout extends SiblingRecyclerPagerLayout implem
                 AndroidUtilities.runOnUIThread(this.setStarsBalanceButtonText, 1000);
             } else {
                 starsBalanceButton.setSubText(null, true);
-                starsBalanceButton.setText(StarsIntroActivity.replaceStars(starsBalanceEditTextAll ? getString(R.string.MonetizationStarsWithdrawAll) : LocaleController.formatPluralStringSpaced("MonetizationStarsWithdraw", (int) starsBalanceEditTextValue), starRef), true);
+                starsBalanceButton.setText(StarsIntroActivity.replaceStars(LocaleController.formatString(
+                        R.string.FreezgramStarsWithdrawAmount, LocaleController.formatNumber(starsBalanceEditTextValue, ' ')), starRef), true);
             }
         };
 
@@ -801,6 +809,7 @@ public class ChannelMonetizationLayout extends SiblingRecyclerPagerLayout implem
             final StatisticActivity.ChartViewData chart = starsRevenueChart;
             chart.load(currentAccount, fragment.getClassGuid(), DEFAULT_DATACENTER_ID, () -> {
                 if (starsRevenueChart == chart && chart.chartData != null && listView != null) {
+                    setStarsBalanceButtonText.run();
                     listView.adapter.update(false);
                 }
                 return null;
@@ -913,12 +922,6 @@ public class ChannelMonetizationLayout extends SiblingRecyclerPagerLayout implem
             lifetimeValue.amount2 = (long) (lifetimeValue.crypto_amount2.amount * stars_rate * 100.0);
             lifetimeValue.currency = "USD";
             proceedsAvailable = true;
-            if (starsBalanceButtonsLayout != null) {
-                starsBalanceButtonsLayout.setVisibility(balances.withdrawal_enabled ? View.VISIBLE : View.GONE);
-            }
-            if (starsBalanceButton != null) {
-                starsBalanceButton.setVisibility(balances.available_balance.amount > 0 || BuildVars.DEBUG_PRIVATE_VERSION ? View.VISIBLE : View.GONE);
-            }
         }
 
         if (listView != null && listView.adapter != null) {
@@ -997,11 +1000,8 @@ public class ChannelMonetizationLayout extends SiblingRecyclerPagerLayout implem
             items.add(UItem.asChart(StatisticActivity.VIEW_TYPE_STACKBAR, stats_dc, starsRevenueChart));
             items.add(UItem.asShadow(-3, null));
         }
-        final CharSequence starsEstimate = StarsWithdrawalAvailability.estimate(starsRevenueChart, starsWithdrawalStatus,
-                StarsWithdrawalAvailability.minimum(currentAccount), ConnectionsManager.getInstance(currentAccount).getCurrentTime());
         if (proceedsAvailable) {
-            final String availableTitle = getString(R.string.MonetizationOverviewAvailable);
-            availableValue.text = starsEstimate == null ? availableTitle : TextUtils.concat(availableTitle, "\n", starsEstimate);
+            availableValue.text = getString(R.string.MonetizationOverviewAvailable);
             items.add(UItem.asBlackHeader(getString(R.string.MonetizationOverview)));
             items.add(UItem.asProceedOverview(availableValue));
             items.add(UItem.asProceedOverview(lastWithdrawalValue));
@@ -1022,7 +1022,7 @@ public class ChannelMonetizationLayout extends SiblingRecyclerPagerLayout implem
             if (starsRevenueAvailable) {
                 items.add(UItem.asBlackHeader(getString(R.string.MonetizationStarsBalance)));
                 items.add(UItem.asCustom(STARS_BALANCE, starsBalanceLayout));
-                items.add(UItem.asShadow(-6, starsEstimate == null ? starsBalanceInfo : TextUtils.concat(starsEstimate, "\n\n", starsBalanceInfo)));
+                items.add(UItem.asShadow(-6, starsBalanceInfo));
             }
         }
         if (ChatObject.isChannelAndNotMegaGroup(MessagesController.getInstance(currentAccount).getChat(-dialogId)) && MessagesController.getInstance(currentAccount).config.starrefConnectAllowed.get()) {

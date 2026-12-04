@@ -128,7 +128,7 @@ public class ChatListPreviewCell extends FrameLayout {
             }
         }
 
-        CharSequence title = TypefaceHelper.getTitleText(account);
+        CharSequence title = AppearanceConfig.iosMode() ? TypefaceHelper.getIosTitleText(account) : TypefaceHelper.getTitleText(account);
         if (animated) {
             actionBar.setTitleAnimatedX(title, rightDrawable, true, 250);
         } else {

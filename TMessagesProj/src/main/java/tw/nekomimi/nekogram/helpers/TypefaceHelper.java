@@ -323,22 +323,18 @@ public class TypefaceHelper {
         return Typeface.create(family, italic ? Typeface.ITALIC : Typeface.NORMAL);
     }
 
-    public static SpannableStringBuilder getTitleText(int currentAccount) {
+    private static String resolveTitleText(int currentAccount, int titleMode) {
         String title = "Freezgram";
-        // openExtera: заголовок списка чатов (AppearanceConfig.titleText).
-        // Перенесено из exteraGram 12.9.0, LocaleUtils.getActionBarTitle(int).
-        // 0 — имя приложения (NagramX customTitle), 1 — username, 2 — имя, 3 — «Чаты».
-        final int oeTitleText = app.exteraless.appearance.AppearanceConfig.titleText();
-        if (oeTitleText == 3) {
+        if (titleMode == 3) {
             title = LocaleController.getString(R.string.FilterChats);
-        } else if (oeTitleText == app.exteraless.appearance.AppearanceConfig.TITLE_TEXT_CUSTOM) {
+        } else if (titleMode == app.exteraless.appearance.AppearanceConfig.TITLE_TEXT_CUSTOM) {
             String customTitle = NaConfig.INSTANCE.getCustomTitle().String();
             if (!TextUtils.isEmpty(customTitle)) {
                 title = customTitle;
             }
-        } else if (oeTitleText != 0) {
+        } else if (titleMode != 0) {
             TLRPC.User self = UserConfig.getInstance(currentAccount).getCurrentUser();
-            String username = oeTitleText == 1 ? UserObject.getPublicUsername(self) : null;
+            String username = titleMode == 1 ? UserObject.getPublicUsername(self) : null;
             if (!TextUtils.isEmpty(username)) {
                 title = username;
             } else {
@@ -348,6 +344,15 @@ public class TypefaceHelper {
                 }
             }
         }
+        return title;
+    }
+
+    public static String getIosTitleText(int currentAccount) {
+        return resolveTitleText(currentAccount, app.exteraless.appearance.AppearanceConfig.titleText(true));
+    }
+
+    public static SpannableStringBuilder getTitleText(int currentAccount) {
+        final String title = resolveTitleText(currentAccount, app.exteraless.appearance.AppearanceConfig.titleText());
         var builder = new SpannableStringBuilder(title);
         builder.setSpan(new LeadingMarginSpan.Standard(dp(2), 0), 0, builder.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         Typeface titleTypeface = NekoConfig.typeface.Bool() && NekoConfig.forceFontWeightFallback.Bool() ? createTypeface(700, false) : createTypeface(600, false);

@@ -3096,7 +3096,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (actionBar == null || actionBarTitleNax == null || onlySelect || folderId != 0 || communityId != 0) {
             return;
         }
-        final CharSequence title = usesIosListLayout() ? getString(R.string.MainTabsChats) : TypefaceHelper.getTitleText(currentAccount);
+        final boolean iosLayout = usesIosListLayout();
+        final CharSequence title = iosLayout ? TypefaceHelper.getIosTitleText(currentAccount) : TypefaceHelper.getTitleText(currentAccount);
         if (TextUtils.equals(title, actionBarTitleNax)) {
             return;
         }
@@ -3104,7 +3105,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (AppearanceConfig.folderNameAsTitle() && filterTabsView != null && filterTabsView.getCurrentTabId() != filterTabsView.getDefaultTabId()) {
             return;
         }
-        actionBar.setTitle(actionBarTitleNax, statusDrawable);
+        actionBar.setTitle(actionBarTitleNax, iosLayout ? null : statusDrawable);
         if (dialogStoriesCell != null) {
             dialogStoriesCell.setLogoTitle(actionBarTitleNax, true, false, false);
         }
@@ -3730,7 +3731,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             actionBar.getTitleTextView().setTypeface(app.freezgram.IosTypography.SEMIBOLD);
             if (folderId == 0) {
                 actionBar.getTitleTextView().setTextSize(17);
-                actionBar.setTitle(actionBarTitleNax = getString(R.string.MainTabsChats));
+                actionBar.setTitle(actionBarTitleNax = TypefaceHelper.getIosTitleText(currentAccount));
             }
         }
         //if (!onlySelect || initialDialogsType == DIALOGS_TYPE_FORWARD) {

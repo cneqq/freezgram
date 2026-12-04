@@ -1152,7 +1152,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                         cell.setTextAndValue(getString(R.string.OEAppearanceTabCounter), v[clamp(NaConfig.INSTANCE.getIgnoreUnreadCount().Int(), v.length)], false);
                     } else if (position == titleTextRow) {
                         CharSequence[] v = titleTextOptions();
-                        int titleText = clamp(AppearanceConfig.titleText.Int(), v.length);
+                        int titleText = clamp(AppearanceConfig.titleText(AppearanceConfig.iosMode()), v.length);
                         cell.setTextAndValue(getString(R.string.OEAppearanceTitleText),
                                 titleText == AppearanceConfig.TITLE_TEXT_CUSTOM ? NaConfig.INSTANCE.getCustomTitle().String() : v[titleText], false);
                     }

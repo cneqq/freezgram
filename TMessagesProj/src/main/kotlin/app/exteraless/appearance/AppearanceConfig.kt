@@ -835,11 +835,15 @@ object AppearanceConfig {
 
     /** Текст заголовка списка чатов: 0 — имя приложения, 1 — username, 2 — имя, 3 — «Чаты». */
     @JvmStatic
-    fun titleText(): Int {
+    fun titleText(): Int = titleText(false)
+
+    @JvmStatic
+    fun titleText(ios: Boolean): Int {
         ensureLoaded()
-        return titleText.Int()
+        return if (ios && !getPreferences().contains(titleText.key)) TITLE_TEXT_CHATS else titleText.Int()
     }
 
+    private const val TITLE_TEXT_CHATS = 3
     const val TITLE_TEXT_CUSTOM = 4
 
     private const val TITLE_TEXT_MIGRATED = "OEAppearanceTitleTextMigrated"

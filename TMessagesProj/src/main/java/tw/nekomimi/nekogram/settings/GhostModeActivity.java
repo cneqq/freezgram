@@ -159,8 +159,9 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
             ((TextCheckCell) view).setChecked(NekoConfig.showGhostInDrawer.Bool());
             NotificationCenter.getInstance(UserConfig.selectedAccount).postNotificationName(NotificationCenter.mainUserInfoChanged);
         } else if (position == showGhostModeStatusRow) {
-            NekoConfig.showGhostModeStatus.toggleConfigBool();
-            ((TextCheckCell) view).setChecked(NekoConfig.showGhostModeStatus.Bool());
+            boolean enabled = !NekoConfig.showGhostModeStatus(app.exteraless.appearance.AppearanceConfig.iosMode());
+            NekoConfig.showGhostModeStatus.setConfigBool(enabled);
+            ((TextCheckCell) view).setChecked(enabled);
             NotificationCenter.getInstance(UserConfig.selectedAccount).postNotificationName(NotificationCenter.mainUserInfoChanged);
         }
     }
@@ -264,7 +265,8 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
                     } else if (position == showGhostInDrawerRow) {
                         textCheckCell.setTextAndCheck(getString(R.string.GhostModeInDrawer), NekoConfig.showGhostInDrawer.Bool(), true);
                     } else if (position == showGhostModeStatusRow) {
-                        textCheckCell.setTextAndCheck(getString(R.string.GhostModeStatusIndicator), NekoConfig.showGhostModeStatus.Bool(), false);
+                        textCheckCell.setTextAndCheck(getString(R.string.GhostModeStatusIndicator),
+                                NekoConfig.showGhostModeStatus(app.exteraless.appearance.AppearanceConfig.iosMode()), false);
                     }
                     break;
                 case TYPE_HEADER:

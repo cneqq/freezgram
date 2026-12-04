@@ -307,6 +307,10 @@ public class NekoConfig {
     }
 
     // --- Ghost Mode ---
+    public static boolean showGhostModeStatus(boolean ios) {
+        return showGhostModeStatus.Bool() || ios && !getPreferences().contains(showGhostModeStatus.getKey());
+    }
+
     public static boolean isGhostModeActive() {
         for (Pair<ConfigItem, ConfigItem> pair : ghostToggleItems) {
             ConfigItem item = pair.first;

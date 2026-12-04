@@ -3105,15 +3105,51 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (AppearanceConfig.folderNameAsTitle() && filterTabsView != null && filterTabsView.getCurrentTabId() != filterTabsView.getDefaultTabId()) {
             return;
         }
-        actionBar.setTitle(actionBarTitleNax, iosLayout ? null : statusDrawable);
+        actionBar.setTitle(actionBarTitleNax, statusDrawable);
         if (dialogStoriesCell != null) {
             dialogStoriesCell.setLogoTitle(actionBarTitleNax, true, false, false);
+        }
+    }
+
+    private boolean shouldShowIosGhostStatus() {
+        return NekoConfig.isGhostModeActive() && NekoConfig.showGhostModeStatus(true);
+    }
+
+    @SuppressLint("UseCompatLoadingForDrawables")
+    private Drawable getGhostDrawable() {
+        if (ghostDrawable == null) {
+            ghostDrawable = getContext().getResources().getDrawable(R.drawable.ayu_ghost).mutate();
+            ghostDrawable = new AnimatedEmojiDrawable.WrapSizeDrawable(ghostDrawable, dp(20), dp(20)) {
+                @Override
+                public void draw(@NonNull Canvas canvas) {
+                    canvas.save();
+                    canvas.translate(dp(-1), dp(1));
+                    super.draw(canvas);
+                    canvas.restore();
+                }
+            };
+        }
+        ghostDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_profile_verifiedBackground), PorterDuff.Mode.SRC_IN));
+        return ghostDrawable;
+    }
+
+    private void updateIosGhostStatus(boolean animated) {
+        if (statusDrawable == null || actionBar == null) return;
+        final boolean showGhost = shouldShowIosGhostStatus();
+        statusDrawable.set(showGhost ? getGhostDrawable() : null, animated);
+        statusDrawable.setParticles(false, false);
+        statusDrawableGiftId = null;
+        actionBar.setRightDrawableOnClick(null);
+        final SimpleTextView title = actionBar.getTitleTextView();
+        if (title != null && (title.getRightDrawable() == statusDrawable) != showGhost) {
+            actionBar.setTitleRightDrawable(statusDrawable);
         }
     }
 
     @SuppressLint("UseCompatLoadingForDrawables")
     public void updateStatus(TLRPC.User user, boolean animated) {
         if (usesIosRootChatList()) {
+            updateIosGhostStatus(animated);
             return;
         }
         if (dialogStoriesCell != null) {
@@ -3123,20 +3159,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return;
         }
         if (NekoConfig.isGhostModeActive() && NekoConfig.showGhostModeStatus.Bool()) {
-            if (ghostDrawable == null) {
-                ghostDrawable = getContext().getResources().getDrawable(R.drawable.ayu_ghost).mutate();
-                ghostDrawable = new AnimatedEmojiDrawable.WrapSizeDrawable(ghostDrawable, dp(20), dp(20)) {
-                    @Override
-                    public void draw(@NonNull Canvas canvas) {
-                        canvas.save();
-                        canvas.translate(dp(-1), dp(1));
-                        super.draw(canvas);
-                        canvas.restore();
-                    }
-                };
-            }
-            ghostDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_profile_verifiedBackground), PorterDuff.Mode.SRC_IN));
-            statusDrawable.set(ghostDrawable, animated);
+            statusDrawable.set(getGhostDrawable(), animated);
             statusDrawable.setParticles(false, animated);
             statusDrawableGiftId = null;
             actionBar.setRightDrawableOnClick(null);
@@ -3248,6 +3271,19 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public ActionBar createActionBar(Context context) {
         ActionBar actionBar = new ActionBar(context, resourceProvider) {
+
+            @Override
+            protected boolean canSetTitleRightDrawable() {
+                return usesIosRootChatList() || super.canSetTitleRightDrawable();
+            }
+
+            @Override
+            protected Drawable getVisibleTitleRightDrawable(Drawable drawable) {
+                if (usesIosRootChatList()) {
+                    return shouldShowIosGhostStatus() ? drawable : null;
+                }
+                return super.getVisibleTitleRightDrawable(drawable);
+            }
 
             @Override
             public void setTranslationY(float translationY) {
@@ -3731,7 +3767,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             actionBar.getTitleTextView().setTypeface(app.freezgram.IosTypography.SEMIBOLD);
             if (folderId == 0) {
                 actionBar.getTitleTextView().setTextSize(17);
-                actionBar.setTitle(actionBarTitleNax = TypefaceHelper.getIosTitleText(currentAccount));
+                actionBar.setTitle(actionBarTitleNax = TypefaceHelper.getIosTitleText(currentAccount), statusDrawable);
             }
         }
         //if (!onlySelect || initialDialogsType == DIALOGS_TYPE_FORWARD) {
@@ -4093,7 +4129,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                     if (AppearanceConfig.folderNameAsTitle()) {
                         CharSequence title = tab.isDefault ? actionBarTitleNax : EmojiHelper.removeEmojiSpans(tab.realTitle);
-                        actionBar.setTitleAnimatedX(title, tab.isDefault ? statusDrawable : null, forward, 250);
+                        actionBar.setTitleAnimatedX(title, tab.isDefault || usesIosRootChatList() ? statusDrawable : null, forward, 250);
                         if (dialogStoriesCell != null) {
                             dialogStoriesCell.setLogoTitle(title, tab.isDefault, animated, forward);
                         }
@@ -7518,6 +7554,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        if (usesIosRootChatList()) {
+            updateIosGhostStatus(false);
+        }
         listViewTick();
         if (dialogStoriesCell != null) {
             dialogStoriesCell.onResume();

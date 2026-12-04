@@ -21,6 +21,7 @@ import android.app.AppOpsManager;
 import android.app.Dialog;
 import android.app.KeyguardManager;
 import android.app.PictureInPictureParams;
+import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.content.Context;
@@ -4350,9 +4351,6 @@ public class AndroidUtilities {
         if (f == null || f != null && !f.exists()) {
             f = FileLoader.getInstance(UserConfig.selectedAccount).getPathToMessage(message.messageOwner);
         }
-        if (isApkFile(f, fileName, document.mime_type)) {
-            return;
-        }
         if (f != null && f.exists()) {
             // exteraless plugins: плагин может перехватить открытие файла по расширению.
             if (app.exteraless.plugins.files.FilesControllerJava.dispatchOpenFile(f, fileName, document.mime_type, message, activity, parentFragment, UserConfig.selectedAccount)) {
@@ -4375,7 +4373,8 @@ public class AndroidUtilities {
                 }
             } else {
                 try {
-                    openFileWithChooser(activity, createOpenFileIntent(f, fileName, document.mime_type, activity));
+                    openFileWithChooser(activity, createOpenFileIntent(f, fileName, document.mime_type, activity),
+                            parentFragment != null ? parentFragment.getResourceProvider() : null);
                 } catch (Exception e) {
                     AlertDialog.Builder builder = new AlertDialog.Builder(activity);
                     Map<String, Integer> colorsReplacement = new HashMap<>();
@@ -4398,16 +4397,18 @@ public class AndroidUtilities {
         }
     }
 
+    private static final String APK_MIME_TYPE = "application/vnd.android.package-archive";
+
     private static boolean isApkFile(File file, String fileName, String mimeType) {
-        return "application/vnd.android.package-archive".equalsIgnoreCase(mimeType)
+        return APK_MIME_TYPE.equalsIgnoreCase(mimeType)
                 || (fileName != null && fileName.toLowerCase(Locale.ROOT).endsWith(".apk"))
                 || (file != null && file.getName().toLowerCase(Locale.ROOT).endsWith(".apk"));
     }
 
     private static Intent createOpenFileIntent(File file, String fileName, String mimeType, Activity activity) {
-        String resolvedMimeType = null;
+        String resolvedMimeType = isApkFile(file, fileName, mimeType) ? APK_MIME_TYPE : null;
         int extensionIndex = fileName == null ? -1 : fileName.lastIndexOf('.');
-        if (extensionIndex >= 0 && extensionIndex < fileName.length() - 1) {
+        if (resolvedMimeType == null && extensionIndex >= 0 && extensionIndex < fileName.length() - 1) {
             String extension = fileName.substring(extensionIndex + 1).toLowerCase(Locale.ROOT);
             resolvedMimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension);
         }
@@ -4429,18 +4430,22 @@ public class AndroidUtilities {
         return intent;
     }
 
-    private static void openFileWithChooser(Activity activity, Intent intent) {
-        Intent chooser = Intent.createChooser(intent, null);
+    private static void openFileWithChooser(Activity activity, Intent intent, Theme.ResourcesProvider resourcesProvider) {
+        Intent chooser = Intent.createChooser(intent, getString(R.string.OpenInExternalApp));
         chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        activity.startActivityForResult(chooser, 500);
+        try {
+            activity.startActivityForResult(chooser, 500);
+        } catch (ActivityNotFoundException e) {
+            new AlertDialog.Builder(activity, resourcesProvider)
+                    .setMessage(LocaleController.formatString(R.string.NoHandleAppInstalled, intent.getType()))
+                    .setPositiveButton(getString(R.string.OK), null)
+                    .show();
+        }
     }
 
     public static boolean openForView(File f, String fileName, String mimeType, final Activity activity, Theme.ResourcesProvider resourcesProvider, boolean restrict) {
         if (activity == null) {
             return false;
-        }
-        if (isApkFile(f, fileName, mimeType)) {
-            return true;
         }
         if (f != null && f.exists()) {
             // exteraless plugins: плагин может перехватить открытие файла по расширению.
@@ -4454,7 +4459,7 @@ public class AndroidUtilities {
                     return true;
                 }
             }
-            openFileWithChooser(activity, createOpenFileIntent(f, fileName, mimeType, activity));
+            openFileWithChooser(activity, createOpenFileIntent(f, fileName, mimeType, activity), resourcesProvider);
             return true;
         }
         return false;
@@ -4584,12 +4589,9 @@ public class AndroidUtilities {
             String documentMimeType = null;
             if (media instanceof TLRPC.TL_document) {
                 TLRPC.Document document = (TLRPC.Document) media;
-                if (isApkFile(f, fileName, document.mime_type)) {
-                    return true;
-                }
                 documentMimeType = document.mime_type;
             }
-            openFileWithChooser(activity, createOpenFileIntent(f, fileName, documentMimeType, activity));
+            openFileWithChooser(activity, createOpenFileIntent(f, fileName, documentMimeType, activity), null);
             return true;
         } else {
             return false;

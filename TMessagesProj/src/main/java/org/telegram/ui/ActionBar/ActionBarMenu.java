@@ -12,6 +12,7 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.find;
 
 import android.content.Context;
+import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.util.Log;
 import android.view.MotionEvent;
@@ -744,12 +745,16 @@ public class ActionBarMenu extends LinearLayout {
         return width;
     }
 
+    private final RectF itemBounds = new RectF();
+
     public int getItemsWidth() {
+        return getVisibleItemBounds(itemBounds) ? (int) itemBounds.width() : 0;
+    }
+
+    boolean getVisibleItemBounds(RectF bounds) {
         float mLeft = Float.POSITIVE_INFINITY;
         float mRight = Float.NEGATIVE_INFINITY;
         boolean found = false;
-
-
         for (int a = 0, N = getChildCount(); a < N; a++) {
             final View view = getChildAt(a);
             if (view instanceof ActionBarMenuItem && view.getVisibility() == View.VISIBLE && view.getAlpha() > 0f && view.getWidth() > 0) {
@@ -761,7 +766,12 @@ public class ActionBarMenu extends LinearLayout {
             }
         }
 
-        return found ? (int)(mRight - mLeft) : 0;
+        if (found) {
+            bounds.set(mLeft, 0, mRight, 0);
+        } else {
+            bounds.setEmpty();
+        }
+        return found;
     }
 
     @Override

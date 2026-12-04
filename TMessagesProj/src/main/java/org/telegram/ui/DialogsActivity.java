@@ -228,7 +228,6 @@ import org.telegram.ui.Stars.StarsController;
 import org.telegram.ui.Stars.StarsIntroActivity;
 import org.telegram.ui.Stories.StealthModeAlert;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
-import org.telegram.ui.Wallet.WalletActivity;
 import org.telegram.ui.bots.BotWebViewSheet;
 import org.telegram.ui.Components.Bulletin;
 import org.telegram.ui.Components.BulletinFactory;
@@ -14349,12 +14348,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             });
             io.addGap();
             // Пользователь настроил свой порядок пунктов (dialogs-03) — берём его вместо
-            // захардкоженного списка. Пока OEAppearanceMainMenuLayout пуст, меню в точности
-            // такое же, как было. BOTS и SETTINGS пропускаем: они уже есть ниже по коду.
+            // захардкоженного списка. Пункты ботов и настроек добавляются ниже.
             if (MainMenuLayout.isCustomized()) {
                 MainMenuHelper.addConfiguredItemOptions(io,
                         MainMenuHelper.createMenuContext(currentAccount, this),
-                        itemId -> itemId == MainMenuItem.BOTS.getId() || itemId == MainMenuItem.SETTINGS.getId());
+                        itemId -> itemId == MainMenuItem.BOTS.getId() || itemId == MainMenuItem.SETTINGS.getId()
+                                || itemId == MainMenuItem.WALLET.getId());
             } else {
             if (hideBottomNavigationBar) {
                 io.add(R.drawable.left_status_profile, getString(R.string.MyProfile), () -> {
@@ -14405,9 +14404,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 args.putLong("user_id", UserConfig.getInstance(currentAccount).getClientUserId());
                 presentFragment(new ChatActivity(args));
             });
-            if (getMessagesController().config.walletAvailable.get()) {
-                io.add(R.drawable.ic_gram, getString(R.string.WalletTitle), () -> presentFragment(new WalletActivity()));
-            }
             }
             if (hideBottomNavigationBar && NaConfig.INSTANCE.getShowAddToBookmark().Bool()) {
                 io.add(R.drawable.msg_fave, getString(R.string.BookmarksManager), () -> presentFragment(new BookmarkManagerActivity()));

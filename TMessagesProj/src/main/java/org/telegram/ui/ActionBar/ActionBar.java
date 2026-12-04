@@ -2770,6 +2770,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     }
 
     private Path sectionsPath;
+    private final RectF selectionItemBounds = new RectF();
 
     @Override
     public void draw(@NonNull Canvas canvas) {
@@ -2827,6 +2828,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final int s = dp(46);
 
         final float actionModeFactor = getActionModeFactor();
+        final boolean iosSelection = iosChatHeaderGlass && actionMode != null
+                && actionMode.getVisibility() == VISIBLE && actionModeFactor > 0;
         final int menuWidthA = hasForcedMenuWidth ? forcedMenuWidth : (int) animatorMenuItemsWidth.getFactor();
         final int menuWidth = hasForcedMenuMinWidth ? Math.max((int) (forcedMenuMinWidth * (1f - searchFactor)), menuWidthA) : menuWidthA;
 
@@ -2843,7 +2846,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         if (compactIos) {
             drawCompactIosHeaderPills(canvas, compactAvatar, hasBackButton, (t + b) / 2);
         }
-        if (!compactIos && glassDrawable != null && drawGlassMiddlePill && !glassOnlyBack && drawGlassTitle) {
+        if (iosSelection && glassDrawable != null) {
+            glassDrawable.setBounds(0, 0, 0, 0);
+        }
+        if (!compactIos && !iosSelection && glassDrawable != null && drawGlassMiddlePill && !glassOnlyBack && drawGlassTitle) {
             if (glassTitleUsedCompactPill || glassDrawable.hasContinuousCorners()) {
                 glassTitleUsedCompactPill = false;
                 glassDrawable.setContinuousCorners(false);
@@ -2899,7 +2905,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             glassDrawableBack.setBounds(inset, t + inset, s + p * 2 - inset, b - inset);
             glassDrawableBack.draw(canvas);
         }
-        if (!compactIos && glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu && !isMenuPillInOverlay()) {
+        if (iosSelection && glassDrawableMenu != null && !glassOnlyBack && !doNotDrawGlassMenu && !isMenuPillInOverlay()) {
+            drawIosSelectionMenuPill(canvas, t, b, actionModeFactor);
+        } else if (!compactIos && !iosSelection && glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu && !isMenuPillInOverlay()) {
             int menuLeft = getWidth() - Math.max(s, menuWidth) - p * 2;
             int menuTop = t;
             int menuRight = getWidth();
@@ -2956,6 +2964,22 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
 
         super.dispatchDraw(canvas);
+    }
+
+    private void drawIosSelectionMenuPill(Canvas canvas, int top, int bottom, float alpha) {
+        // Match the animated positions of the actions, including buttons that just became visible.
+        if (!actionMode.getVisibleItemBounds(selectionItemBounds)) {
+            glassDrawableMenu.setBounds(0, 0, 0, 0);
+            return;
+        }
+        final float menuX = actionMode.getX();
+        final int left = Math.max(0, (int) Math.floor(menuX + selectionItemBounds.left) - dp(2));
+        final int right = Math.min(getWidth(), (int) Math.ceil(menuX + selectionItemBounds.right) + dp(6));
+        glassDrawableMenu.setRadius(dp(23));
+        glassMenuAppliedOuterRadius = glassMenuAppliedInnerRadius = dp(23);
+        glassDrawableMenu.setBounds(left, top, right, bottom);
+        glassDrawableMenu.setAlpha(Math.round(255 * alpha));
+        glassDrawableMenu.draw(canvas);
     }
 
     private void drawCompactIosHeaderPills(Canvas canvas, ChatAvatarContainer avatar, boolean hasBackButton, int centerY) {

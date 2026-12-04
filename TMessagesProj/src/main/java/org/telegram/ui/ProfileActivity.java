@@ -104,6 +104,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -18232,11 +18233,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private void showStarRatingBottomSheet(View ignoreView) {
         final Context context = getContext();
         final TLRPC.UserFull userFull = getUserInfo();
-        if (userFull == null || userFull.stars_rating == null) {
+        if (context == null || userFull == null || userFull.stars_rating == null) {
             return;
         }
 
-        BottomSheet.Builder b = new BottomSheet.Builder(getContext());
+        final boolean ios = usesIosUserProfile();
+        final boolean animate = Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled();
+        BottomSheet.Builder b = ios
+                ? new BottomSheet.Builder(context, false, resourcesProvider)
+                : new BottomSheet.Builder(context);
         Runnable dismiss = b.getDismissRunnable();
 
         final LinearLayout linearLayout = new LinearLayout(context);
@@ -18244,18 +18249,35 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         linearLayout.setClipChildren(false);
         linearLayout.setClipToPadding(false);
 
+        final LinearLayout ratingCard = ios ? new LinearLayout(context) : linearLayout;
+        if (ios) {
+            ratingCard.setOrientation(LinearLayout.VERTICAL);
+            ratingCard.setClipChildren(false);
+            ratingCard.setClipToPadding(false);
+            final int accent = getThemedColor(userFull.stars_rating.stars <= 0
+                    ? Theme.key_color_red : Theme.key_featuredStickers_addButton);
+            ratingCard.setBackground(Theme.createRoundRectDrawable(dp(22),
+                    ColorUtils.blendARGB(getThemedColor(Theme.key_dialogBackground), accent, 0.12f)));
+            ratingCard.setPadding(dp(6), dp(12), dp(6), dp(10));
+            linearLayout.addView(ratingCard, LayoutHelper.createLinear(
+                    LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 0, 16, 14));
+        }
+
         final LimitPreviewView limitPreviewView;
         {
             limitPreviewView = new LimitPreviewView(getContext(), R.drawable.filled_rating_crown, 0, 0, resourcesProvider);
             limitPreviewView.setHideNegativeValues(getDialogId() != UserConfig.getInstance(currentAccount).getClientUserId());
             limitPreviewView.setStarRating(userFull.stars_rating);
             limitPreviewView.setTranslationY(-dp(14));
-            linearLayout.addView(limitPreviewView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 0, 20, 0, 10));
+            ratingCard.addView(limitPreviewView, LayoutHelper.createLinear(
+                    LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 0, 20, 0, ios ? 2 : 10));
         }
 
         if (userFull.stars_my_pending_rating != null) {
             final FrameLayout textLayout = new FrameLayout(context);
-            linearLayout.addView(textLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 40, -12, 40, 20));
+            ratingCard.addView(textLayout, LayoutHelper.createLinear(
+                    LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER,
+                    ios ? 14 : 40, -12, ios ? 14 : 40, ios ? 2 : 20));
 
             final LinkSpanDrawable.LinksTextView[] textView = new LinkSpanDrawable.LinksTextView[2];
             for (int i = 0; i < 2; ++i) {
@@ -18271,27 +18293,61 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 textView[i].setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
                 ThemeBind.textColor(textView[i], Theme.key_windowBackgroundWhiteGrayText);
                 ThemeBind.linkTextColor(textView[i], Theme.key_chat_messageLinkIn);
-                textLayout.addView(textView[i], LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
-                textView[i].setAlpha(i == 0 ? 1.0f : 0.0f);
-                textView[i].setScaleX(i == 0 ? 1.0f : 0.8f);
-                textView[i].setScaleY(i == 0 ? 1.0f : 0.8f);
+                if (ios) {
+                    textView[i].setTypeface(app.freezgram.IosTypography.Profile.REGULAR);
+                }
+                textLayout.addView(textView[i], LayoutHelper.createFrame(
+                        LayoutHelper.MATCH_PARENT, ios ? LayoutHelper.WRAP_CONTENT : LayoutHelper.MATCH_PARENT,
+                        ios ? Gravity.CENTER : Gravity.FILL));
+                textView[i].setAlpha(i == 0 ? 1f : 0f);
+                textView[i].setImportantForAccessibility(i == 0
+                        ? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO : View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                final float scale = i == 0 || ios ? 1f : 0.8f;
+                textView[i].setScaleX(scale);
+                textView[i].setScaleY(scale);
             }
 
+            final boolean[] showingPreview = {false};
             final Utilities.Callback<Boolean> update = preview -> {
-                textView[0].animate()
-                    .alpha(preview ? 0.0f : 1.0f)
-                    .scaleX(preview ? 0.8f : 1.0f)
-                    .scaleY(preview ? 0.8f : 1.0f)
-                    .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
-                    .setDuration(600)
-                    .start();
-                textView[1].animate()
-                    .alpha(!preview ? 0.0f : 1.0f)
-                    .scaleX(!preview ? 0.8f : 1.0f)
-                    .scaleY(!preview ? 0.8f : 1.0f)
-                    .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
-                    .setDuration(600)
-                    .start();
+                if (showingPreview[0] == preview) return;
+                showingPreview[0] = preview;
+                final TL_stars.Tl_starsRating from = preview ? userFull.stars_rating : userFull.stars_my_pending_rating;
+                final TL_stars.Tl_starsRating to = preview ? userFull.stars_my_pending_rating : userFull.stars_rating;
+                if (ios && !animate) {
+                    limitPreviewView.setStarRating(to);
+                } else {
+                    limitPreviewView.animateStarRating(from, to);
+                }
+
+                for (int i = 0; i < textView.length; i++) {
+                    final LinkSpanDrawable.LinksTextView view = textView[i];
+                    final boolean visible = i == (preview ? 1 : 0);
+                    view.setImportantForAccessibility(visible
+                            ? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO : View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                    view.animate().cancel();
+                    if (ios) {
+                        if (!animate) {
+                            view.setAlpha(visible ? 1f : 0f);
+                            view.setTranslationX(0f);
+                            continue;
+                        }
+                        final float direction = (preview != LocaleController.isRTL) ? 1f : -1f;
+                        if (visible && view.getAlpha() == 0f) {
+                            view.setTranslationX(direction * dp(14));
+                        }
+                        view.animate().alpha(visible ? 1f : 0f)
+                                .translationX(visible ? 0f : -direction * dp(14))
+                                .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
+                                .setDuration(visible ? 360 : 180)
+                                .start();
+                    } else {
+                        final float scale = visible ? 1f : 0.8f;
+                        view.animate().alpha(visible ? 1f : 0f)
+                                .scaleX(scale).scaleY(scale)
+                                .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
+                                .setDuration(600).start();
+                    }
+                }
             };
 
             final boolean isSelf = getDialogId() == UserConfig.getInstance(currentAccount).getClientUserId();
@@ -18318,11 +18374,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 ));
                 sb.append(" ");
                 sb.append(AndroidUtilities.replaceArrows(AndroidUtilities.premiumText(getString(R.string.StarRatingFuturePendingPointsPreview), () -> {
-                    limitPreviewView.animateStarRating(userFull.stars_rating, userFull.stars_my_pending_rating);
                     update.run(true);
                 }), true));
                 textView[0].setOnClickListener(v -> {
-                    limitPreviewView.animateStarRating(userFull.stars_rating, userFull.stars_my_pending_rating);
                     update.run(true);
                 });
                 textView[0].setText(sb);
@@ -18335,35 +18389,52 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             ));
             sb.append(" ");
             sb.append(AndroidUtilities.replaceArrows(AndroidUtilities.premiumText(getString(R.string.StarRatingFuturePendingPointsPreviewBack), () -> {
-                limitPreviewView.animateStarRating(userFull.stars_my_pending_rating, userFull.stars_rating);
                 update.run(false);
             }), true));
             textView[1].setOnClickListener(v -> {
-                limitPreviewView.animateStarRating(userFull.stars_my_pending_rating, userFull.stars_rating);
                 update.run(false);
             });
             textView[1].setText(sb);
         }
 
         final TextView titleView = new TextView(context);
-        titleView.setTypeface(AndroidUtilities.bold());
-        titleView.setGravity(Gravity.CENTER);
+        titleView.setTypeface(ios ? app.freezgram.IosTypography.Profile.SEMIBOLD : AndroidUtilities.bold());
+        titleView.setGravity(ios ? Gravity.START : Gravity.CENTER);
         titleView.setText(getString(R.string.StarRatingTitle));
-        titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, ios ? 24 : 20);
         ThemeBind.textColor(titleView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
-        linearLayout.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 20, 0, 20, 6));
+        if (ios) {
+            linearLayout.addView(titleView, 0, LayoutHelper.createLinear(
+                    LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.START, 20, 14, 20, 16));
+        } else {
+            linearLayout.addView(titleView, LayoutHelper.createLinear(
+                    LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 20, 0, 20, 6));
+        }
 
         final TextView titleView2 = new TextView(context);
-        titleView2.setGravity(Gravity.CENTER);
+        titleView2.setGravity(ios ? Gravity.START : Gravity.CENTER);
+        if (ios) {
+            titleView2.setTypeface(app.freezgram.IosTypography.Profile.REGULAR);
+        }
         if (userFull.id == UserConfig.getInstance(currentAccount).getClientUserId()) {
             titleView2.setText(AndroidUtilities.replaceTags(LocaleController.getString(R.string.StarRatingSelfDescription)));
         } else {
             titleView2.setText(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.StarRatingDescription, DialogObject.getName(getDialogId()))));
         }
         titleView2.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-        ThemeBind.textColor(titleView2, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+        ThemeBind.textColor(titleView2, ios ? Theme.key_windowBackgroundWhiteGrayText
+                : Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
         linearLayout.addView(titleView2, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 20, 0, 20, 12));
 
+        final LinearLayout details = ios ? new LinearLayout(context) : linearLayout;
+        if (ios) {
+            details.setOrientation(LinearLayout.VERTICAL);
+            details.setPadding(dp(4), dp(6), dp(4), dp(2));
+            details.setBackground(Theme.createRoundRectDrawable(dp(18), ColorUtils.blendARGB(
+                    getThemedColor(Theme.key_dialogBackground), getThemedColor(Theme.key_windowBackgroundWhiteBlackText), 0.06f)));
+            linearLayout.addView(details, LayoutHelper.createLinear(
+                    LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 0, 16, 4));
+        }
         {
             PremiumFeatureCell cell = new PremiumFeatureCell(context, resourcesProvider);
             cell.title.setText(getString(R.string.StarRatingTitle1));
@@ -18371,7 +18442,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             cell.nextIcon.setVisibility(View.GONE);
             cell.imageView.setImageResource(R.drawable.menu_gift);
             ThemeBind.colorFilter(cell.imageView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider, PorterDuff.Mode.SRC_ATOP);
-            linearLayout.addView(cell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 6, 0, 6, -2));
+            details.addView(cell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 6, 0, 6, -2));
         }
         {
             PremiumFeatureCell cell = new PremiumFeatureCell(context, resourcesProvider);
@@ -18380,7 +18451,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             cell.nextIcon.setVisibility(View.GONE);
             cell.imageView.setImageResource(R.drawable.menu_stars_gift);
             ThemeBind.colorFilter(cell.imageView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider, PorterDuff.Mode.SRC_ATOP);
-            linearLayout.addView(cell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 6, 0, 6, -2));
+            details.addView(cell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 6, 0, 6, -2));
         }
         {
             PremiumFeatureCell cell = new PremiumFeatureCell(context, resourcesProvider);
@@ -18389,15 +18460,40 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             cell.nextIcon.setVisibility(View.GONE);
             cell.imageView.setImageResource(R.drawable.menu_refund);
             ThemeBind.colorFilter(cell.imageView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider, PorterDuff.Mode.SRC_ATOP);
-            linearLayout.addView(cell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 6, 0, 6, 8));
+            details.addView(cell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 6, 0, 6, 8));
         }
         {
             ButtonWithCounterView button = new ButtonWithCounterView(context, resourcesProvider);
             button.setOnClickListener(v -> dismiss.run());
+            if (ios) {
+                button.setRoundRadius(24);
+            }
             button.setText(replaceUnderstood(getString(R.string.Understood)), false);
             linearLayout.addView(button, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 10, 16, 8));
         }
-        b.setCustomView(linearLayout);
+        if (ios) {
+            ScrollView scroll = new ScrollView(context);
+            scroll.setVerticalScrollBarEnabled(false);
+            scroll.addView(linearLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            b.setCustomView(scroll);
+            if (animate) {
+                ratingCard.setAlpha(0.7f);
+                ratingCard.setScaleX(0.94f);
+                ratingCard.setScaleY(0.94f);
+                ratingCard.setTranslationY(dp(12));
+                b.setDelegate(new BottomSheet.BottomSheetDelegate() {
+                    @Override
+                    public void onOpenAnimationEnd() {
+                        ratingCard.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
+                                .setInterpolator(new CubicBezierInterpolator(0.2, 0.9, 0.35, 1.08))
+                                .setDuration(300)
+                                .start();
+                    }
+                });
+            }
+        } else {
+            b.setCustomView(linearLayout);
+        }
         b.show();
     }
 

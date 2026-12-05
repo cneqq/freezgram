@@ -5446,6 +5446,11 @@ public class ChatActivity extends BaseFragment implements
                         && bottomViewsVisibilityController.getVisibility(MESSAGE_INPUT_CONTAINER) >= .999f;
             }
             @Override
+            protected int getSplitComposerButtonExtraDp() {
+                return chatActivityEnterView.getIosComposerButtonExtraDp();
+            }
+
+            @Override
             protected float getComposerPreviewHeight() {
                 return chatActivityEnterView.getVisibleTopViewHeight();
             }

@@ -927,6 +927,13 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         if (animatedSubtitleTextView != null) {
             animatedSubtitleTextView.setTranslationY(ios ? 0f : -dp(1));
         }
+        if (ios) {
+            final int size = IosLiquidGlassChatHeader.AVATAR_SIZE_DP + IosLiquidGlassChatHeader.controlsExtraDp();
+            if (avatarSizeInDp != size) {
+                avatarSizeInDp = size;
+                applyAvatarRadius(size, avatarRadiusForum, avatarRadiusHasStories);
+            }
+        }
         int padding = isCentered() ? dp(isPreviewMode() ? 35 : 10) : 0;
         final int width = MeasureSpec.getSize(widthMeasureSpec);
         // Ширина под текст считается от размера аватарки,
@@ -938,7 +945,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             final ViewParent parent = getParent();
             final int barWidth = parent instanceof ActionBar && ((ActionBar) parent).getMeasuredWidth() > 0
                     ? ((ActionBar) parent).getMeasuredWidth() : width + getLeft();
-            textWidth = Math.max(0, IosLiquidGlassChatHeader.getTitlePillMaxWidth(barWidth, getActionBarMenuWidth())
+            textWidth = Math.max(0, getIosHeaderTitlePillWidth(barWidth)
                     - 2 * dp(IosLiquidGlassChatHeader.TITLE_PADDING_DP));
         }
         avatarImageView.measure(MeasureSpec.makeMeasureSpec(avatarSizePx, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(avatarSizePx, MeasureSpec.EXACTLY));
@@ -1083,7 +1090,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             }
             if (ios && menuWidth == 0 && parent instanceof ActionBar) {
                 final int avatarCenterX = ((ActionBar) parent).getWidth() - left
-                        - dp(IosLiquidGlassChatHeader.SIDE_INSET_DP + IosLiquidGlassChatHeader.PILL_HEIGHT_DP / 2);
+                        - dp(IosLiquidGlassChatHeader.SIDE_INSET_DP + IosLiquidGlassChatHeader.sidePillDiameterDp() / 2f);
                 avatarLeft = avatarCenterX - avatarImageView.getMeasuredWidth() / 2;
             }
         }
@@ -2210,20 +2217,12 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         return subtitleTextView != null ? subtitleTextView.getTextHeight() : animatedSubtitleTextView.getTextHeight();
     }
 
-    public int getIosHeaderTitlePillHeight() {
-        final int subtitleHeight = getIosSubtitleLineHeight();
-        final int contentHeight = titleTextView.getTextHeight() + subtitleHeight + dp(subtitleHeight > 0 ? 11 : 10);
-        return Math.min(ActionBar.getCurrentActionBarHeight(),
-                Math.max(dp(IosLiquidGlassChatHeader.TITLE_PILL_MIN_HEIGHT_DP), contentHeight));
+    public int getIosHeaderTitlePillWidth(int viewportWidth) {
+        return IosLiquidGlassChatHeader.getTitlePillWidth(viewportWidth, getActionBarMenuWidth());
     }
 
-    public int getIosHeaderTextWidth() {
-        final int titleWidth = Math.min(titleTextView.getMeasuredWidth(), (int) Math.ceil(titleTextView.getExactWidthIncludeDrawables()));
-        final boolean hasStaticSubtitle = subtitleTextView != null;
-        final int typingWidth = (int) Math.ceil((hasStaticSubtitle ? subtitleTextView.getPaint() : animatedSubtitleTextView.getPaint())
-                .measureText(getString(R.string.Typing)));
-        final int subtitleWidth = getSubtitleTextView().getVisibility() == GONE ? 0 : hasStaticSubtitle
-                ? (int) Math.ceil(subtitleTextView.getExactWidthIncludeDrawables()) : animatedSubtitleTextView.width();
-        return Math.max(titleWidth, Math.max(subtitleWidth, typingWidth));
+    public int getIosHeaderTitlePillHeight() {
+        return Math.min(ActionBar.getCurrentActionBarHeight(),
+                dp(IosLiquidGlassChatHeader.TITLE_PILL_MIN_HEIGHT_DP + IosLiquidGlassChatHeader.controlsExtraDp()));
     }
 }

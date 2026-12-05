@@ -4419,8 +4419,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             @Override
             protected void onSizeChanged(int w, int h, int oldw, int oldh) {
                 super.onSizeChanged(w, h, oldw, oldh);
-                setPivotX(w - dp(22));
-                setPivotY(h - dp(22));
+                setPivotX(w - h / 2f);
+                setPivotY(h / 2f);
             }
 
             @Override
@@ -21069,6 +21069,11 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private boolean iosComposerLayout;
+    private int iosComposerButtonExtraDp;
+
+    public int getIosComposerButtonExtraDp() {
+        return iosComposerButtonExtraDp;
+    }
 
     private static boolean composerControlVisible(View view) {
         return view != null && view.getVisibility() == VISIBLE;
@@ -21092,7 +21097,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         emojiParams.rightMargin = iosComposerLayout ? dp(app.freezgram.ChatComposerGlass.emojiRightInsetDp()) : 0;
         if (iosComposerLayout) {
             emojiParams.leftMargin = 0;
-            ((MarginLayoutParams) messageEditText.getLayoutParams()).leftMargin = dp(app.freezgram.ChatComposerGlass.textLeftInsetDp());
+            ((MarginLayoutParams) messageEditText.getLayoutParams()).leftMargin = dp(app.freezgram.ChatComposerGlass.textLeftInsetDp() + iosComposerButtonExtraDp);
         }
     }
 
@@ -21150,10 +21155,11 @@ public class ChatActivityEnterView extends FrameLayout implements
         boolean wasIos = iosComposerLayout;
         final int composerWidth = MeasureSpec.getSize(widthMeasureSpec);
         iosComposerLayout = canUseIosComposerLayout(composerWidth);
+        iosComposerButtonExtraDp = iosComposerLayout ? app.freezgram.ChatComposerGlass.buttonExtraDp(composerWidth) : 0;
         final boolean showGift = iosComposerLayout && canShowComposerGift()
                 && composerWidth >= dp(app.freezgram.ChatComposerGlass.textLeftInsetDp()
                 + app.freezgram.ChatComposerGlass.textRightInsetDp(DEFAULT_HEIGHT)
-                + DEFAULT_HEIGHT + IOS_GIFT_BUTTON_WIDTH + (composerControlVisible(scheduledButton) ? DEFAULT_HEIGHT : 0) + 24);
+                + DEFAULT_HEIGHT + IOS_GIFT_BUTTON_WIDTH + 2 * iosComposerButtonExtraDp + (composerControlVisible(scheduledButton) ? DEFAULT_HEIGHT : 0) + 24);
         if (showGift) {
             createGiftButton();
         }
@@ -21171,6 +21177,13 @@ public class ChatActivityEnterView extends FrameLayout implements
             FrameLayout.LayoutParams attachmentParams = (FrameLayout.LayoutParams) attachButton.getLayoutParams();
             attachmentParams.gravity = Gravity.BOTTOM | (iosComposerLayout ? Gravity.LEFT : Gravity.RIGHT);
             attachmentParams.leftMargin = 0;
+            final int buttonSize = dp(DEFAULT_HEIGHT + iosComposerButtonExtraDp);
+            attachmentParams.width = attachmentParams.height = buttonSize;
+            ((FrameLayout.LayoutParams) messageEditTextContainer.getLayoutParams()).rightMargin = buttonSize;
+            sendButtonContainer.getLayoutParams().height = buttonSize;
+            sendButton.getLayoutParams().height = buttonSize;
+            audioVideoButtonContainer.getLayoutParams().width = audioVideoButtonContainer.getLayoutParams().height = buttonSize;
+            audioVideoSendButton.getLayoutParams().width = audioVideoSendButton.getLayoutParams().height = buttonSize;
             FrameLayout.LayoutParams emojiParams = (FrameLayout.LayoutParams) emojiButton.getLayoutParams();
             emojiParams.gravity = Gravity.BOTTOM | (iosComposerLayout ? Gravity.RIGHT : Gravity.LEFT);
             applyIosComposerSpacing();

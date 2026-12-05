@@ -587,8 +587,6 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         bubbleRimPaint.setStyle(Paint.Style.STROKE);
         bubbleRimPaint.setStrokeWidth(dpf2(1));
         bubbleRimPaint.setStrokeCap(Paint.Cap.ROUND);
-        canvas.save();
-        canvas.clipRect(0, 0, getWidth(), expandY);
         orbitAvatarBounds.set(centerX - avatarWidth / 2f, centerY - avatarHeight / 2f,
                 centerX + avatarWidth / 2f, centerY + avatarHeight / 2f);
         orbitAvatarClip.rewind();
@@ -618,7 +616,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 gift.lift = held ? 1f : 0f;
                 gift.liftVelocity = 0f;
             }
-            gift.orbitZ = gift.orbitDepth * ring.radius + Utilities.clamp01(gift.lift) * (ring.radius + 180f);
+            gift.orbitZ = held ? Float.POSITIVE_INFINITY
+                    : gift.orbitDepth * ring.radius + Utilities.clamp01(gift.lift) * (ring.radius + 180f);
             int order = bubbleDrawOrder.size();
             while (order > 0 && bubbleDrawOrder.get(order - 1).orbitZ > gift.orbitZ) {
                 order--;
@@ -628,6 +627,11 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
         for (Gift gift : bubbleDrawOrder) {
             final int save = canvas.save();
+            final boolean lifted = gift == pressedGift && draggingBubble || gift.lift > .025f
+                    || Math.abs(gift.offsetY) > dp(4);
+            if (!lifted) {
+                canvas.clipRect(0, 0, getWidth(), expandY);
+            }
             if (gift.orbitZ < 0f) {
                 if (android.os.Build.VERSION.SDK_INT >= 26) {
                     canvas.clipOutPath(orbitAvatarClip);
@@ -638,7 +642,6 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             drawFloatingGift(canvas, gift, centerX, centerY, avatarWidth / 2f, crowdScale, alpha, dt, animate, effects, now);
             canvas.restoreToCount(save);
         }
-        canvas.restore();
         if (animate) postInvalidateOnAnimation();
     }
 
@@ -652,7 +655,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         final float musicLevel = musicPulse == null ? 0f : musicPulse.level();
         final float pulse = musicLevel == 0f ? 0f : musicLevel * (.12f * musicPulse.beat() + .04f * musicPulse.bass());
         final float perspective = 1f + .32f * gift.orbitDepth * (1f - lift);
-        final float scale = gift.orbitRing.size / 23f * crowdScale * perspective
+        final float scale = gift.orbitRing.size / 23f * 1.10f * crowdScale * perspective
                 * lerp(.55f, 1f, enter) * (1f + 1.25f * lift) * (1f + pulse);
         final float inset = Math.min(dpf2(25) * scale, getWidth() / 2f);
         final float homeX = Utilities.clamp(centerX + gift.orbitX * spread * collapseProgress,

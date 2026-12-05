@@ -421,7 +421,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             if (avatar != null) {
                 final float cx = avatarContainer.getX() + avatar.getX() + avatar.getWidth() / 2f;
                 final float cy = avatarContainer.getY() + avatar.getY() + avatar.getHeight() / 2f;
-                final float half = dp(app.freezgram.IosLiquidGlassChatHeader.PILL_HEIGHT_DP) / 2f;
+                final float half = dp(app.freezgram.IosLiquidGlassChatHeader.sidePillDiameterDp()) / 2f;
                 out.set(cx - half, cy - half, cx + half, cy + half);
                 return false;
             }
@@ -1761,7 +1761,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
         int textLeft;
         if (backButtonImageView != null && backButtonImageView.getVisibility() != GONE) {
-            backButtonImageView.measure(MeasureSpec.makeMeasureSpec(dp(54), MeasureSpec.EXACTLY), actionBarHeightSpec);
+            final int extra = iosChatHeaderGlass ? app.freezgram.IosLiquidGlassChatHeader.controlsExtraDp() : 0;
+            backButtonImageView.measure(MeasureSpec.makeMeasureSpec(dp(54 + extra), MeasureSpec.EXACTLY), actionBarHeightSpec);
             textLeft = dp(AndroidUtilities.isTablet() ? 80 : 72);
         } else {
             textLeft = dp(AndroidUtilities.isTablet() ? 26 : 18);
@@ -2867,7 +2868,13 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         if (iosSelection && glassDrawable != null) {
             glassDrawable.setBounds(0, 0, 0, 0);
         }
-        if (!compactIos && !iosSelection && glassDrawable != null && drawGlassMiddlePill && !glassOnlyBack && drawGlassTitle) {
+        final boolean iosTitleBesideMenu = !compactIos && compactAvatar != null && compactAvatar.usesIosHeaderGeometry()
+                && compactAvatar.getVisibility() == View.VISIBLE && !glassOnlyBack
+                && (menu == null || !menu.searchFieldVisible()) && searchFactor == 0f && actionModeFactor == 0f;
+        if (iosTitleBesideMenu) {
+            drawIosHeaderTitlePill(canvas, compactAvatar, (t + b) / 2);
+        }
+        if (!compactIos && !iosTitleBesideMenu && !iosSelection && glassDrawable != null && drawGlassMiddlePill && !glassOnlyBack && drawGlassTitle) {
             if (glassTitleUsedCompactPill || glassDrawable.hasContinuousCorners()) {
                 glassTitleUsedCompactPill = false;
                 glassDrawable.setContinuousCorners(false);
@@ -3001,19 +3008,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     }
 
     private void drawCompactIosHeaderPills(Canvas canvas, ChatAvatarContainer avatar, boolean hasBackButton, int centerY) {
-        final int diameter = dp(app.freezgram.IosLiquidGlassChatHeader.PILL_HEIGHT_DP);
+        final int diameter = Math.min(getCurrentActionBarHeight(), dp(app.freezgram.IosLiquidGlassChatHeader.sidePillDiameterDp()));
         if (hasBackButton && glassDrawableBack != null) {
             final int centerX = Math.round(backButtonImageView.getX() + backButtonImageView.getWidth() / 2f);
             drawCompactIosHeaderPill(canvas, glassDrawableBack, centerX, centerY, diameter, diameter);
         }
-        if (glassDrawable != null && drawGlassMiddlePill && drawGlassTitle && !doNotDrawCenterGlass) {
-            final int width = app.freezgram.IosLiquidGlassChatHeader.getTitlePillWidth(getWidth(), avatar.getIosHeaderTextWidth());
-            if (width > 0) {
-                glassTitleUsedCompactPill = true;
-                glassDrawable.setContinuousCorners(false);
-                drawCompactIosHeaderPill(canvas, glassDrawable, getWidth() / 2, centerY, width, avatar.getIosHeaderTitlePillHeight());
-            }
-        }
+        drawIosHeaderTitlePill(canvas, avatar, centerY);
         final View avatarView = getGlassMenuAvatarView(avatar);
         if (avatarView != null && glassDrawableMenu != null && !doNotDrawGlassMenu) {
             final int centerX = Math.round(avatar.getX() + avatarView.getX() + avatarView.getWidth() / 2f);
@@ -3027,6 +3027,20 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         } else if (glassDrawableMenu != null) {
             glassDrawableMenu.setBounds(0, 0, 0, 0);
         }
+    }
+
+    private void drawIosHeaderTitlePill(Canvas canvas, ChatAvatarContainer avatar, int centerY) {
+        if (glassDrawable == null || !drawGlassMiddlePill || !drawGlassTitle || doNotDrawCenterGlass) return;
+        final int width = avatar.getIosHeaderTitlePillWidth(getWidth());
+        if (width <= 0) {
+            glassDrawable.setBounds(0, 0, 0, 0);
+            return;
+        }
+        final int height = avatar.getIosHeaderTitlePillHeight();
+        glassTitleUsedCompactPill = true;
+        glassDrawable.setContinuousCorners(true);
+        setCompactIosHeaderPillBounds(glassDrawable, getWidth() / 2, centerY, width, height, Math.round(height * .43f));
+        glassDrawable.draw(canvas);
     }
 
     private void drawCompactIosHeaderPill(Canvas canvas, BlurredBackgroundDrawable drawable,

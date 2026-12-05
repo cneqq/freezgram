@@ -49,14 +49,20 @@ public final class ChatComposerGlass {
         return emojiWidthDp + emojiRightInsetDp() + 8;
     }
 
+    public static int buttonExtraDp(int widthPx) {
+        if (!AppearanceConfig.iosMode()) return 0;
+        final int widthDp = (int) (widthPx / AndroidUtilities.density);
+        return Math.min(IosLiquidGlassChatHeader.controlsExtraDp(), Math.max(0, (widthDp - 240) / 8));
+    }
+
     /** Drawable bounds include the existing 7dp transparent padding on each side. */
-    public static void surfaceBounds(Rect whole, Rect field, Rect left, Rect right, boolean split) {
+    public static void surfaceBounds(Rect whole, Rect field, Rect left, Rect right, boolean split, int buttonExtraDp) {
         field.set(whole);
         left.setEmpty();
         right.setEmpty();
         if (!split) return;
-        int button = AndroidUtilities.dp(58);
-        int inset = AndroidUtilities.dp(50);
+        int button = AndroidUtilities.dp(58 + buttonExtraDp);
+        int inset = AndroidUtilities.dp(50 + buttonExtraDp);
         left.set(whole.left, whole.bottom - button, whole.left + button, whole.bottom);
         right.set(whole.right - button, whole.bottom - button, whole.right, whole.bottom);
         field.left += inset;

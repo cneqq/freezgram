@@ -440,7 +440,7 @@ public final class NavigationGlassSettingsActivity extends BaseFragment {
                         ? Math.min(dp(AppearanceConfig.composerSideInset()), Math.max(0, (getWidth() - dp(240)) / 2)) : 0;
                 android.graphics.Rect whole = new android.graphics.Rect(side, top, getWidth() - side, top + dp(58));
                 boolean split = AppearanceConfig.chatComposerStyle() == 1;
-                ChatComposerGlass.surfaceBounds(whole, field, leftButton, rightButton, split);
+                ChatComposerGlass.surfaceBounds(whole, field, leftButton, rightButton, split, 0);
                 surface(canvas, fieldGlass, field, 24, 7);
                 if (split) {
                     surface(canvas, leftGlass, leftButton, 24, 7);

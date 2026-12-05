@@ -108,6 +108,10 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         return false;
     }
 
+    protected int getSplitComposerButtonExtraDp() {
+        return 0;
+    }
+
     protected float getComposerPreviewHeight() {
         return 0f;
     }
@@ -350,9 +354,13 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             composerPreviewDrawable.setAlpha(Math.round(inputBubbleBaseAlpha * Math.min(1f, previewHeight / (float) dp(20))));
             tmpRect.top += previewHeight;
         }
-        app.freezgram.ChatComposerGlass.surfaceBounds(tmpRect, composerFieldBounds, composerLeftBounds, composerRightBounds, split);
+        final int buttonExtra = split ? getSplitComposerButtonExtraDp() : 0;
+        app.freezgram.ChatComposerGlass.surfaceBounds(tmpRect, composerFieldBounds, composerLeftBounds, composerRightBounds, split, buttonExtra);
         blurredBackgroundDrawable.setBounds(composerFieldBounds);
         if (composerLeftDrawable != null) {
+            final float radius = dp((44 + buttonExtra) / 2f);
+            composerLeftDrawable.setRadius(radius);
+            composerRightDrawable.setRadius(radius);
             composerLeftDrawable.setBounds(composerLeftBounds);
             composerRightDrawable.setBounds(composerRightBounds);
         }

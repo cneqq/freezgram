@@ -11836,6 +11836,10 @@ public class ChatActivityEnterView extends FrameLayout implements
         return topView != null && topView.getVisibility() == VISIBLE;
     }
 
+    public float getVisibleTopViewHeight() {
+        return topView == null ? 0f : topView.getMeasuredHeight() * getTopViewEnterProgress();
+    }
+
     public float topViewVisible() {
         return getTopViewEnterProgress();
     }

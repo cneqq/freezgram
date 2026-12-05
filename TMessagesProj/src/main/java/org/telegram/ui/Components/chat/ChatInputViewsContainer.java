@@ -86,15 +86,19 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     public IslandDrawer aiGlowDrawer; // [AI-ALWAYS] subtle Night glint around the island while the AI rewrite runs
     public BlurredBackgroundDrawable blurredBackgroundDrawable;
     private BlurredBackgroundDrawable underKeyboardBackgroundDrawable;
-    private BlurredBackgroundDrawable composerLeftDrawable, composerRightDrawable;
+    private BlurredBackgroundDrawable composerLeftDrawable, composerRightDrawable, composerPreviewDrawable;
+    private final Rect composerPreviewBounds = new Rect();
     private Boolean composerGlassEnabled;
     private int composerStyleRevision = Integer.MIN_VALUE;
     private final Rect composerFieldBounds = new Rect(), composerLeftBounds = new Rect(), composerRightBounds = new Rect();
 
-    public void setComposerGlassButtons(BlurredBackgroundDrawable left, BlurredBackgroundDrawable right) {
+    public void setSplitComposerDrawables(BlurredBackgroundDrawable left, BlurredBackgroundDrawable right,
+                                          BlurredBackgroundDrawable preview) {
         composerLeftDrawable = left;
         composerRightDrawable = right;
-        for (BlurredBackgroundDrawable drawable : new BlurredBackgroundDrawable[]{left, right}) {
+        composerPreviewDrawable = preview;
+        for (BlurredBackgroundDrawable drawable : new BlurredBackgroundDrawable[]{left, right, preview}) {
+            app.freezgram.ChatComposerGlass.refresh(drawable);
             drawable.setPadding(dp(7));
             drawable.setRadius(dp(INPUT_BUBBLE_RADIUS));
         }
@@ -102,6 +106,10 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
     protected boolean useSplitComposer() {
         return false;
+    }
+
+    protected float getComposerPreviewHeight() {
+        return 0f;
     }
 
     public void setInputIslandBubbleDrawable(BlurredBackgroundDrawable drawable) {
@@ -129,6 +137,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         }
         if (composerLeftDrawable != null) composerLeftDrawable.updateColors();
         if (composerRightDrawable != null) composerRightDrawable.updateColors();
+        if (composerPreviewDrawable != null) composerPreviewDrawable.updateColors();
         invalidate();
     }
 
@@ -334,6 +343,13 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
         final boolean customComposer = app.freezgram.ChatComposerGlass.isRequested();
         final boolean split = hasSplitComposerBackground();
+        final int previewHeight = split && composerPreviewDrawable != null ? Math.round(getComposerPreviewHeight()) : 0;
+        if (previewHeight > 0) {
+            composerPreviewBounds.set(tmpRect.left, tmpRect.top, tmpRect.right, tmpRect.top + previewHeight + dp(5));
+            composerPreviewDrawable.setBounds(composerPreviewBounds);
+            composerPreviewDrawable.setAlpha(Math.round(inputBubbleBaseAlpha * Math.min(1f, previewHeight / (float) dp(20))));
+            tmpRect.top += previewHeight;
+        }
         app.freezgram.ChatComposerGlass.surfaceBounds(tmpRect, composerFieldBounds, composerLeftBounds, composerRightBounds, split);
         blurredBackgroundDrawable.setBounds(composerFieldBounds);
         if (composerLeftDrawable != null) {
@@ -347,7 +363,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                 composerStyleRevision = app.freezgram.LiquidGlassStyle.revision();
                 composerGlassEnabled = enabled;
                 for (BlurredBackgroundDrawable drawable : new BlurredBackgroundDrawable[]{
-                        blurredBackgroundDrawable, composerLeftDrawable, composerRightDrawable}) {
+                        blurredBackgroundDrawable, composerLeftDrawable, composerRightDrawable, composerPreviewDrawable}) {
                     if (drawable == null) continue;
                     app.freezgram.ChatComposerGlass.refresh(drawable);
                     drawable.updateColors();
@@ -355,6 +371,9 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             }
         }
         if (drawInputBackground) {
+            if (previewHeight > dp(9)) {
+                composerPreviewDrawable.draw(canvas);
+            }
             blurredBackgroundDrawable.draw(canvas);
             if (split) {
                 composerLeftDrawable.draw(canvas);

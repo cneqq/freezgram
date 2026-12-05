@@ -5445,6 +5445,10 @@ public class ChatActivity extends BaseFragment implements
                         && bottomViewsVisibilityController.getCurrentPriorityContainerId() == MESSAGE_INPUT_CONTAINER
                         && bottomViewsVisibilityController.getVisibility(MESSAGE_INPUT_CONTAINER) >= .999f;
             }
+            @Override
+            protected float getComposerPreviewHeight() {
+                return chatActivityEnterView.getVisibleTopViewHeight();
+            }
         };
         chatInputViewsContainer.setClipChildren(false);
         chatInputViewsContainer.drawInputBackground = !isFeedSearch();
@@ -5455,9 +5459,8 @@ public class ChatActivity extends BaseFragment implements
         if (app.exteraless.appearance.AppearanceConfig.chatComposerStyle() == 1) {
             BlurredBackgroundDrawable composerLeft = composerGlassFactory.create(chatInputViewsContainer, app.freezgram.ChatComposerGlass.colors(themeDelegate));
             BlurredBackgroundDrawable composerRight = composerGlassFactory.create(chatInputViewsContainer, app.freezgram.ChatComposerGlass.colors(themeDelegate));
-            app.freezgram.ChatComposerGlass.refresh(composerLeft); app.freezgram.ChatComposerGlass.refresh(composerRight);
-            chatInputViewsContainer.setComposerGlassButtons(
-                    composerLeft, composerRight);
+            BlurredBackgroundDrawable composerPreview = composerGlassFactory.create(chatInputViewsContainer, app.freezgram.ChatComposerGlass.colors(themeDelegate));
+            chatInputViewsContainer.setSplitComposerDrawables(composerLeft, composerRight, composerPreview);
         }
         chatInputViewsContainer.setUnderKeyboardBackgroundDrawable(
             glassBackgroundDrawableFactoryFrosted.create(chatInputViewsContainer, blurredBackgroundColorProvider));

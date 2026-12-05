@@ -645,6 +645,9 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     private OvershootInterpolator overshootInterpolator = new OvershootInterpolator(1.02f);
     private AccelerateDecelerateInterpolator accelerateDecelerateInterpolator = new AccelerateDecelerateInterpolator();
 
+    private static final float IOS_NAVIGATION_PARALLAX = 1f / 3f;
+    private static final CubicBezierInterpolator IOS_NAVIGATION_EASING = new CubicBezierInterpolator(0.25, 0.8, 0.25, 1);
+    private boolean iosNavigationTransition;
     public float innerTranslationX;
 
     private boolean maybeStartTracking;
@@ -1288,7 +1291,10 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                     (int) (predictiveBackAnimation.getScrimAlpha(Theme.isCurrentThemeDark()) * k), 0, 0, 0));
             canvas.drawRect(0, 0, getWidth(), getHeight(), scrimPaint);
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !isSheet && (!USE_SPRING_ANIMATION || !isTransitionAnimationInProgress() && !animationInProgress) && (translationX != 0 || overrideWidthOffset != -1)) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !isSheet && !iosNavigationTransition
+                && !(startedTracking && useIosNavigationMotion())
+                && (!USE_SPRING_ANIMATION || !isTransitionAnimationInProgress() && !animationInProgress)
+                && (translationX != 0 || overrideWidthOffset != -1)) {
             if (child == containerView) {
                 final WindowInsets insets = getRootWindowInsets();
                 if (insets != null) {
@@ -1672,7 +1678,13 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                             currentFragment.onBeginSlide();
                             beginTrackingSent = true;
                         }
-                        if (newBackTransitions()) {
+                        if (useIosNavigationMotion()) {
+                            final float width = containerView.getMeasuredWidth();
+                            final float offset = Math.min(dx, width);
+                            containerView.setTranslationX(offset);
+                            containerViewBack.setTranslationX((offset - width) * IOS_NAVIGATION_PARALLAX);
+                            setInnerTranslationX(offset);
+                        } else if (newBackTransitions()) {
                             containerView.setTranslationX(dx / (float) getWidth() * (5 * dp(56)));
                             setInnerTranslationX(dx / (float) getWidth() * (5 * dp(56)));
                         } else {
@@ -1725,10 +1737,18 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                         }
                     }
                     if (startedTracking) {
-                        float x = containerView.getX();
+                        float x = useIosNavigationMotion() ? containerView.getTranslationX() : containerView.getX();
                         float velX = velocityTracker.getXVelocity();
                         float velY = velocityTracker.getYVelocity();
-                        final boolean backAnimation = (newBackTransitions() ? x < dp(56) / 2 || velX < -1000 : x < containerView.getMeasuredWidth() / 4.0f) && (velX < AppUtils.getSwipeVelocity() || Math.abs(velX) < Math.abs(velY));
+                        final boolean backAnimation;
+                        if (useIosNavigationMotion()) {
+                            backAnimation = ev.getActionMasked() == MotionEvent.ACTION_CANCEL
+                                    || velX < -AppUtils.getSwipeVelocity()
+                                    || x < containerView.getMeasuredWidth() / 4f
+                                    && (velX < AppUtils.getSwipeVelocity() || Math.abs(velX) < Math.abs(velY));
+                        } else {
+                            backAnimation = (newBackTransitions() ? x < dp(56) / 2 || velX < -1000 : x < containerView.getMeasuredWidth() / 4.0f) && (velX < AppUtils.getSwipeVelocity() || Math.abs(velX) < Math.abs(velY));
+                        }
                         animateBackEndAnimation(backAnimation, velX);
                     } else {
                         maybeStartTracking = false;
@@ -1743,6 +1763,9 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                         velocityTracker = null;
                     }
                 } else if (ev == null) {
+                    if (startedTracking && useIosNavigationMotion()) {
+                        onSlideAnimationEnd(true);
+                    }
                     maybeStartTracking = false;
                     startedTracking = false;
                     layoutToIgnore = null;
@@ -2022,8 +2045,9 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         AnimatorSet animatorSet = new AnimatorSet();
         float distToMove;
         boolean overrideTransition = currentFragment.shouldOverrideSlideTransition(false, backAnimation);
+        final boolean iosMotion = useIosNavigationMotion();
 
-        if (USE_SPRING_ANIMATION) {
+        if (USE_SPRING_ANIMATION && !iosMotion) {
             FloatValueHolder valueHolder = new FloatValueHolder((x / containerView.getMeasuredWidth()) * SPRING_MULTIPLIER);
             currentSpringAnimation = new SpringAnimation(valueHolder)
                     .setSpring(new SpringForce(backAnimation ? 0f : SPRING_MULTIPLIER)
@@ -2083,7 +2107,18 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             return;
         }
 
-        if (!backAnimation) {
+        if (iosMotion && !overrideTransition) {
+            final float width = Math.max(1, containerView.getMeasuredWidth());
+            final float target = backAnimation ? 0f : width;
+            distToMove = Math.abs(target - containerView.getTranslationX());
+            final long duration = Math.max(120, Math.round(300 * distToMove / width));
+            animatorSet.playTogether(
+                    ObjectAnimator.ofFloat(containerView, View.TRANSLATION_X, target).setDuration(duration),
+                    ObjectAnimator.ofFloat(containerViewBack, View.TRANSLATION_X,
+                            (target - width) * IOS_NAVIGATION_PARALLAX).setDuration(duration),
+                    ObjectAnimator.ofFloat(this, "innerTranslationX", target).setDuration(duration));
+            animatorSet.setInterpolator(IOS_NAVIGATION_EASING);
+        } else if (!backAnimation) {
             distToMove = Math.abs(containerView.getMeasuredWidth() - x);
             int duration = Math.max((int) (200.0f / containerView.getMeasuredWidth() * distToMove), newBackTransitions() ? 380 : 50);
             if (!overrideTransition) {
@@ -2185,6 +2220,10 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     }
 
     private void onAnimationEndCheck(boolean byCheck) {
+        if (iosNavigationTransition) {
+            iosNavigationTransition = false;
+            setInnerTranslationX(0f);
+        }
         onCloseAnimationEnd();
         onOpenAnimationEnd();
         if (currentAnimation != null) {
@@ -2322,9 +2361,56 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         if (oldFragment != null) oldFragment.onTransitionAnimationProgress(false, progress);
     }
 
+    private boolean useIosNavigationMotion() {
+        return !isSheet && !predictiveBackInProgress && app.exteraless.appearance.AppearanceConfig.iosMode();
+    }
+
+    private void startIosNavigationAnimation(boolean opening, boolean fastChatOpen) {
+        final LayoutContainer moving = opening ? containerView : containerViewBack;
+        final LayoutContainer behind = opening ? containerViewBack : containerView;
+        final float width = Math.max(0, getWidth() - getPaddingLeft() - getPaddingRight());
+        moving.setAlpha(1f);
+        moving.setTranslationX(opening ? width : 0f);
+        behind.setTranslationX(opening ? 0f : -width * IOS_NAVIGATION_PARALLAX);
+        iosNavigationTransition = true;
+        setInnerTranslationX(moving.getTranslationX());
+
+        final ValueAnimator frames = ValueAnimator.ofFloat(0f, 1f);
+        frames.addUpdateListener(frame -> {
+            final float progress = (float) frame.getAnimatedValue();
+            final float offset = (opening ? 1f - progress : progress) * width;
+            moving.setTranslationX(offset);
+            behind.setTranslationX((offset - width) * IOS_NAVIGATION_PARALLAX);
+            setInnerTranslationX(offset);
+            dispatchSharedTransitionProgress(progress);
+        });
+        final AnimatorSet transition = new AnimatorSet();
+        transition.playTogether(frames);
+        transition.setInterpolator(IOS_NAVIGATION_EASING);
+        transition.setDuration(fastChatOpen ? 280 : opening ? 340 : 300);
+        transition.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (iosNavigationTransition && currentAnimation == animation) {
+                    onAnimationEndCheck(false);
+                }
+            }
+        });
+        currentAnimation = transition;
+        transition.start();
+    }
+
     private void startLayoutAnimation(final boolean open, final boolean first, final boolean preview) {
         final boolean fastChatOpen = open && !preview && newFragment instanceof org.telegram.ui.ChatActivity
                 && app.exteraless.appearance.AppearanceConfig.iosMode();
+        if (first && !preview && useIosNavigationMotion() && oldFragment != null && newFragment != null) {
+            if (Build.VERSION.SDK_INT >= 26 && !ValueAnimator.areAnimatorsEnabled()) {
+                onAnimationEndCheck(false);
+            } else {
+                startIosNavigationAnimation(open, fastChatOpen);
+            }
+            return;
+        }
         if (first && !preview && !predictiveBackInProgress) {
             AnimatorSet shared = app.freezgram.SettingsMotion.transition(open ? containerView : containerViewBack, open,
                     fastChatOpen, () -> onAnimationEndCheck(false), this::dispatchSharedTransitionProgress);
@@ -4319,7 +4405,8 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         // Кроссфейд NagramX рисует общий ActionBar поверх всего в draw(), а сами
         // фрагменты свой при этом не рисуют — и получалось, что экран уменьшался,
         // а шапка оставалась висеть на месте во всю ширину.
-        if (m3BackTransition() || newBackTransitions()) {
+        if (m3BackTransition() || newBackTransitions() || iosNavigationTransition
+                || startedTracking && useIosNavigationMotion()) {
             return false;
         }
         boolean crossfadeNoFragments = SharedConfig.animationsEnabled() && !isInPreviewMode() && (isSwipeInProgress() || isTransitionAnimationInProgress()) && currentAnimation == null;

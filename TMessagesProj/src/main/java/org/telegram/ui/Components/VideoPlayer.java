@@ -169,6 +169,13 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
     public interface AudioVisualizerDelegate {
         void onVisualizerUpdate(boolean playing, boolean animate, float[] values);
         boolean needUpdate();
+
+        default boolean needsProfileMusicSpectrum() {
+            return false;
+        }
+
+        default void onProfileMusicSpectrum(float bass, float energy) {
+        }
     }
 
     public static final class ExternalSubtitle {
@@ -2098,9 +2105,60 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
             byteBuffer.position(0);
         }
 
+        private int profileChannels;
+        private boolean profileFloatPcm;
+        private int profileWindowSamples;
+        private int profileSamples;
+        private float profileFastWeight;
+        private float profileSlowWeight;
+        private float profileLowPass;
+        private float profileDc;
+        private double profileBassEnergy;
+        private double profileTotalEnergy;
+        private boolean profileSampling;
+
         @Override
         public void flush(int sampleRateHz, int channelCount, int encoding) {
+            profileFloatPcm = encoding == C.ENCODING_PCM_FLOAT;
+            profileChannels = (profileFloatPcm || encoding == C.ENCODING_PCM_16BIT) && sampleRateHz > 0 ? channelCount : 0;
+            if (profileChannels > 0) {
+                profileWindowSamples = Math.max(1, sampleRateHz / 80);
+                profileFastWeight = (float) -Math.expm1(-2 * Math.PI * 170 * 4 / sampleRateHz);
+                profileSlowWeight = (float) -Math.expm1(-2 * Math.PI * 35 * 4 / sampleRateHz);
+            }
+            profileSampling = false;
+        }
 
+        private void captureProfileMusic(ByteBuffer buffer) {
+            if (profileChannels <= 0) return;
+            if (!profileSampling) {
+                profileSampling = true;
+                profileSamples = 0;
+                profileLowPass = profileDc = 0f;
+                profileBassEnergy = profileTotalEnergy = 0;
+            }
+            final ByteBuffer pcm = buffer.duplicate().order(ByteOrder.LITTLE_ENDIAN);
+            final int sampleSize = profileFloatPcm ? Float.BYTES : Short.BYTES;
+            final int frameSize = profileChannels * sampleSize;
+            for (int position = pcm.position(); position + frameSize <= pcm.limit(); position += 4 * frameSize) {
+                float mono = profileFloatPcm ? pcm.getFloat(position) : pcm.getShort(position) / 32768f;
+                if (profileChannels > 1) {
+                    final int right = position + sampleSize;
+                    mono = (mono + (profileFloatPcm ? pcm.getFloat(right) : pcm.getShort(right) / 32768f)) * .5f;
+                }
+                profileLowPass += profileFastWeight * (mono - profileLowPass);
+                profileDc += profileSlowWeight * (profileLowPass - profileDc);
+                final float low = profileLowPass - profileDc;
+                profileBassEnergy += low * low;
+                profileTotalEnergy += mono * mono;
+                if (++profileSamples >= profileWindowSamples) {
+                    final float bass = Math.min(1f, 4f * (float) Math.sqrt(profileBassEnergy / profileSamples));
+                    final float energy = Math.min(1f, 2.7f * (float) Math.sqrt(profileTotalEnergy / profileSamples));
+                    profileSamples = 0;
+                    profileBassEnergy = profileTotalEnergy = 0;
+                    audioUpdateHandler.postDelayed(() -> audioVisualizerDelegate.onProfileMusicSpectrum(bass, energy), 130);
+                }
+            }
         }
 
 
@@ -2112,6 +2170,7 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
                 return;
             }
             if (buffer == AudioProcessor.EMPTY_BUFFER || !mixedPlayWhenReady) {
+                profileSampling = false;
                 audioUpdateHandler.postDelayed(() -> {
                     audioUpdateHandler.removeCallbacksAndMessages(null);
                     audioVisualizerDelegate.onVisualizerUpdate(false, true, null);
@@ -2119,6 +2178,11 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
                 return;
             }
 
+            if (audioVisualizerDelegate.needsProfileMusicSpectrum()) {
+                captureProfileMusic(buffer);
+            } else {
+                profileSampling = false;
+            }
             if (!audioVisualizerDelegate.needUpdate()) {
                 return;
             }

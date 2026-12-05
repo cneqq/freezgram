@@ -282,6 +282,7 @@ import org.telegram.ui.Gifts.GiftRecipientSheet;
 import org.telegram.ui.Components.ProfileGalleryView;
 import org.telegram.ui.Components.ProfileGooeyView;
 import org.telegram.ui.Components.ProfileMusicView;
+import org.telegram.ui.Components.ProfileMusicPulse;
 import app.exteraless.components.ProfileMusicCard;
 import org.telegram.ui.Components.ProfileBalanceView;
 import org.telegram.ui.Wallet.ProfileWalletCardDialog;
@@ -453,6 +454,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private ProfileActionsView actionsView;
     private ChatActivity pendingIosChatSearch;
     private MessagesController.SavedMusicList savedMusicList;
+    private final ProfileMusicPulse profileMusicPulse = new ProfileMusicPulse();
+    private MediaController.ProfileMusicSpectrumListener profileMusicListener;
+    private boolean profileMusicPageActive;
+    private boolean observingProfileMusic;
+    private TLRPC.Document profileMusicDisplayDocument;
     private ProfileMusicView musicView;
     private ProfileBalanceView balanceView;
     private AnimatedStatusView animatedStatusView;
@@ -1482,6 +1488,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             final int height = ActionBar.getCurrentActionBarHeight() + (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0);
             final float v = height + extraHeight + searchTransitionOffset;
+            if (!capturing) {
+                updateProfileMusicMotion();
+            }
 
             int y1 = (int) (v * (1.0f - mediaHeaderAnimationProgress));
 
@@ -1507,6 +1516,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         canvas.drawRect(0, 0, getMeasuredWidth(), y1, backgroundPaint);
                     }
                 }
+                drawProfileMusicLight(canvas, y1);
                 if (hasEmoji && !capturing) {
                     final float loadedScale = emojiLoadedT.set(isEmojiLoaded());
                     boolean shoudIgnore = openAnimationInProgress && playProfileAnimation == 2;
@@ -2485,6 +2495,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
+        stopProfileMusicMotion();
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onDestroy();
         }
@@ -4005,9 +4016,23 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (userInfo != null && userInfo.saved_music != null) {
                 musicView.setMusicDocument(userInfo.saved_music);
             }
-            musicView.setOnClickListener(v -> openSavedMusic());
+            profileMusicDisplayDocument = userInfo == null ? null : userInfo.saved_music;
+            musicView.setMusicPulse(profileMusicPulse);
+            musicView.setOnClickListener(v -> onProfileMusicClick());
             musicView.setOnLongClickListener(v -> {
-                showProfileMusicDesignDialog();
+                if (usesProfileV2Music() && getParentActivity() != null) {
+                    new AlertDialog.Builder(getParentActivity(), resourcesProvider)
+                            .setItems(new CharSequence[] { getString(R.string.FreezgramProfileV2OpenPlayer), getString(R.string.OEProfileMusicDesign) },
+                                    (dialog, which) -> {
+                                        if (which == 0) {
+                                            openSavedMusic(true);
+                                        } else {
+                                            showProfileMusicDesignDialog();
+                                        }
+                                    }).show();
+                } else {
+                    showProfileMusicDesignDialog();
+                }
                 return true;
             });
 
@@ -5634,6 +5659,19 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 //        avatarContainer2.addView(avatarContainer, LayoutHelper.createFrame(100, 100, Gravity.TOP | Gravity.LEFT, 64, 0, 0, 0));
         avatarImage = new AvatarImageView(context) {
             @Override
+            public void draw(Canvas canvas) {
+                final float pulse = profileMusicPulse.level() * (.032f * profileMusicPulse.beat() + .014f * profileMusicPulse.bass());
+                if (pulse <= .001f) {
+                    super.draw(canvas);
+                    return;
+                }
+                final int save = canvas.save();
+                canvas.scale(1f + pulse, 1f + pulse, getWidth() / 2f, getHeight() / 2f);
+                super.draw(canvas);
+                canvas.restoreToCount(save);
+            }
+
+            @Override
             public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
                 super.onInitializeAccessibilityNodeInfo(info);
                 if (getImageReceiver().hasNotThumb()) {
@@ -5983,6 +6021,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         avatarContainer2.addView(storyView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         giftsView = new ProfileGiftsView(context, currentAccount, getDialogId(), avatarContainer, avatarImage, resourcesProvider);
+        giftsView.setMusicPulse(profileMusicPulse);
         avatarContainer2.addView(giftsView, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         updateProfileData(true);
 
@@ -10107,6 +10146,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @SuppressWarnings("unchecked")
     @Override
     public void didReceivedNotification(int id, int account, final Object... args) {
+        if (id == NotificationCenter.messagePlayingDidStart || id == NotificationCenter.messagePlayingPlayStateChanged
+                || id == NotificationCenter.messagePlayingDidReset || id == NotificationCenter.messagePlayingDidSeek) {
+            if (id == NotificationCenter.messagePlayingDidStart || id == NotificationCenter.messagePlayingDidSeek) {
+                profileMusicPulse.reset();
+            }
+            updateProfileMusicTrack();
+            invalidateProfileMusic();
+            return;
+        }
         if (id == NotificationCenter.pluginMenuItemsUpdated) {
             // exteraless plugins: пересобрать подменю PROFILE_ACTION_MENU.
             if (pluginsMenu != null) {
@@ -10651,6 +10699,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        startProfileMusicMotion();
         if (profileMusicCardStyle != app.exteraless.appearance.AppearanceConfig.profileMusicCard()) {
             updateListAnimated(false);
         }
@@ -10714,6 +10763,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onPause() {
         super.onPause();
+        stopProfileMusicMotion();
         if (undoView != null) {
             undoView.hide(true, 0);
         }
@@ -10798,6 +10848,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             undoView.hide(true, 0);
         }
         super.onBecomeFullyHidden();
+        stopProfileMusicMotion();
         fullyVisible = false;
     }
 
@@ -12370,9 +12421,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             actionsView.set(ProfileActionsView.KEY_JOIN, hasJoinRow);
         }
         if (musicView != null) {
-            if (userInfo != null) {
-                musicView.setMusicDocument(userInfo.saved_music);
-            }
+            updateProfileMusicTrack();
             musicView.setVisibility(hasMusic ? View.VISIBLE : View.GONE);
             if (hasBalance) {
                 balanceView.setBalance(userInfo.wallet_card.balance);
@@ -12400,7 +12449,143 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         showDialog(builder.create());
     }
 
-    private void openSavedMusic() {
+    private boolean usesProfileV2Music() {
+        return usesIosUserProfile() && app.exteraless.appearance.AppearanceConfig.profileV2();
+    }
+
+    private void invalidateProfileMusic() {
+        if (topView != null) topView.postInvalidateOnAnimation();
+        if (avatarImage != null) avatarImage.invalidate();
+        if (giftsView != null) giftsView.invalidate();
+        if (musicView != null) musicView.invalidate();
+    }
+
+    private void removeProfileMusicListener() {
+        if (profileMusicListener != null) {
+            MediaController.getInstance().removeProfileMusicSpectrumListener(profileMusicListener);
+            profileMusicListener = null;
+        }
+    }
+
+    private void startProfileMusicMotion() {
+        profileMusicPageActive = true;
+        if (usesProfileV2Music() && !observingProfileMusic) {
+            observingProfileMusic = true;
+            getNotificationCenter().addObserver(this, NotificationCenter.messagePlayingDidStart);
+            getNotificationCenter().addObserver(this, NotificationCenter.messagePlayingPlayStateChanged);
+            getNotificationCenter().addObserver(this, NotificationCenter.messagePlayingDidReset);
+            getNotificationCenter().addObserver(this, NotificationCenter.messagePlayingDidSeek);
+        }
+        updateProfileMusicTrack();
+        invalidateProfileMusic();
+    }
+
+    private void stopProfileMusicMotion() {
+        profileMusicPageActive = false;
+        if (observingProfileMusic) {
+            observingProfileMusic = false;
+            getNotificationCenter().removeObserver(this, NotificationCenter.messagePlayingDidStart);
+            getNotificationCenter().removeObserver(this, NotificationCenter.messagePlayingPlayStateChanged);
+            getNotificationCenter().removeObserver(this, NotificationCenter.messagePlayingDidReset);
+            getNotificationCenter().removeObserver(this, NotificationCenter.messagePlayingDidSeek);
+        }
+        removeProfileMusicListener();
+        profileMusicPulse.reset();
+        invalidateProfileMusic();
+    }
+
+    private void updateProfileMusicMotion() {
+        final boolean visible = profileMusicPageActive && usesProfileV2Music() && (hasMusic || hasMusicCard) && !searchMode
+                && mediaHeaderAnimationProgress < .8f && currentExpandAnimatorValue < .85f && extraHeight > dp(56)
+                && topView.isShown() && !ApplicationLoader.mainInterfacePaused;
+        final boolean enabled = visible && SharedConfig.animationsEnabled() && !LiteMode.isPowerSaverApplied()
+                && (Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled());
+        final MediaController media = MediaController.getInstance();
+        if (!enabled) {
+            removeProfileMusicListener();
+        } else if (profileMusicListener == null) {
+            profileMusicListener = new MediaController.ProfileMusicSpectrumListener(currentAccount, getDialogId()) {
+                @Override
+                public void onSpectrum(float bass, float energy) {
+                    profileMusicPulse.addSample(SystemClock.elapsedRealtime(), bass, energy);
+                    topView.postInvalidateOnAnimation();
+                }
+            };
+            media.addProfileMusicSpectrumListener(profileMusicListener);
+        }
+        final boolean wasMoving = profileMusicPulse.level() > 0f;
+        final MessageObject playing = visible ? media.getPlayingProfileMusic(currentAccount, getDialogId()) : null;
+        if (visible) {
+            updateProfileMusicTrack(playing);
+        }
+        final boolean moving = profileMusicPulse.step(SystemClock.elapsedRealtime(),
+                enabled && playing != null && !media.isMessagePaused());
+        if (moving) {
+            invalidateProfileMusic();
+        } else if (wasMoving) {
+            if (avatarImage != null) avatarImage.invalidate();
+            if (giftsView != null) giftsView.invalidate();
+            if (musicView != null) musicView.invalidate();
+        }
+    }
+
+    private void updateProfileMusicTrack() {
+        updateProfileMusicTrack(usesProfileV2Music()
+                ? MediaController.getInstance().getPlayingProfileMusic(currentAccount, getDialogId()) : null);
+    }
+
+    private void updateProfileMusicTrack(MessageObject playing) {
+        if (musicView == null || userInfo == null) return;
+        final TLRPC.Document document = playing == null ? userInfo.saved_music : playing.getDocument();
+        if (document != profileMusicDisplayDocument) {
+            profileMusicDisplayDocument = document;
+            musicView.setMusicDocument(document);
+            musicView.invalidate();
+        }
+    }
+
+    private Paint profileClubLight;
+
+    private void drawProfileMusicLight(Canvas canvas, int height) {
+        final float level = profileMusicPulse.level();
+        if (level <= .002f || avatarContainer == null) return;
+        if (profileClubLight == null) {
+            profileClubLight = new Paint(Paint.ANTI_ALIAS_FLAG);
+            profileClubLight.setShader(new RadialGradient(0f, 0f, 1f,
+                    new int[] {0xff9776ee, 0x996149c5, 0x00312572},
+                    new float[] {0f, .52f, 1f}, Shader.TileMode.CLAMP));
+        }
+        final float centerX = avatarContainer.getX() + avatarContainer.getWidth() * avatarContainer.getScaleX() / 2f;
+        final float centerY = avatarContainer.getY() + avatarContainer.getHeight() * avatarContainer.getScaleY() / 2f;
+        final float radius = Math.max(dp(120), avatarContainer.getWidth() * avatarContainer.getScaleX() * .94f);
+        final int save = canvas.save();
+        canvas.clipRect(0, 0, topView.getWidth(), height);
+        canvas.drawColor((Math.round(104f * level) << 24) | 0x00141027);
+        canvas.translate(centerX, centerY);
+        canvas.scale(radius, radius);
+        profileClubLight.setAlpha(Math.round(level * (58f + 32f * profileMusicPulse.bass() + 27f * profileMusicPulse.beat())));
+        canvas.drawCircle(0f, 0f, 1f, profileClubLight);
+        canvas.restoreToCount(save);
+    }
+
+    private void onProfileMusicClick() {
+        if (!usesProfileV2Music()) {
+            openSavedMusic(true);
+            return;
+        }
+        final MediaController media = MediaController.getInstance();
+        final MessageObject playing = media.getPlayingProfileMusic(currentAccount, getDialogId());
+        if (playing == null) {
+            openSavedMusic(false);
+        } else if (media.isMessagePaused()) {
+            media.playMessage(playing);
+        } else {
+            media.pauseMessage(playing);
+        }
+        invalidateProfileMusic();
+    }
+
+    private void openSavedMusic(boolean showPlayer) {
         if (savedMusicList == null) {
             if (
                 MediaController.getInstance().currentSavedMusicList != null &&
@@ -12430,7 +12615,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             MediaController.getInstance().getPlaylist().clear();
             MediaController.getInstance().getPlaylist().addAll(savedMusicList.list);
             if (!sameList) MediaController.getInstance().playMessage(savedMusicList.list.get(0));
-            showDialog(app.exteraless.player.Md3Player.create(getContext(), getResourceProvider()));
+            if (showPlayer) {
+                showDialog(app.exteraless.player.Md3Player.create(getContext(), getResourceProvider()));
+            }
         }
     }
 
@@ -17111,6 +17298,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onBecomeFullyVisible() {
         super.onBecomeFullyVisible();
+        startProfileMusicMotion();
         writeButtonSetBackground();
         fullyVisible = true;
         createBirthdayEffect();

@@ -41,6 +41,7 @@ import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.AnimatedFloat;
 import org.telegram.ui.Components.ButtonBounce;
 import org.telegram.ui.Components.CubicBezierInterpolator;
+import org.telegram.ui.Components.ProfileMusicPulse;
 import org.telegram.ui.ProfileActivity;
 
 import java.util.ArrayList;
@@ -271,7 +272,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             }
         }
 
-        private void drawBubble(Canvas canvas, float cx, float cy, float scale, float alpha, float phase, boolean effects) {
+        private void drawBubble(Canvas canvas, float cx, float cy, float scale, float alpha, float phase, boolean effects, float pulse) {
             final float radius = dpf2(23);
             buildBubbleOutline(radius, phase);
             bubbleOutline.computeBounds(bounds, true);
@@ -290,8 +291,13 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             bubblePaint.setAlpha(Math.round(alpha * (effects ? 255 : 96)));
             canvas.drawPath(bubbleOutline, bubblePaint);
             bubblePaint.setShader(null);
+            if (effects && pulse > .001f) {
+                bubblePaint.setColor(color);
+                bubblePaint.setAlpha(Math.round(alpha * Math.min(42f, pulse * 270f)));
+                canvas.drawPath(bubbleOutline, bubblePaint);
+            }
 
-            bubbleRimPaint.setAlpha(Math.round(alpha * (effects ? 76 : 50)));
+            bubbleRimPaint.setAlpha(Math.round(alpha * (effects ? 76 + 200f * pulse : 50)));
             canvas.drawPath(bubbleOutline, bubbleRimPaint);
             if (effects) {
                 bubbleRimPaint.setAlpha(Math.round(alpha * 170));
@@ -490,6 +496,13 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private final Path bubbleOutline = new Path();
     private final float[] bubbleX = new float[BUBBLE_POINTS];
     private final float[] bubbleY = new float[BUBBLE_POINTS];
+    private ProfileMusicPulse musicPulse;
+
+    public void setMusicPulse(ProfileMusicPulse pulse) {
+        musicPulse = pulse;
+        invalidate();
+    }
+
     private long lastBubbleFrame;
     private float bubblePhase;
 
@@ -531,7 +544,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         }
         final float dt = animate && lastBubbleFrame != 0 ? Math.min(.032f, (now - lastBubbleFrame) / 1000f) : 0f;
         lastBubbleFrame = animate ? now : 0;
-        bubblePhase = (bubblePhase + dt * .40f) % FULL_TURN;
+        final float groove = musicPulse == null ? 0f : musicPulse.level() * musicPulse.energy();
+        bubblePhase = (bubblePhase + dt * (.40f + 1.2f * groove)) % FULL_TURN;
         bubbleHitHeight = expandY;
         bubbleRimPaint.setColor(0xffffffff);
         bubbleRimPaint.setStyle(Paint.Style.STROKE);
@@ -582,10 +596,13 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         final float inset = Math.min(dpf2(27), getWidth() / 2f);
         final float x = Utilities.clamp(centerX + (dx * spread + gift.offsetX) * collapseProgress, getWidth() - inset, inset);
         final float y = centerY + (dy * spread + gift.offsetY) * collapseProgress;
-        final float scale = lerp(.55f, 1f, enter) * gift.bounce.getScale(.10f);
+        final float musicLevel = musicPulse == null ? 0f : musicPulse.level();
+        final float pulse = musicLevel == 0f ? 0f : musicLevel * (.12f * musicPulse.beat() + .04f * musicPulse.bass());
+        final float scale = lerp(.55f, 1f, enter) * gift.bounce.getScale(.10f) * (1f + pulse);
         if (effects) {
             final float distance = (float) Math.hypot(x - centerX, y - centerY);
-            gift.avatarGlintAlpha = alpha * presence * Utilities.clamp01(1f - (distance - avatarRadius) / dpf2(47));
+            gift.avatarGlintAlpha = alpha * presence
+                    * Utilities.clamp01(1f - (distance - avatarRadius) / dpf2(47) + 1.5f * pulse);
             if (gift.avatarGlintAlpha > .01f && avatarRadius > 0) {
                 final float direction = Math.max(avatarRadius * .65f, distance);
                 gift.avatarGlintX = (x - centerX) / direction;
@@ -598,7 +615,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         } else {
             gift.avatarGlintAlpha = 0f;
         }
-        gift.drawBubble(canvas, x, y, scale, alpha * presence, effects ? phase : index * 2.1f, effects);
+        gift.drawBubble(canvas, x, y, scale, alpha * presence, effects ? phase : index * 2.1f, effects, pulse);
     }
 
     public void drawAvatarGlints(Canvas canvas) {

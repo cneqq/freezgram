@@ -1203,6 +1203,38 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     private float seekToProgressPending;
     private long lastProgress = 0;
     private MessageObject playingMessageObject;
+
+    public abstract static class ProfileMusicSpectrumListener {
+        public final int account;
+        public final long peerId;
+
+        public ProfileMusicSpectrumListener(int account, long peerId) {
+            this.account = account;
+            this.peerId = peerId;
+        }
+
+        public abstract void onSpectrum(float bass, float energy);
+    }
+
+    private volatile ProfileMusicSpectrumListener profileMusicSpectrumListener;
+
+    public void addProfileMusicSpectrumListener(ProfileMusicSpectrumListener listener) {
+        profileMusicSpectrumListener = listener;
+    }
+
+    public void removeProfileMusicSpectrumListener(ProfileMusicSpectrumListener listener) {
+        if (profileMusicSpectrumListener == listener) {
+            profileMusicSpectrumListener = null;
+        }
+    }
+
+    public MessageObject getPlayingProfileMusic(int account, long peerId) {
+        final MessagesController.SavedMusicList music = currentSavedMusicList;
+        final MessageObject playing = playingMessageObject;
+        return music != null && music.currentAccount == account && music.dialogId == peerId
+                && playing != null && playing.isMusic() && (music.list.contains(playing) || playlist.contains(playing))
+                && playing.currentAccount == account && playing.getDialogId() == peerId ? playing : null;
+    }
     private MessageObject goingToShowMessageObject;
     private MusicListenReporter reporter;
     private boolean manualRecording;
@@ -4083,6 +4115,11 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     public void onRenderedFirstFrame() {
                     }
                 });
+                final MessagesController.SavedMusicList profileMusic = currentSavedMusicList;
+                final boolean isProfileMusic = profileMusic != null && messageObject.isMusic()
+                        && profileMusic.currentAccount == messageObject.currentAccount
+                        && profileMusic.dialogId == messageObject.getDialogId()
+                        && (profileMusic.list.contains(messageObject) || playlist.contains(messageObject));
                 audioPlayer.setAudioVisualizerDelegate(new VideoPlayer.AudioVisualizerDelegate() {
                     @Override
                     public void onVisualizerUpdate(boolean playing, boolean animate, float[] values) {
@@ -4092,6 +4129,27 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     @Override
                     public boolean needUpdate() {
                         return Theme.getCurrentAudiVisualizerDrawable().getParentView() != null;
+                    }
+
+                    @Override
+                    public boolean needsProfileMusicSpectrum() {
+                        return profileListener() != null;
+                    }
+
+                    private ProfileMusicSpectrumListener profileListener() {
+                        final ProfileMusicSpectrumListener listener = profileMusicSpectrumListener;
+                        return isProfileMusic && listener != null && !ApplicationLoader.mainInterfacePaused
+                                && listener.account == profileMusic.currentAccount && listener.peerId == profileMusic.dialogId
+                                ? listener : null;
+                    }
+
+                    @Override
+                    public void onProfileMusicSpectrum(float bass, float energy) {
+                        final ProfileMusicSpectrumListener listener = profileListener();
+                        if (listener != null && currentSavedMusicList == profileMusic
+                                && playingMessageObject == messageObject && !isMessagePaused()) {
+                            listener.onSpectrum(bass, energy);
+                        }
                     }
                 });
                 if (exists) {

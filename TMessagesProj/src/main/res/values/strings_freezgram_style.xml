@@ -79,4 +79,5 @@
     <string name="FreezgramGiftFloorCheckUnavailable">Could not verify the collection floor. Try again later.</string>
     <string name="FreezgramGiftFloorSaleMinStars">The minimum listing price is %1$s stars.</string>
     <string name="FreezgramGiftFloorSaleMinGram">The minimum listing price is %1$s GRAM.</string>
+    <string name="FreezgramProfileV2OpenPlayer">Open player</string>
 </resources>

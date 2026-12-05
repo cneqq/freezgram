@@ -62,6 +62,13 @@ public class ProfileMusicView extends View {
         view.invalidate();
     }
 
+    private ProfileMusicPulse musicPulse;
+
+    public void setMusicPulse(ProfileMusicPulse pulse) {
+        musicPulse = pulse;
+        invalidate();
+    }
+
     private final Paint iconPaint = new Paint();
     private final Paint arrowPaint = new Paint();
     private final Path arrowPath = new Path();
@@ -345,9 +352,13 @@ public class ProfileMusicView extends View {
             iconPaint.setStrokeCap(Paint.Cap.ROUND);
             iconPaint.setStrokeWidth(dpf2(1.6f));
             iconPaint.setAlpha(Math.round(255 * alpha));
-            canvas.drawLine(dpf2(2), cy - dp(5), dpf2(2), cy + dp(5), iconPaint);
-            canvas.drawLine(dpf2(6), cy - dp(3), dpf2(6), cy + dp(3), iconPaint);
-            canvas.drawLine(dpf2(10), cy - dpf2(1.5f), dpf2(10), cy + dpf2(1.5f), iconPaint);
+            final float level = musicPulse == null ? 0f : musicPulse.level();
+            final float bass = level == 0f ? 0f : musicPulse.bass();
+            final float beat = level == 0f ? 0f : musicPulse.beat();
+            final float energy = level == 0f ? 0f : musicPulse.energy();
+            drawMusicBar(canvas, cy, 2f, AndroidUtilities.lerp(5f, 2f + 4f * bass, level));
+            drawMusicBar(canvas, cy, 6f, AndroidUtilities.lerp(3f, 2f + 4f * beat, level));
+            drawMusicBar(canvas, cy, 10f, AndroidUtilities.lerp(1.5f, 1.5f + 4f * energy, level));
         } else {
             final int iconSz = dp(13);
             final int iconTop = Math.round(cy - iconSz / 2f);
@@ -369,6 +380,10 @@ public class ProfileMusicView extends View {
         arrowPaint.setAlpha(Math.round(217 * alpha));
         canvas.translate(dpf2(4.8f), cy);
         canvas.drawPath(arrowPath, arrowPaint);
+    }
+
+    private void drawMusicBar(Canvas canvas, float centerY, float x, float halfHeight) {
+        canvas.drawLine(dpf2(x), centerY - dpf2(halfHeight), dpf2(x), centerY + dpf2(halfHeight), iconPaint);
     }
 
     private boolean hasVisibleCompanion() {

@@ -2212,8 +2212,9 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
 
     public int getIosHeaderTitlePillHeight() {
         final int subtitleHeight = getIosSubtitleLineHeight();
-        return Math.max(dp(IosLiquidGlassChatHeader.PILL_HEIGHT_DP),
-                titleTextView.getTextHeight() + subtitleHeight + dp(subtitleHeight > 0 ? 9 : 8));
+        final int contentHeight = titleTextView.getTextHeight() + subtitleHeight + dp(subtitleHeight > 0 ? 11 : 10);
+        return Math.min(ActionBar.getCurrentActionBarHeight(),
+                Math.max(dp(IosLiquidGlassChatHeader.TITLE_PILL_MIN_HEIGHT_DP), contentHeight));
     }
 
     public int getIosHeaderTextWidth() {

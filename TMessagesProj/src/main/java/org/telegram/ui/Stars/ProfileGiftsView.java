@@ -417,7 +417,9 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 } else {
                     g.emojiDrawable = AnimatedEmojiDrawable.make(currentAccount, AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES, g.documentId);
                 }
-                g.animatedFloat = new AnimatedFloat(this, 0, 320, null);
+                final boolean orbit = AppearanceConfig.profileV2();
+                g.animatedFloat = new AnimatedFloat(this, 0, orbit ? ORBIT_PRESENCE_DURATION_MS : 320,
+                        orbit ? ProfileGiftsView::orbitPresence : null);
                 g.animatedFloat.force(0.0f);
                 if (isAttachedToWindow()) {
                     g.emojiDrawable.addView(this);
@@ -473,6 +475,17 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private final Path avatarGlintClip = new Path();
     private boolean avatarGlintsVisible;
     private static final int BUBBLE_POINTS = 24;
+    private static final int ORBIT_PRESENCE_DURATION_MS = 1500;
+    private static final double ORBIT_DECAY_RATE = 9.5 * .5;
+    private static final double ORBIT_ANGULAR_FREQUENCY = Math.sqrt(160 - ORBIT_DECAY_RATE * ORBIT_DECAY_RATE);
+
+    // Damped unit step, using the stiffness and damping of Telegram iOS ProfileOrbit.
+    private static float orbitPresence(float progress) {
+        final double t = progress * ORBIT_PRESENCE_DURATION_MS / 1000;
+        final double phase = ORBIT_ANGULAR_FREQUENCY * t;
+        return (float) (1 - Math.exp(-ORBIT_DECAY_RATE * t)
+                * (Math.cos(phase) + ORBIT_DECAY_RATE / ORBIT_ANGULAR_FREQUENCY * Math.sin(phase)));
+    }
     private static final float FULL_TURN = (float) (Math.PI * 2);
     private final Path bubbleOutline = new Path();
     private final float[] bubbleX = new float[BUBBLE_POINTS];
@@ -502,7 +515,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
     private void drawBubbles(Canvas canvas, boolean effects) {
         final long now = SystemClock.uptimeMillis();
-        final boolean animate = active && isShown() && !LiteMode.isPowerSaverApplied();
+        final boolean animate = active && isShown() && !LiteMode.isPowerSaverApplied()
+                && org.telegram.messenger.SharedConfig.animationsEnabled();
         final float avatarWidth = avatarContainer.getWidth() * avatarContainer.getScaleX();
         final float avatarHeight = avatarContainer.getHeight() * avatarContainer.getScaleY();
         final float centerX = avatarContainer.getX() + avatarWidth / 2;
@@ -562,14 +576,16 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         final float dx = (side == 0 ? -1 : 1) * (radiusX - dp(9) * Math.abs(row))
                 + dpf2(effects ? 7 : 3) * (float) Math.sin(phase);
         final float dy = radiusY * row + dpf2(effects ? 8 : 4) * (float) Math.cos(phase);
-        final float enter = gift.animatedFloat.set(1f);
+        final float enter = animate ? gift.animatedFloat.set(1f) : 1f;
+        final float presence = Utilities.clamp01(enter);
+        final float spread = .66f + .34f * enter;
         final float inset = Math.min(dpf2(27), getWidth() / 2f);
-        final float x = Utilities.clamp(centerX + (dx + gift.offsetX) * collapseProgress, getWidth() - inset, inset);
-        final float y = centerY + (dy + gift.offsetY) * collapseProgress;
+        final float x = Utilities.clamp(centerX + (dx * spread + gift.offsetX) * collapseProgress, getWidth() - inset, inset);
+        final float y = centerY + (dy * spread + gift.offsetY) * collapseProgress;
         final float scale = lerp(.55f, 1f, enter) * gift.bounce.getScale(.10f);
         if (effects) {
             final float distance = (float) Math.hypot(x - centerX, y - centerY);
-            gift.avatarGlintAlpha = alpha * enter * Utilities.clamp01(1f - (distance - avatarRadius) / dpf2(47));
+            gift.avatarGlintAlpha = alpha * presence * Utilities.clamp01(1f - (distance - avatarRadius) / dpf2(47));
             if (gift.avatarGlintAlpha > .01f && avatarRadius > 0) {
                 final float direction = Math.max(avatarRadius * .65f, distance);
                 gift.avatarGlintX = (x - centerX) / direction;
@@ -577,12 +593,12 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 avatarGlintsVisible = true;
             }
             if (animate) {
-                gift.drawBubbleTrail(canvas, x, y, scale, alpha * enter, now);
+                gift.drawBubbleTrail(canvas, x, y, scale, alpha * presence, now);
             }
         } else {
             gift.avatarGlintAlpha = 0f;
         }
-        gift.drawBubble(canvas, x, y, scale, alpha * enter, effects ? phase : index * 2.1f, effects);
+        gift.drawBubble(canvas, x, y, scale, alpha * presence, effects ? phase : index * 2.1f, effects);
     }
 
     public void drawAvatarGlints(Canvas canvas) {

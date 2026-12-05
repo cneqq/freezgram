@@ -179,7 +179,14 @@ public class BotWebViewSheet extends Dialog implements NotificationCenter.Notifi
         obj.actionBarTransitionProgress = value;
         obj.windowView.invalidate();
 
-        obj.actionBar.setAlpha(value);
+        if (BotWebViewActionBar.usesIosStyle()) {
+            if (!obj.fullscreen && !obj.fullscreenInProgress) {
+                obj.actionBar.setAlpha(value);
+                obj.actionBar.setTranslationY(dp(8) * (1f - value));
+            }
+        } else {
+            obj.actionBar.setAlpha(value);
+        }
 
         obj.updateLightStatusBar();
         obj.updateDownloadBulletinArrow();
@@ -990,12 +997,19 @@ public class BotWebViewSheet extends Dialog implements NotificationCenter.Notifi
             windowView.invalidate();
             webViewContainer.invalidateViewPortHeight();
 
-            if (springAnimation != null) {
-                float progress = (1f - Math.min(swipeContainer.getTopActionBarOffsetY(), swipeContainer.getTranslationY() - swipeContainer.getTopActionBarOffsetY()) / swipeContainer.getTopActionBarOffsetY());
-                float newPos = (progress > 0.5f ? 1 : 0) * 100f;
-                if (springAnimation.getSpring().getFinalPosition() != newPos) {
-                    springAnimation.getSpring().setFinalPosition(newPos);
-                    springAnimation.start();
+            final float headerOffset = swipeContainer.getTopActionBarOffsetY();
+            if (springAnimation != null && headerOffset > 0) {
+                final float progress = MathUtils.clamp(2f - swipeContainer.getTranslationY() / headerOffset, 0f, 1f);
+                if (BotWebViewActionBar.usesIosStyle()) {
+                    springAnimation.cancel();
+                    ACTION_BAR_TRANSITION_PROGRESS_VALUE.setValue(this,
+                            progress * ACTION_BAR_TRANSITION_PROGRESS_VALUE.getMultiplier());
+                } else {
+                    final float newPos = (progress > .5f ? 1f : 0f) * 100f;
+                    if (springAnimation.getSpring().getFinalPosition() != newPos) {
+                        springAnimation.getSpring().setFinalPosition(newPos);
+                        springAnimation.start();
+                    }
                 }
             }
             float offsetY = fullscreen ? insets.bottom : Math.max(0, swipeContainer.getSwipeOffsetY());
@@ -2688,6 +2702,12 @@ public class BotWebViewSheet extends Dialog implements NotificationCenter.Notifi
             }
         }
 
+        private float headerCornerRadius() {
+            final boolean ios = BotWebViewActionBar.usesIosStyle();
+            final float progress = AndroidUtilities.isTablet() ? 0f : Math.max(actionBarTransitionProgress, ios ? fullscreenProgress : 0f);
+            return dp(ios ? 26 : 16) * (1f - progress);
+        }
+
         @Override
         protected void onDraw(Canvas canvas) {
             if (drawingFromOverlay) return;
@@ -2715,7 +2735,7 @@ public class BotWebViewSheet extends Dialog implements NotificationCenter.Notifi
                 final int bottomTabsHeight = bottomTabs != null ? bottomTabs.getHeight(true) : 0;
 
                 actionBarPaint.setColor(actionBarColor);
-                float radius = dp(BotWebViewActionBar.usesIosStyle() ? 26 : 16) * (AndroidUtilities.isTablet() ? 1f : 1f - actionBarTransitionProgress);
+                float radius = headerCornerRadius();
                 AndroidUtilities.rectTmp.set(lerp(swipeContainer.getLeft(), 0, fullscreenProgress), lerp(swipeContainer.getTranslationY(), 0, actionBarTransitionProgress), swipeContainer.getRight(), swipeContainer.getTranslationY() + AndroidUtilities.dp(24) + radius);
                 canvas.drawRoundRect(AndroidUtilities.rectTmp, radius, radius, actionBarPaint);
 
@@ -2804,7 +2824,7 @@ public class BotWebViewSheet extends Dialog implements NotificationCenter.Notifi
             canvas.save();
 
             clipPath.rewind();
-            float radius = dp(16) * (AndroidUtilities.isTablet() ? 1f : 1f - actionBarTransitionProgress);
+            float radius = headerCornerRadius();
             final float r = lerp(radius, dp(18), progress);
             clipPath.addRoundRect(clipRect, r, r, Path.Direction.CW);
             canvas.clipPath(clipPath);

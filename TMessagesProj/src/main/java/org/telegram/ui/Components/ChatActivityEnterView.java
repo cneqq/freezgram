@@ -21073,7 +21073,8 @@ public class ChatActivityEnterView extends FrameLayout implements
     private boolean canUseIosComposerLayout(int widthPx) {
         boolean complex = isStories || isLiveComment || editingMessageObject != null || recordingAudioVideo
                 || composerControlVisible(recordedAudioPanel) || composerControlVisible(recordPanel)
-                || composerControlVisible(topView) || composerControlVisible(senderSelectView)
+                || composerControlVisible(topView) && (replyingMessageObject == null || !app.exteraless.appearance.AppearanceConfig.iosMode())
+                || composerControlVisible(senderSelectView)
                 || (botCommandsMenuButton != null && botCommandsMenuButton.getTag() != null)
                 || composerControlVisible(botWebViewButton) || composerControlVisible(botButton)
                 || composerControlVisible(deleteRichDraftButton) || composerControlVisible(richDraftPreview)
@@ -21517,7 +21518,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     private void updateAttachButtonTranslationX() {
         if (attachButton == null) return;
-        attachButton.setTranslationX(attachLayoutPaddingTranslationX + attachLayoutTranslationX + clipReturnDx + (sendButton != null ? (
+        attachButton.setTranslationX(attachLayoutPaddingTranslationX + attachLayoutTranslationX + clipReturnDx + (!iosComposerLayout && sendButton != null ? (
             -Math.max(0, sendButton.width() - dp(DEFAULT_HEIGHT + 12)) * sendButton.getAlpha()
         ) : 0));
     }

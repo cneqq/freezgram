@@ -12639,7 +12639,7 @@ public class ChatActivity extends BaseFragment implements
         }
         scrimAnimatorSet.playTogether(animators);
         scrimAnimatorSet.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
-        scrimAnimatorSet.setDuration(320);
+        scrimAnimatorSet.setDuration(AppearanceConfig.iosMode() && scrimView instanceof ChatMessageCell ? 280 : 320);
         final ChatMessageCell cell = scrimView instanceof ChatMessageCell ? (ChatMessageCell) scrimView : null;
         scrimAnimatorSet.addListener(new AnimatorListenerAdapter() {
             @Override
@@ -20661,8 +20661,10 @@ public class ChatActivity extends BaseFragment implements
                                 actionCell.setInvalidatesParent(true);
                                 actionCell.setScrimReaction(scrimViewReaction);
                             }
-                            canvas.clipRect(viewClipLeft, viewClipTop, viewClipRight, viewClipBottom);
-                            canvas.translate(chatListView.getLeft() + child.getX(), chatListView.getY() + child.getY());
+                            final float lift = AppearanceConfig.iosMode() && cell != null && scrimGroup == null && scrimViewTask == null
+                                    ? Math.min(dp(5) * scrimViewProgress, Math.max(0, chatListView.getY() + child.getY() - listTop)) : 0f;
+                            canvas.clipRect(viewClipLeft, Math.max(listTop, viewClipTop - lift), viewClipRight, viewClipBottom);
+                            canvas.translate(chatListView.getLeft() + child.getX(), chatListView.getY() + child.getY() - lift);
                             if (cell != null && scrimGroup == null && cell.drawBackgroundInParent()) {
                                 canvas.save();
                                 canvas.translate(0, cell.getPaddingTop());
@@ -34471,7 +34473,10 @@ public class ChatActivity extends BaseFragment implements
         }
         final int[] location = new int[2];
         contentView.getLocationInWindow(location);
-        final int visibleBottom = contentView.getRootView().getHeight() - insets.getSystemWindowInsetBottom();
+        final int bottomInset = AppearanceConfig.iosMode() && Build.VERSION.SDK_INT >= 30
+                ? insets.getInsets(WindowInsets.Type.ime() | WindowInsets.Type.navigationBars()).bottom
+                : insets.getSystemWindowInsetBottom();
+        final int visibleBottom = contentView.getRootView().getHeight() - bottomInset;
         return Math.max(0, Math.min(height, visibleBottom - location[1]));
     }
 
@@ -34990,13 +34995,13 @@ public class ChatActivity extends BaseFragment implements
             // Гейт тот же, что в exteraGram: настройка + доступный блюр.
             // Флаг выключен или блюр недоступен -> ниже ничего не меняется, popup остаётся прежним.
             final boolean glassMenu = GlassMenuHelper.isEnabled(currentAccount, themeDelegate);
-            final boolean iosGiftMenu = app.exteraless.appearance.AppearanceConfig.iosMode()
-                    && selectedObject != null && selectedObject.isStarGiftAction();
+            final boolean iosMessageMenu = AppearanceConfig.iosMode();
+            final boolean iosGiftMenu = iosMessageMenu && selectedObject != null && selectedObject.isStarGiftAction();
+            final int messageMenuRadius = dp(iosGiftMenu ? 25 : iosMessageMenu ? 20 : 12);
             if (glassMenu) {
-                if (iosGiftMenu) {
-                    popupLayout.setBackground(GlassMenuHelper.createPanelBackground(scrimBlur3Factory, themeDelegate, popupLayout).setRadius(dp(25)));
-                } else {
-                    GlassMenuHelper.applyToPopup(scrimBlur3Factory, themeDelegate, popupLayout);
+                GlassMenuHelper.applyToPopup(scrimBlur3Factory, themeDelegate, popupLayout);
+                if (iosMessageMenu && popupLayout.getBackground() instanceof BlurredBackgroundDrawable) {
+                    ((BlurredBackgroundDrawable) popupLayout.getBackground()).setRadius(messageMenuRadius);
                 }
             }
             MessageSeenView messageSeenView = null;
@@ -35006,7 +35011,7 @@ public class ChatActivity extends BaseFragment implements
             if (!glassMenu) {
                 popupLayout.setBackground(scrimBlur3Factory.create(popupLayout, true)
                     .setColorProvider(BlurredBackgroundProviderImpl.messageMenuBackground(resourceProvider))
-                    .setRadius(dp(iosGiftMenu ? 25 : 12))
+                    .setRadius(messageMenuRadius)
                     .setPadding(dp(8)));
             }
 
@@ -36448,7 +36453,7 @@ public class ChatActivity extends BaseFragment implements
             int totalHeight = contentView.getHeight();
             int height = scrimPopupContainerLayout.getMeasuredHeight() + AndroidUtilities.dp(48);
             int keyboardHeight = contentView.measureKeyboardHeight();
-            if (keyboardHeight > AndroidUtilities.dp(20)) {
+            if (keyboardHeight > AndroidUtilities.dp(20) && !iosMessageMenu) {
                 totalHeight += keyboardHeight;
             } else {
                 totalHeight = getScrimPopupVisibleHeight(totalHeight);
@@ -36456,7 +36461,7 @@ public class ChatActivity extends BaseFragment implements
             int popupY;
             int minY = (int) (chatListView.getY() + dp(24));
             int maxY = totalHeight - height - dp(8);
-            if (height < totalHeight) {
+            if (height < totalHeight && (!iosMessageMenu || maxY >= minY)) {
                 popupY = (int) (chatListView.getY() + v.getTop() + y);
                 if (isInsideContainer) {
                     int[] location = new int[2];
@@ -36469,13 +36474,20 @@ public class ChatActivity extends BaseFragment implements
                 } else if (height - backgroundPaddings.top - backgroundPaddings.bottom > AndroidUtilities.dp(240)) {
                     popupY += AndroidUtilities.dp(240) - height;
                 }
+                if (iosMessageMenu && !isInsideContainer) {
+                    final int below = (int) (chatListView.getY() + v.getBottom()) + dp(8);
+                    if (below <= maxY) {
+                        popupY = below;
+                    }
+                }
                 popupY = Utilities.clamp(popupY, maxY, minY);
             } else {
                 popupY = inBubbleMode ? 0 : AndroidUtilities.statusBarHeight;
             }
             final int finalPopupX = scrimPopupX = popupX;
             final int finalPopupY = scrimPopupY = popupY;
-            scrimPopupContainerLayout.setMaxHeight(maxY + height - popupY);
+            scrimPopupContainerLayout.setMaxHeight(iosMessageMenu
+                    ? Math.max(dp(48), totalHeight - popupY - dp(8)) : maxY + height - popupY);
             ReactionsContainerLayout finalReactionsLayout = reactionsLayout;
             Runnable showMenu = () -> {
                 if (scrimPopupWindow == null || fragmentView == null || scrimPopupWindow.isShowing() || !AndroidUtilities.isActivityRunning(getParentActivity())) {

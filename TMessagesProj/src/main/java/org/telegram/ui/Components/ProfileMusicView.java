@@ -331,7 +331,8 @@ public class ProfileMusicView extends View {
         final int arrowWidth = iosLayout ? 0 : dp(8);
         final float textWidth = Math.max(0, maxWidth - 2 * getPillHorizontalPadding() - dp(16.6f) - arrowWidth);
         final float authorWidth = iosLayout
-                ? Math.max(textWidth * .45f, textWidth - title.getCurrentWidth()) : textWidth / 2f;
+                ? Math.max(textWidth * (hasVisibleCompanion() ? .38f : .30f), textWidth - title.getCurrentWidth())
+                : textWidth / 2f;
         this.author.ellipsize(authorWidth);
         this.title.ellipsize(Math.max(0, textWidth - this.author.getWidth()));
         return dp(16.6f) + this.author.getWidth() + this.title.getWidth() + arrowWidth;

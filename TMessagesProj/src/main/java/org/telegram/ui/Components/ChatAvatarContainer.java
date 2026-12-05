@@ -919,7 +919,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         int textWidth = Math.max(0, availableWidth - padding);
         if (ios) {
             final ViewParent parent = getParent();
-            final int barWidth = parent instanceof ActionBar ? ((ActionBar) parent).getMeasuredWidth() : width;
+            final int barWidth = parent instanceof ActionBar && ((ActionBar) parent).getMeasuredWidth() > 0
+                    ? ((ActionBar) parent).getMeasuredWidth() : width + getLeft();
             textWidth = Math.max(0, IosLiquidGlassChatHeader.getTitlePillMaxWidth(barWidth, getActionBarMenuWidth())
                     - 2 * dp(IosLiquidGlassChatHeader.TITLE_PADDING_DP));
         }
@@ -2187,7 +2188,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     }
 
     public int getIosHeaderTextWidth() {
-        final int titleWidth = (int) Math.ceil(titleTextView.getExactWidthIncludeDrawables());
+        final int titleWidth = Math.min(titleTextView.getMeasuredWidth(), (int) Math.ceil(titleTextView.getExactWidthIncludeDrawables()));
         final boolean hasStaticSubtitle = subtitleTextView != null;
         final int typingWidth = (int) Math.ceil((hasStaticSubtitle ? subtitleTextView.getPaint() : animatedSubtitleTextView.getPaint())
                 .measureText(getString(R.string.Typing)));

@@ -8804,8 +8804,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 && (iosChat ? showIosProfileHeader : iosProfileHeaderExpanded && !photo);
         final boolean iosContactEdit = usesIosUserProfile() && !myProfile
                 && getContactsController().contactsDict.get(userId) != null;
-        final boolean iosEdit = usesIosOwnProfile() && editItemVisible || iosContactEdit
-                || usesIosUserProfile() && !myProfile && addToContactsRow > 0;
+        final boolean iosEdit = usesIosOwnProfile() && editItemVisible || iosContactEdit;
         setHeaderItemShown(callItem, profile && !photo && callItemVisible && !(iosChat && showIosProfileHeader), animated);
         setHeaderItemShown(videoCallItem, profile && !photo && videoCallItemVisible, animated);
         final boolean showEdit = usesIosUserProfile() ? iosEdit && (photo || iosProfileHeaderExpanded)
@@ -9569,7 +9568,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         float value = AndroidUtilities.lerp(expandAnimatorValues, currentExpanAnimatorFracture);
                         expandAnimatorValues[0] = value;
                         expandAnimatorValues[1] = 1f;
-                        if (storyView != null && !storyView.isEmpty()) {
+                        if (usesIosUserProfile()) {
+                            expandAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+                            expandAnimator.setDuration((long) ((1f - value) * 320f / durationFactor));
+                        } else if (storyView != null && !storyView.isEmpty()) {
                             expandAnimator.setInterpolator(new FastOutSlowInInterpolator());
                             expandAnimator.setDuration((long) ((1f - value) * 1.3f * 250f / durationFactor));
                         } else {
@@ -9665,9 +9667,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         float value = AndroidUtilities.lerp(expandAnimatorValues, currentExpanAnimatorFracture);
                         expandAnimatorValues[0] = value;
                         expandAnimatorValues[1] = 0f;
-                        expandAnimator.setInterpolator(CubicBezierInterpolator.EASE_BOTH);
+                        expandAnimator.setInterpolator(usesIosUserProfile()
+                                ? CubicBezierInterpolator.EASE_OUT_QUINT : CubicBezierInterpolator.EASE_BOTH);
                         if (!isInLandscapeMode) {
-                            expandAnimator.setDuration((long) (value * 250f / durationFactor));
+                            expandAnimator.setDuration((long) (value * (usesIosUserProfile() ? 290f : 250f) / durationFactor));
                         } else {
                             expandAnimator.setDuration(0);
                         }
@@ -12577,7 +12580,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         final int rowHeight = getProfileActionRowHeight();
         actionsView.isOpeningLayout = openAnimationInProgress;
         if (usesIosUserProfile() && actionsView.mode == ProfileActionsView.MODE_USER) {
-            actionsView.set(ProfileActionsView.KEY_SEARCH, currentEncryptedChat == null || getIosProfileSourceChat() != null);
+            actionsView.set(ProfileActionsView.KEY_SEARCH, getIosProfileSourceChat() != null);
         }
 
         if (openAnimationInProgress && playProfileAnimation == 2 && avatarContainer != null) {

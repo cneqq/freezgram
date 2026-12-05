@@ -4020,19 +4020,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             musicView.setMusicPulse(profileMusicPulse);
             musicView.setOnClickListener(v -> onProfileMusicClick());
             musicView.setOnLongClickListener(v -> {
-                if (usesProfileV2Music() && getParentActivity() != null) {
-                    new AlertDialog.Builder(getParentActivity(), resourcesProvider)
-                            .setItems(new CharSequence[] { getString(R.string.FreezgramProfileV2OpenPlayer), getString(R.string.OEProfileMusicDesign) },
-                                    (dialog, which) -> {
-                                        if (which == 0) {
-                                            openSavedMusic(true);
-                                        } else {
-                                            showProfileMusicDesignDialog();
-                                        }
-                                    }).show();
-                } else {
-                    showProfileMusicDesignDialog();
-                }
+                showProfileMusicOptions();
                 return true;
             });
 
@@ -12432,6 +12420,24 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
+    private void showProfileMusicOptions() {
+        if (getParentActivity() == null) return;
+        if (!usesProfileV2Music()) {
+            showProfileMusicDesignDialog();
+            return;
+        }
+        showDialog(new AlertDialog.Builder(getParentActivity(), resourcesProvider)
+                .setItems(new CharSequence[] {
+                        getString(R.string.FreezgramProfileV2OpenPlayer), getString(R.string.OEProfileMusicDesign)
+                }, (dialog, which) -> {
+                    if (which == 0) {
+                        openSavedMusic(true);
+                    } else {
+                        showProfileMusicDesignDialog();
+                    }
+                }).create());
+    }
+
     private void showProfileMusicDesignDialog() {
         if (getParentActivity() == null) {
             return;
@@ -14777,8 +14783,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 case VIEW_TYPE_MUSIC: {
                     ProfileMusicCard card = new ProfileMusicCard(mContext, resourcesProvider);
-                    card.setOnCardClickListener(ProfileActivity.this::openSavedMusic);
-                    card.setOnCardLongClickListener(ProfileActivity.this::showProfileMusicDesignDialog);
+                    card.setOnCardClickListener(ProfileActivity.this::onProfileMusicClick);
+                    card.setOnCardLongClickListener(ProfileActivity.this::showProfileMusicOptions);
                     view = card;
                     view.setTag(RecyclerListView.TAG_NOT_SECTION);
                     break;

@@ -488,7 +488,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private Paint actionBarBackgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private ActionBarPopupWindow scrimPopupWindow;
     private Theme.ResourcesProvider resourcesProvider;
-    private IosGiftProfileColors iosGiftProfileColors;
+    private IosProfileColors iosProfileColors;
 
     private int overlayCountVisible;
 
@@ -1437,8 +1437,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
 
         private void updateBackgroundPaint() {
-            final int color1 = color1Animated.set(this.color1);
-            final int color2 = color2Animated.set(this.color2);
+            final boolean tintStandardCover = iosProfileColors != null && iosProfileColors.active
+                    && iosProfileColors.coverGradient == null;
+            final int color1 = color1Animated.set(tintStandardCover ? iosProfileColors.background : this.color1);
+            final int color2 = color2Animated.set(tintStandardCover ? iosProfileColors.coverTop : this.color2);
             if (actionsView != null) {
                 actionsView.setActionsColor(btnColor, hasColorById);
                 if (usesIosUserProfile()) {
@@ -1495,8 +1497,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     canvas.drawRect(0, 0, getMeasuredWidth(), y1, paint);
                 }
                 if (progressToGradient > 0) {
-                    if (iosGiftProfileColors != null && iosGiftProfileColors.coverGradient != null) {
-                        final GradientDrawable cover = iosGiftProfileColors.coverGradient;
+                    if (iosProfileColors != null && iosProfileColors.coverGradient != null) {
+                        final GradientDrawable cover = iosProfileColors.coverGradient;
                         cover.setBounds(0, 0, getMeasuredWidth(), y1);
                         cover.setAlpha(Math.round(255 * progressToGradient));
                         cover.draw(canvas);
@@ -2664,9 +2666,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         additionNavigationBarHeight = hasMainTabs ? dp(app.exteraless.appearance.MainTabsUiHelper.getTabsBottomOccupiedHeightDp()) : 0;
         additionFloatingButtonOffset = hasMainTabs ? dp(app.exteraless.appearance.MainTabsUiHelper.getTabsFabOffsetDp()) : 0;
 
-        if (iosGiftProfileColors != null) {
-            resourcesProvider = iosGiftProfileColors.base;
-            iosGiftProfileColors = null;
+        if (iosProfileColors != null) {
+            resourcesProvider = iosProfileColors.base;
+            iosProfileColors = null;
         }
         BaseFragment lastFragment = parentLayout.getLastFragment();
         if (lastFragment instanceof ChatActivity && ((ChatActivity) lastFragment).themeDelegate != null && ((ChatActivity) lastFragment).themeDelegate.getCurrentTheme() != null && !((ChatActivity) lastFragment).themeDelegate.isGiftTheme()) {
@@ -2679,10 +2681,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
         }
         if (usesIosUserProfile()) {
-            iosGiftProfileColors = new IosGiftProfileColors(resourcesProvider);
+            iosProfileColors = new IosProfileColors(resourcesProvider);
             final TLRPC.User user = getMessagesController().getUser(userId);
-            iosGiftProfileColors.setStatus(UserObject.getVisualEmojiStatus(user));
-            resourcesProvider = iosGiftProfileColors;
+            final TLRPC.EmojiStatus status = UserObject.getVisualEmojiStatus(user);
+            iosProfileColors.setAppearance(status, resolveUserProfileColor(user, status));
+            resourcesProvider = iosProfileColors;
         }
         searchTransitionOffset = 0;
         searchTransitionProgress = 1f;
@@ -6262,8 +6265,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         // only the images of the header: its texts (the name, the status) and buttons are over the glass, not under it
         iBlur3Capture = (c, p) -> {
             final ViewGroup root = (ViewGroup) fragmentView;
-            if (iosGiftProfileColors != null && iosGiftProfileColors.coverGradient != null) {
-                captureFillPaint.setColor(iosGiftProfileColors.background);
+            if (iosProfileColors != null && iosProfileColors.active) {
+                captureFillPaint.setColor(iosProfileColors.background);
                 c.drawRect(p, captureFillPaint);
             }
             // over the media only they are under the glass: the rows above them would show through the pages' overscan
@@ -6603,20 +6606,21 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private int getIosProfileCoverColor() {
-        if (iosGiftProfileColors != null && iosGiftProfileColors.coverGradient != null) {
-            return iosGiftProfileColors.background;
+        if (iosProfileColors != null && iosProfileColors.active) {
+            return iosProfileColors.background;
         }
         return topView != null && topView.hasColorById ? topView.color1 : getThemedColor(Theme.key_windowBackgroundGray);
     }
 
     public int getIosNavigationSolidColor() {
-        return iosGiftProfileColors != null && iosGiftProfileColors.coverGradient != null
-                ? ProfileButtonsGlass.iosSolidTint(iosGiftProfileColors.background)
+        return iosProfileColors != null && iosProfileColors.active
+                ? ProfileButtonsGlass.iosSolidTint(iosProfileColors.background)
                 : getThemedColor(Theme.key_windowBackgroundWhite);
     }
 
-    private static final class IosGiftProfileColors implements Theme.ResourcesProvider {
+    private static final class IosProfileColors implements Theme.ResourcesProvider {
         private final Theme.ResourcesProvider base;
+        private boolean active;
         private int background;
         private int card;
         private int secondary;
@@ -6625,33 +6629,46 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         private int coverTop;
         private GradientDrawable coverGradient;
 
-        IosGiftProfileColors(Theme.ResourcesProvider base) {
+        IosProfileColors(Theme.ResourcesProvider base) {
             this.base = base;
         }
 
-        boolean setStatus(TLRPC.EmojiStatus status) {
-            if (!(status instanceof TLRPC.TL_emojiStatusCollectible)) {
-                final boolean changed = coverGradient != null;
+        boolean setAppearance(TLRPC.EmojiStatus status, MessagesController.PeerColor peerColor) {
+            final boolean collectible = status instanceof TLRPC.TL_emojiStatusCollectible;
+            if (!collectible && peerColor == null) {
+                final boolean changed = active;
+                active = false;
                 coverGradient = null;
                 return changed;
             }
-            final TLRPC.TL_emojiStatusCollectible gift = (TLRPC.TL_emojiStatusCollectible) status;
-            final int fill = limitLuminance(gift.edge_color | 0xff000000, .37);
-            final int top = limitLuminance(ColorUtils.blendARGB(gift.center_color | 0xff000000, Color.BLACK, .07f), .36);
-            final int cardColor = limitLuminance(ColorUtils.blendARGB(fill, Color.BLACK, .16f), .245);
-            final int linkColor = ColorUtils.blendARGB(gift.text_color | 0xff000000, Color.WHITE, .99f);
-            if (coverGradient != null && background == fill && coverTop == top && card == cardColor && link == linkColor) {
+            final int fill;
+            final int top;
+            final int linkColor;
+            if (collectible) {
+                final TLRPC.TL_emojiStatusCollectible gift = (TLRPC.TL_emojiStatusCollectible) status;
+                fill = limitLuminance(gift.edge_color | 0xff000000, .37);
+                top = limitLuminance(ColorUtils.blendARGB(gift.center_color | 0xff000000, Color.BLACK, .07f), .36);
+                linkColor = ColorUtils.blendARGB(gift.text_color | 0xff000000, Color.WHITE, .99f);
+            } else {
+                final boolean dark = Theme.isCurrentThemeDark();
+                fill = limitLuminance(peerColor.getBgColor1(dark) | 0xff000000, .17);
+                final int highlight = ColorUtils.blendARGB(fill, peerColor.getBgColor2(dark) | 0xff000000, .25f);
+                top = limitLuminance(ColorUtils.blendARGB(highlight, Color.WHITE, .10f), .18);
+                linkColor = Color.WHITE;
+            }
+            if (active && collectible == (coverGradient != null) && background == fill && coverTop == top && link == linkColor) {
                 return false;
             }
+            active = true;
             background = fill;
             coverTop = top;
-            card = cardColor;
+            card = limitLuminance(ColorUtils.blendARGB(fill, Color.BLACK, .16f), .245);
             link = linkColor;
-            secondary = ColorUtils.blendARGB(fill, Color.WHITE, .94f);
+            secondary = ColorUtils.blendARGB(fill, Color.WHITE, collectible ? .94f : .76f);
             divider = ColorUtils.blendARGB(card, Color.WHITE, .12f);
-            coverGradient = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            coverGradient = collectible ? new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                     new int[] {top, ColorUtils.blendARGB(top, fill, .18f),
-                            ColorUtils.blendARGB(top, fill, .57f), fill});
+                            ColorUtils.blendARGB(top, fill, .57f), fill}) : null;
             return true;
         }
 
@@ -6664,7 +6681,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         @Override
         public int getColor(int key) {
-            if (coverGradient != null) {
+            if (active) {
                 if (key == Theme.key_windowBackgroundGray) {
                     return background;
                 }
@@ -6713,7 +6730,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         @Override
         public boolean isDark() {
-            return coverGradient != null || (base == null ? Theme.isCurrentThemeDark() : base.isDark());
+            return active || (base == null ? Theme.isCurrentThemeDark() : base.isDark());
         }
 
         @Override
@@ -8654,7 +8671,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
 
             if (premiumStarDrawable != null) {
-                color1 = dontApplyPeerColor(getThemedColor(Theme.key_profile_verifiedBackground));
+                color1 = getProfilePremiumStarColor();
                 color2 = dontApplyPeerColor(getThemedColor(Theme.key_player_actionBarTitle));
                 premiumStarDrawable.setColorFilter(AndroidUtilities.getOffsetColor(color1, color2, value, 1.0f), PorterDuff.Mode.MULTIPLY);
             }
@@ -12447,10 +12464,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return verifiedCrossfadeDrawable;
     }
 
+    private int getProfilePremiumStarColor() {
+        return iosProfileColors != null && iosProfileColors.active ? Color.WHITE : getThemedColor(Theme.key_profile_verifiedBackground);
+    }
+
     private Drawable getPremiumCrossfadeDrawable() {
         if (premiumCrossfadeDrawable == null) {
             premiumStarDrawable = ContextCompat.getDrawable(getParentActivity(), R.drawable.msg_premium_liststar).mutate();
-            premiumStarDrawable.setColorFilter(dontApplyPeerColor(getThemedColor(Theme.key_profile_verifiedBackground)), PorterDuff.Mode.MULTIPLY);
+            premiumStarDrawable.setColorFilter(getProfilePremiumStarColor(), PorterDuff.Mode.MULTIPLY);
             premiumCrossfadeDrawable = new CrossfadeDrawable(premiumStarDrawable, ContextCompat.getDrawable(getParentActivity(), R.drawable.msg_premium_prolfilestar).mutate());
         }
         return premiumCrossfadeDrawable;
@@ -12527,7 +12548,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         final int color = ColorUtils.blendARGB(ColorUtils.blendARGB(fromColor, 0xffffffff, progress), getThemedColor(Theme.key_player_actionBarTitle), Math.max(mediaHeaderAnimationProgress, headerBlurFactor));
         if (emojiStatusDrawable != null) {
-            emojiStatusDrawable.setColor(color);
+            final boolean whitePremiumStar = iosProfileColors != null && iosProfileColors.active
+                    && premiumCrossfadeDrawable != null && emojiStatusDrawable.getDrawable() == premiumCrossfadeDrawable;
+            emojiStatusDrawable.setColor(whitePremiumStar ? ColorUtils.blendARGB(Color.WHITE,
+                    getThemedColor(Theme.key_player_actionBarTitle), Math.max(mediaHeaderAnimationProgress, headerBlurFactor)) : color);
         }
         if (botVerificationDrawable != null) {
             botVerificationDrawable.setColor(ColorUtils.blendARGB(ColorUtils.blendARGB(fromColor, 0x99ffffff, progress), getThemedColor(Theme.key_player_actionBarTitle), mediaHeaderAnimationProgress));
@@ -12628,6 +12652,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     private MessagesController.PeerColor peerColor;
 
+    private MessagesController.PeerColor resolveUserProfileColor(TLRPC.User user, TLRPC.EmojiStatus status) {
+        final MessagesController.PeerColor collectible = MessagesController.PeerColor.fromCollectible(status);
+        if (collectible != null) {
+            return collectible;
+        }
+        final MessagesController.PeerColors colors = getMessagesController().profilePeerColors;
+        return user == null || colors == null ? null : colors.getColor(UserObject.getProfileColorId(user));
+    }
+
     private void updateProfileData(boolean reload) {
         if (avatarContainer == null || nameTextView == null || getParentActivity() == null) {
             return;
@@ -12673,13 +12706,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             final TLRPC.TL_emojiStatusCollectible collectibleStatus = visualStatus instanceof TLRPC.TL_emojiStatusCollectible
                     ? (TLRPC.TL_emojiStatusCollectible) visualStatus : null;
             final MessagesController.PeerColor wasPeerColor = peerColor;
-            peerColor = MessagesController.PeerColor.fromCollectible(visualStatus);
-            if (peerColor == null) {
-                final int colorId = UserObject.getProfileColorId(user);
-                final MessagesController.PeerColors peerColors = MessagesController.getInstance(currentAccount).profilePeerColors;
-                peerColor = peerColors == null ? null : peerColors.getColor(colorId);
-            }
-            final boolean profileColorsChanged = iosGiftProfileColors != null && iosGiftProfileColors.setStatus(visualStatus);
+            peerColor = resolveUserProfileColor(user, visualStatus);
+            final boolean profileColorsChanged = iosProfileColors != null && iosProfileColors.setAppearance(visualStatus, peerColor);
             if (profileColorsChanged) {
                 ThemeBind.updateTree(fragmentView, true);
                 if (topView != null) {
@@ -18706,7 +18734,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             final float value = mediaHeaderAnimationProgress;
             if (premiumStarDrawable != null) {
-                lastExtraColors[6] = setFilterIfChanged(premiumStarDrawable, AndroidUtilities.getOffsetColor(getThemedColor(Theme.key_profile_verifiedBackground), getThemedColor(Theme.key_player_actionBarTitle), value, 1.0f), lastExtraColors[6], PorterDuff.Mode.MULTIPLY);
+                lastExtraColors[6] = setFilterIfChanged(premiumStarDrawable, AndroidUtilities.getOffsetColor(getProfilePremiumStarColor(), getThemedColor(Theme.key_player_actionBarTitle), value, 1.0f), lastExtraColors[6], PorterDuff.Mode.MULTIPLY);
             }
             if (giftRowIconDrawable != null) {
                 lastExtraColors[3] = setFilterIfChanged(giftRowIconDrawable, dontApplyPeerColor(getThemedColor(Theme.key_switch2TrackChecked), false), lastExtraColors[3], PorterDuff.Mode.MULTIPLY);

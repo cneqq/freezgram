@@ -482,8 +482,15 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                     return;
                 }
 
-                selectTab(position, true);
-                viewPager.scrollToPosition(position);
+                final boolean ios = AppearanceConfig.iosMode();
+                final boolean animate = !ios || SharedConfig.animationsEnabled()
+                        && (Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled());
+                selectTab(position, animate);
+                if (animate) {
+                    viewPager.scrollToPosition(position, ios && !tabletLayout && !AndroidUtilities.isTablet());
+                } else {
+                    viewPager.setPosition(position);
+                }
             });
 
             tabsView.addView(tabs[index]);

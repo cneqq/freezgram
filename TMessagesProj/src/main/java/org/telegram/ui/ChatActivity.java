@@ -2992,7 +2992,9 @@ public class ChatActivity extends BaseFragment implements
         if (headerItem == null || inPreviewMode || isInsideContainer || parentChatActivity != null || !(fragmentView instanceof FrameLayout)) {
             return;
         }
-        if (glassBackgroundSourceFrostedRenderNode != null) {
+        final boolean solidMenuBackground = AppearanceConfig.iosMode();
+        actionBar.setSolidMenuBackground(solidMenuBackground);
+        if (!solidMenuBackground && glassBackgroundSourceFrostedRenderNode != null) {
             final GlassSourceCrossfade menuSource = new GlassSourceCrossfade(
                 glassBackgroundSourceRenderNode != null ? glassBackgroundSourceRenderNode : glassBackgroundSourceFrostedRenderNode,
                 glassBackgroundSourceFrostedRenderNode);

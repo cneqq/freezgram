@@ -16325,16 +16325,19 @@ public class ChatActivityEnterView extends FrameLayout implements
     public ValueAnimator animateSendButton(boolean show) {
         final float fromAlpha = getSendButtonInternal().getAlpha();
         final float toAlpha = show ? 1.0f : 0.0f;
-        final float fromScaleX = /*show ? 1 :*/ getSendButtonInternal().getScaleX();
+        final boolean iosMotion = app.exteraless.appearance.AppearanceConfig.iosMode();
+        final float fromScaleX = getSendButtonInternal().getScaleX();
         final float toScaleX = show ? 1.0f : 0.1f;
-        final float fromScaleY = /*show ? 1 :*/ getSendButtonInternal().getScaleY();
+        final float fromScaleY = getSendButtonInternal().getScaleY();
         final float toScaleY = show ? 1.0f : 0.1f;
         if (show && fromAlpha < 0.25f && getSendButtonInternal() instanceof SendButton && SystemClock.uptimeMillis() > sendAppearSuppressUntil) { // [DICTATION] no fly-in when a morph hands over to it
             ((SendButton) getSendButtonInternal()).appear();
         }
         ValueAnimator a = ValueAnimator.ofFloat(0, 1);
         a.addUpdateListener(anm -> {
-            final float t = (float) anm.getAnimatedValue();
+            final float t = iosMotion ? CubicBezierInterpolator.EASE_BOTH.getInterpolation(
+                    Utilities.clamp01(anm.getCurrentPlayTime() / (float) Math.max(1L, anm.getDuration())))
+                    : (float) anm.getAnimatedValue();
             getSendButtonInternal().setAlpha(lerp(fromAlpha, toAlpha, t));
             getSendButtonInternal().setScaleX(lerp(fromScaleX, toScaleX, t));
             getSendButtonInternal().setScaleY(lerp(fromScaleY, toScaleY, t));
@@ -21881,7 +21884,10 @@ public class ChatActivityEnterView extends FrameLayout implements
         // in a chat flew its plane in — after a voice pause that first draw is the hand-off from the record circle, and the
         // two planes overlapped half-transparent (a pale blink)
         private final AnimatedFloat appear = new AnimatedFloat(1f, this, 0, 320, CubicBezierInterpolator.EASE_OUT_QUINT);
+        private boolean iosSendAppearance;
+
         public void appear() {
+            iosSendAppearance = app.exteraless.appearance.AppearanceConfig.iosMode();
             appear.force(0);
             invalidate();
         }
@@ -21941,10 +21947,14 @@ public class ChatActivityEnterView extends FrameLayout implements
             final float appear = this.appear.set(1);
             if (openProgress < 1) {
                 canvas.save();
-                canvas.translate(-dp(24) * (1f - appear), dp(24) * (1f - appear));
-                final float s = lerp(0.35f, 1.0f, appear);
-                canvas.scale(s, s, x + drawable.getIntrinsicWidth() / 2f, y + drawable.getIntrinsicHeight() / 2f);
-                canvas.rotate(60 * (1f - appear), x + drawable.getIntrinsicWidth() / 2f, y + drawable.getIntrinsicHeight() / 2f);
+                if (iosSendAppearance) {
+                    canvas.translate(-dp(22) * (1f - appear), dp(18) * (1f - appear));
+                } else {
+                    canvas.translate(-dp(24) * (1f - appear), dp(24) * (1f - appear));
+                    final float s = lerp(0.35f, 1.0f, appear);
+                    canvas.scale(s, s, x + drawable.getIntrinsicWidth() / 2f, y + drawable.getIntrinsicHeight() / 2f);
+                    canvas.rotate(60 * (1f - appear), x + drawable.getIntrinsicWidth() / 2f, y + drawable.getIntrinsicHeight() / 2f);
+                }
                 if (aiFxOn) { // [AI-ALWAYS] the plane bobs / sways while the rewrite wave runs (0 at rest)
                     canvas.translate(0, aiFx.planeDy());
                     canvas.rotate(aiFx.planeRot(), x + drawable.getIntrinsicWidth() / 2f, y + drawable.getIntrinsicHeight() / 2f);

@@ -119,6 +119,11 @@ public interface MenuOverlayHost {
     default boolean isMenuContentFadeByShape() {
         return false;
     }
+    /** Whether the popup is painted over an opaque surface without a backdrop capture. */
+    default boolean usesSolidMenuBackground() {
+        return false;
+    }
+
     /**
      * Whether the host keeps drawing the glass of the button under the menu's glass while that fades in (see
      * {@link SimpleActionBarMenuOverlay#getGlassAlpha()}); otherwise the menu's glass is the button's from the first frame.

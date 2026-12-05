@@ -32,6 +32,7 @@ import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.animation.Interpolator;
+import android.view.animation.LinearInterpolator;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
@@ -152,6 +153,9 @@ public class ViewPagerFixed extends FrameLayout {
     }
 
     public float getPositionVisibility(int position) {
+        if (manualCrossfade) {
+            return position == currentPosition ? 1f - currentProgress : position == nextPosition ? currentProgress : 0f;
+        }
         if (getMeasuredWidth() == 0) {
             return MathUtils.clamp(1 - Math.abs(getCurrentPosition() - position), 0, 1);
         } else {
@@ -160,6 +164,9 @@ public class ViewPagerFixed extends FrameLayout {
     }
 
     public float getPositionAnimated() {
+        if (manualCrossfade) {
+            return AndroidUtilities.lerp((float) currentPosition, (float) nextPosition, currentProgress);
+        }
         float position = 0;
         if (viewPages[0] != null && viewPages[0].getVisibility() == View.VISIBLE) {
             final float t = Utilities.clamp(1f - Math.abs(viewPages[0].getTranslationX() / getAvailableTranslationX()), 1, 0);
@@ -254,7 +261,12 @@ public class ViewPagerFixed extends FrameLayout {
     }
 
     private ValueAnimator manualScrolling;
+    private boolean manualCrossfade;
     public boolean scrollToPosition(int page) {
+        return scrollToPosition(page, false);
+    }
+
+    public boolean scrollToPosition(int page, boolean crossfade) {
         if (page == currentPosition || (manualScrolling != null && nextPosition == page)) {
             return false;
         }
@@ -268,9 +280,22 @@ public class ViewPagerFixed extends FrameLayout {
         nextPosition = page;
         updateViewForIndex(1);
 
+        final View incoming = viewPages[1];
+        final boolean fade = crossfade && incoming != null && isLaidOut();
+        manualCrossfade = fade;
+        if (fade) {
+            currentProgress = 0f;
+        }
         onTabPageSelected(page, forward);
         final int tX = viewPages[0] != null ? viewPages[0].getMeasuredWidth() : 0;
-        if (forward) {
+        final float startScale = 1f - AndroidUtilities.dp(3) / (float) Math.max(AndroidUtilities.dp(300), getHeight());
+        if (fade) {
+            setTranslationX(incoming, 0);
+            incoming.bringToFront();
+            incoming.setAlpha(0f);
+            incoming.setScaleX(startScale);
+            incoming.setScaleY(startScale);
+        } else if (forward) {
             setTranslationX(viewPages[1], tX);
         } else {
             setTranslationX(viewPages[1], -tX);
@@ -282,7 +307,15 @@ public class ViewPagerFixed extends FrameLayout {
             if (viewPages[1] == null) {
                 return;
             }
-            if (animatingForward) {
+            if (fade) {
+                final float opacity = Math.min(1f, progress / .4f);
+                final float settle = CubicBezierInterpolator.EASE_OUT_QUINT.getInterpolation(
+                        Math.max(0f, (progress - .4f) / .6f));
+                final float scale = AndroidUtilities.lerp(startScale, 1f, settle);
+                incoming.setAlpha(opacity);
+                incoming.setScaleX(scale);
+                incoming.setScaleY(scale);
+            } else if (animatingForward) {
                 setTranslationX(viewPages[1], viewPages[0].getMeasuredWidth() * (1f - progress));
                 setTranslationX(viewPages[0], -viewPages[0].getMeasuredWidth() * progress);
             } else {
@@ -300,6 +333,12 @@ public class ViewPagerFixed extends FrameLayout {
         manualScrolling.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animation) {
+                if (fade) {
+                    incoming.setAlpha(1f);
+                    incoming.setScaleX(1f);
+                    incoming.setScaleY(1f);
+                    currentProgress = 1f;
+                }
                 if (viewPages[1] != null) {
                     swapViews();
                     viewsByType.put(viewTypes[1], viewPages[1]);
@@ -307,6 +346,7 @@ public class ViewPagerFixed extends FrameLayout {
                     setTranslationX(viewPages[0], 0);
                     viewPages[1] = null;
                 }
+                manualCrossfade = false;
                 manualScrolling = null;
                 onTabAnimationUpdateInternal(true);
                 if (tabsView != null) {
@@ -318,8 +358,8 @@ public class ViewPagerFixed extends FrameLayout {
                 notificationsLocker.unlock();
             }
         });
-        manualScrolling.setDuration(getManualScrollDuration());
-        manualScrolling.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+        manualScrolling.setDuration(fade ? 250 : getManualScrollDuration());
+        manualScrolling.setInterpolator(fade ? new LinearInterpolator() : CubicBezierInterpolator.EASE_OUT_QUINT);
         manualScrolling.start();
         return true;
     }
@@ -926,6 +966,9 @@ public class ViewPagerFixed extends FrameLayout {
     }
 
     public void setPosition(int position) {
+        if (manualCrossfade && manualScrolling != null) {
+            manualScrolling.cancel();
+        }
         if (adapter == null) {
             currentPosition = position;
             onTabAnimationUpdateInternal(false);
@@ -984,6 +1027,9 @@ public class ViewPagerFixed extends FrameLayout {
     }
 
     public void rebuild(boolean animated) {
+        if (manualCrossfade && manualScrolling != null) {
+            manualScrolling.cancel();
+        }
         onTouchEvent(null);
         if (!adapter.hasStableId()) {
             animated = false;

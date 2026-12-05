@@ -342,6 +342,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     private BlurredBackgroundDrawableViewFactory menuGlassFactory;
     private GlassSourceCrossfade menuGlassSource;
     private int menuRise;
+    private boolean solidMenuBackground;
     private SimpleActionBarMenuOverlay openMenuOverlay;
     private ActionBarMenuItem openMenuItem;
     private final RectF menuItemRect = new RectF();
@@ -353,6 +354,15 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     public void setMenuGlass(BlurredBackgroundDrawableViewFactory factory, GlassSourceCrossfade source) {
         menuGlassFactory = factory;
         menuGlassSource = source;
+    }
+
+    public void setSolidMenuBackground(boolean solid) {
+        solidMenuBackground = solid;
+    }
+
+    @Override
+    public boolean usesSolidMenuBackground() {
+        return solidMenuBackground;
     }
 
     public void setMenuRise(int rise) {

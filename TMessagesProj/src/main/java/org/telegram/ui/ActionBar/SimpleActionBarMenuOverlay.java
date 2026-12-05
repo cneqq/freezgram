@@ -34,6 +34,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.AnimationNotificationsLocker;
 import org.telegram.messenger.Utilities;
+import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.PopupSwipeBackLayout;
 import org.telegram.ui.Components.chat.ViewPositionWatcher;
@@ -154,6 +155,8 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
     private boolean pillBelow;
     /** See {@link MenuOverlayHost#isMenuCentered()}, {@link MenuOverlayHost#isMenuCentered(ActionBarMenuItem)}. */
     private boolean centered;
+    private boolean iosMotion;
+    private boolean solidBackground;
     /** Where a centred menu was placed on opening: a button that changes (its text, its place) moves only the shape closing into it. */
     private boolean menuPlaced;
     private int menuLeft, menuTop;
@@ -174,7 +177,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
 
     // the springs: two factors, the width and the height of the shape, 0 = the button, 1 = the menu
     private long animStart;
-    private float animFrom, menuW, menuH, wobble;
+    private float animFrom, animFromWidth, animFromHeight, menuW, menuH, wobble;
     private boolean animating;
     // the notifications wait while the menu moves: a list updated under it would drop frames
     private final AnimationNotificationsLocker notificationsLocker = new AnimationNotificationsLocker();
@@ -232,6 +235,8 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         this.item = item;
         pillBelow = bar.isMenuFromPillBelow();
         centered = bar.isMenuCentered() || bar.isMenuCentered(item);
+        iosMotion = !pillBelow && app.exteraless.appearance.AppearanceConfig.iosMode();
+        solidBackground = bar.usesSolidMenuBackground();
         menuPlaced = false;
         if (this.content != content) {
             if (this.content != null) {
@@ -244,7 +249,14 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
             AndroidUtilities.removeFromParent(content);
             addView(content, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
         }
-        if (glass == null || glassBar != bar) {
+        if (solidBackground) {
+            if (glass != null) {
+                glass.clearReservedBounds();
+                glass.setBounds(0, 0, 0, 0);
+                glass = null;
+            }
+            glassBar = null;
+        } else if (glass == null || glassBar != bar) {
             // one glass per host (its own source), each owned by this view; the one of another host is put away
             if (glass != null) {
                 glass.clearReservedBounds();
@@ -477,6 +489,8 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
 
     private void startAnimation() {
         animFrom = Math.max(menuW, menuH);
+        animFromWidth = menuW;
+        animFromHeight = menuH;
         lastMenuH = menuH;
         lastStepTime = 0;
         animStart = 0; // the clock starts with the first frame drawn: opening measures the items first
@@ -524,7 +538,19 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         }
         final float t = animationTime();
         final float f = animFrom;
-        if (opened) {
+        if (iosMotion) {
+            wobble = 0f;
+            final float progress = opened
+                    ? (t >= .42f ? 1f : (float) springStep(t, .8, .30))
+                    : CubicBezierInterpolator.EASE_BOTH.getInterpolation(Utilities.clamp01(t / .20f));
+            menuW = lerp(animFromWidth, opened ? 1f : 0f, progress);
+            menuH = lerp(animFromHeight, opened ? 1f : 0f, progress);
+            if (opened && t >= .42f) {
+                setAnimating(false);
+            } else if (!opened && t >= .20f) {
+                finishClosingOnNextFrame();
+            }
+        } else if (opened) {
             wobble = 0;
             menuW = t > 0.7f ? 1f : f + (1f - f) * (float) springStep(t, 0.78, 0.30);        // ≈2% overshoot
             menuH = t > 0.7f ? 1f : f + (1f - f) * (float) springStep(t - 0.02, 0.80, 0.34); // ≈1.5%
@@ -540,11 +566,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
             wobble = tw > 0 && pillGlass ? 0.07f * f * (float) Math.exp(-tw / 0.11f) * (float) Math.sin(2 * Math.PI * tw / 0.17f) : 0f;
             if (pillGlass ? tw > 0.45f : tw >= 0) { // an action mode button (a title) has no own glass to settle
                 wobble = 0;
-                post(() -> {
-                    if (!opened && animating) { // not opened again meanwhile
-                        finish();
-                    }
-                });
+                finishClosingOnNextFrame();
             }
         }
         // the speed of the height, for the bulge of the moving edge (per second of the animation's clock)
@@ -556,6 +578,14 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         }
         lastMenuH = menuH;
         lastStepTime = Math.max(t, 0.0001f);
+    }
+
+    private void finishClosingOnNextFrame() {
+        post(() -> {
+            if (!opened && animating) {
+                finish();
+            }
+        });
     }
 
     private float lastMenuH, menuHVel, lastStepTime;
@@ -780,7 +810,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
             glass.draw(canvas);
         } else {
             fallbackPaint.setColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, bar.getMenuResourcesProvider()));
-            fallbackPaint.setAlpha((int) (fallbackPaint.getAlpha() * glassAlpha));
+            fallbackPaint.setAlpha(solidBackground ? 255 : (int) (fallbackPaint.getAlpha() * glassAlpha));
             clipPath.rewind();
             clipPath.addRoundRect(bulgedRect, shapeRadii, Path.Direction.CW);
             canvas.drawPath(clipPath, fallbackPaint);

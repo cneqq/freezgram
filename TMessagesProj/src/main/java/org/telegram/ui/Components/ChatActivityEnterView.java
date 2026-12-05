@@ -9295,7 +9295,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         updateFieldHint(false);
         messageEditText.setSingleLine(false);
         messageEditText.setMaxLines(6);
-        messageEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
+        messageEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18 + SharedConfig.chatFontSizeDelta());
         messageEditText.setGravity(Gravity.BOTTOM);
         messageEditText.setPadding(0, dp(9), 0, dp(10));
         messageEditText.setBackgroundDrawable(null);
@@ -21101,6 +21101,10 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        final float targetTextSize = 18 + SharedConfig.chatFontSizeDelta();
+        if (messageEditText != null && Math.abs(messageEditText.getTextSize() - targetTextSize * AndroidUtilities.density) > .01f) {
+            messageEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, targetTextSize);
+        }
         int wasHeight = textFieldContainer.getMeasuredHeight();
         if (botCommandsMenuButton != null && botCommandsMenuButton.getTag() != null) {
             botCommandsMenuButton.measure(widthMeasureSpec, heightMeasureSpec);

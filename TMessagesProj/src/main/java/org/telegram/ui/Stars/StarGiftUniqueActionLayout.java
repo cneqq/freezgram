@@ -23,6 +23,7 @@ import android.text.style.ForegroundColorSpan;
 import android.view.MotionEvent;
 import android.view.View;
 
+import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.Emoji;
@@ -168,8 +169,8 @@ public class StarGiftUniqueActionLayout {
         public final float y;
         public final Text name, value;
         public Row(float y, CharSequence name, CharSequence value) {
-            this.name = new Text(name, 12);
-            this.value = new Text(value, 12, AndroidUtilities.bold());
+            this.name = new Text(name, 12 + SharedConfig.chatFontSizeDelta());
+            this.value = new Text(value, 12 + SharedConfig.chatFontSizeDelta(), AndroidUtilities.bold());
             this.y = y + getHeight() / 2.0f;
         }
         public float getHeight() {
@@ -286,27 +287,27 @@ public class StarGiftUniqueActionLayout {
         h += dp(artworkSize());
         h += dp(9.33f);
         if (repost) {
-            title = new Text(gift.title, 14, AndroidUtilities.bold());
+            title = new Text(gift.title, 14 + SharedConfig.chatFontSizeDelta(), AndroidUtilities.bold());
         } else if (action.peer != null || UserObject.isService(messageObject.getDialogId())) {
-            title = new Text(LocaleController.getString(R.string.Gift2UniqueTitle2), 14, AndroidUtilities.bold());
+            title = new Text(LocaleController.getString(R.string.Gift2UniqueTitle2), 14 + SharedConfig.chatFontSizeDelta(), AndroidUtilities.bold());
         } else if (messageObject.getDialogId() == UserConfig.getInstance(currentAccount).getClientUserId()) {
             if (gift.crafted) {
-                title = new Text(LocaleController.getString(R.string.Gift2ActionCraftedTitle), 14, AndroidUtilities.bold());
+                title = new Text(LocaleController.getString(R.string.Gift2ActionCraftedTitle), 14 + SharedConfig.chatFontSizeDelta(), AndroidUtilities.bold());
             } else if (action.resale_amount != null) {
-                title = new Text(LocaleController.getString(R.string.Gift2ActionPurchasedTitle), 14, AndroidUtilities.bold());
+                title = new Text(LocaleController.getString(R.string.Gift2ActionPurchasedTitle), 14 + SharedConfig.chatFontSizeDelta(), AndroidUtilities.bold());
             } else {
-                title = new Text(LocaleController.getString(R.string.Gift2ActionUpgradedTitle), 14, AndroidUtilities.bold());
+                title = new Text(LocaleController.getString(R.string.Gift2ActionUpgradedTitle), 14 + SharedConfig.chatFontSizeDelta(), AndroidUtilities.bold());
             }
         } else {
-            title = new Text(LocaleController.formatString(R.string.Gift2UniqueTitle, fromName), 14, AndroidUtilities.bold());
+            title = new Text(LocaleController.formatString(R.string.Gift2UniqueTitle, fromName), 14 + SharedConfig.chatFontSizeDelta(), AndroidUtilities.bold());
         }
         titleY = h + title.getHeight() / 2.0f;
         h += title.getHeight();
         h += dp(3);
         if (repost) {
-            subtitle = new Text(formatPluralStringComma("Gift2CollectionNumber", gift.num), 12, AndroidUtilities.bold());
+            subtitle = new Text(formatPluralStringComma("Gift2CollectionNumber", gift.num), 12 + SharedConfig.chatFontSizeDelta(), AndroidUtilities.bold());
         } else {
-            subtitle = new Text(gift.title + " #" + LocaleController.formatNumber(gift.num, ','), 12);
+            subtitle = new Text(gift.title + " #" + LocaleController.formatNumber(gift.num, ','), 12 + SharedConfig.chatFontSizeDelta());
         }
         subtitleY = h + subtitle.getHeight() / 2.0f;
         h += subtitle.getHeight();
@@ -319,6 +320,7 @@ public class StarGiftUniqueActionLayout {
         if (action.message != null) {
             final TLRPC.TL_textWithEntities message = action.message;
             final TextPaint textPaint = messageDrawable.getTextPaint();
+            textPaint.setTextSize(dp(12 + SharedConfig.chatFontSizeDelta()));
 
             CharSequence text = new SpannableStringBuilder(message.text);
             MessageObject.addEntitiesToText(text, message.entities, false, false, false, false);
@@ -400,8 +402,8 @@ public class StarGiftUniqueActionLayout {
         h += dp(11.66f);
         if (!repost) {
             buttonY = h;
-            buttonText = new Text(LocaleController.getString(R.string.Gift2UniqueView), 14, AndroidUtilities.bold());
-            h += (buttonHeight = dp(app.exteraless.appearance.AppearanceConfig.iosMode() ? 34 : 30));
+            buttonText = new Text(LocaleController.getString(R.string.Gift2UniqueView), 14 + SharedConfig.chatFontSizeDelta(), AndroidUtilities.bold());
+            h += (buttonHeight = Math.max(dp(app.exteraless.appearance.AppearanceConfig.iosMode() ? 34 : 30), buttonText.getHeight() + dp(8)));
             h += dp(11);
         } else {
             h += dp(10);
@@ -469,12 +471,12 @@ public class StarGiftUniqueActionLayout {
         h += dp(9.33f);
 
         final String fromName = DialogObject.getShortName(fromId);
-        this.title = new Text(LocaleController.formatString(R.string.Gift2UniqueTitle, fromName), 14, AndroidUtilities.bold());
+        this.title = new Text(LocaleController.formatString(R.string.Gift2UniqueTitle, fromName), 14 + SharedConfig.chatFontSizeDelta(), AndroidUtilities.bold());
         titleY = h + this.title.getHeight() / 2.0f;
         h += this.title.getHeight();
         h += dp(3);
 
-        subtitle = new Text(gift.title + " #" + LocaleController.formatNumber(gift.num, ','), 12);
+        subtitle = new Text(gift.title + " #" + LocaleController.formatNumber(gift.num, ','), 12 + SharedConfig.chatFontSizeDelta());
         subtitleY = h + subtitle.getHeight() / 2.0f;
         h += subtitle.getHeight();
         h += dp(11);
@@ -484,6 +486,7 @@ public class StarGiftUniqueActionLayout {
         valueWidth = 0.0f;
 
         final TextPaint textPaint = messageDrawable.getTextPaint();
+        textPaint.setTextSize(dp(12 + SharedConfig.chatFontSizeDelta()));
         final CharSequence textMessage;
 
         if (message != null && !TextUtils.isEmpty(message.text)) {
@@ -520,8 +523,8 @@ public class StarGiftUniqueActionLayout {
 
         h += dp(11.66f);
         buttonY = h;
-        buttonText = new Text(button, 14, AndroidUtilities.bold());
-        h += (buttonHeight = dp(app.exteraless.appearance.AppearanceConfig.iosMode() ? 34 : 30));
+        buttonText = new Text(button, 14 + SharedConfig.chatFontSizeDelta(), AndroidUtilities.bold());
+        h += (buttonHeight = Math.max(dp(app.exteraless.appearance.AppearanceConfig.iosMode() ? 34 : 30), buttonText.getHeight() + dp(8)));
         h += dp(11);
         this.height = (int) h;
     }
@@ -632,8 +635,8 @@ public class StarGiftUniqueActionLayout {
 
         if (!repost) {
             final boolean iosGift = app.exteraless.appearance.AppearanceConfig.iosMode();
-            final float desiredHalfWidth = (buttonText.getCurrentWidth() + dp(iosGift ? 42 : 30)) / 2f;
-            final float buttonHalfWidth = iosGift ? Math.min(cx - dp(8), desiredHalfWidth) : desiredHalfWidth;
+            buttonText.ellipsize(Math.max(dp(1), getWidth() - dp(iosGift ? 58 : 46)));
+            final float buttonHalfWidth = Math.min(cx - dp(8), (buttonText.getCurrentWidth() + dp(iosGift ? 42 : 30)) / 2f);
             buttonRect.set(cx - buttonHalfWidth, buttonY, cx + buttonHalfWidth, buttonY + buttonHeight);
             buttonPath.rewind();
             buttonPath.addRoundRect(buttonRect, buttonHeight / 2, buttonHeight / 2, Path.Direction.CW);
@@ -671,7 +674,7 @@ public class StarGiftUniqueActionLayout {
         buttonParticles.setBounds(buttonRect);
         buttonParticles.process();
         buttonParticles.draw(canvas, Theme.multAlpha(0xFFFFFFFF, 0.7f));
-        buttonText.draw(canvas, buttonRect.left + dp(15), buttonRect.centerY(), 0xFFFFFFFF, 1.0f);
+        buttonText.draw(canvas, buttonRect.centerX() - buttonText.getCurrentWidth() / 2f, buttonRect.centerY(), 0xFFFFFFFF, 1.0f);
         canvas.restore();
 
         invalidate(); // todo: fix every frame invalidation

@@ -189,12 +189,10 @@ public class GiftMessageDrawable extends Drawable {
         final int lastLine = textLayout.getLineCount() - 1;
         final float firstBaseline = textLayout.getLineBaseline(0);
         final float lastBaseline = textLayout.getLineBaseline(lastLine);
-        measuredHeight = Math.max(minHeight,
-                (int) Math.ceil(firstBaselineTop
-                        + (lastBaseline - firstBaseline)
-                        + lastBaselineBottom));
-
-        textDrawY = firstBaselineTop - firstBaseline;
+        final float top = Math.max(firstBaselineTop, firstBaseline + dp(3));
+        final float bottom = Math.max(lastBaselineBottom, textLayout.getHeight() - lastBaseline + dp(3));
+        measuredHeight = Math.max(minHeight, (int) Math.ceil(top + lastBaseline - firstBaseline + bottom));
+        textDrawY = top - firstBaseline;
 
         return measuredHeight;
     }

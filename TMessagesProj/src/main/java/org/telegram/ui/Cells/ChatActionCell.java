@@ -333,6 +333,7 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
     private int textXLeft;
     private int titleXLeft;
     private int previousWidth;
+    private int previousChatFontSize = -1;
     private boolean imagePressed;
     private boolean giftButtonPressed;
     RadialProgressView progressView;
@@ -2024,7 +2025,12 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
             }
         }
         int width = Math.max(dp(30), MeasureSpec.getSize(widthMeasureSpec));
-        if (previousWidth != width) {
+        final boolean textSizeChanged = previousChatFontSize != SharedConfig.fontSize;
+        if (previousWidth != width || textSizeChanged) {
+            if (textSizeChanged && starGiftLayout != null) {
+                starGiftLayout.set(messageObject, false);
+            }
+            previousChatFontSize = SharedConfig.fontSize;
             wasLayout = true;
             previousWidth = width;
             buildLayout();
@@ -2494,7 +2500,7 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
                         title = getString(R.string.Gift2ActionConvertRefundedText);
                     } else if (action.message != null && !TextUtils.isEmpty(action.message.text)) {
                         title = new SpannableStringBuilder(action.message.text);
-                        giftTextPaint.setTextSize(dp(13));
+                        giftTextPaint.setTextSize(dp(13 + SharedConfig.chatFontSizeDelta()));
                         MessageObject.addEntitiesToText(title, action.message.entities, false, false, true, true);
                         title = Emoji.replaceEmoji(title, giftTextPaint.getFontMetricsInt(), false, null);
                         title = MessageObject.replaceAnimatedEmoji(title, action.message.entities, giftTextPaint.getFontMetricsInt());
@@ -2764,7 +2770,7 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
                 CharSequence messageText = null;
                 if (textWithEntities != null && !TextUtils.isEmpty(textWithEntities.text)) {
                     messageText = new SpannableStringBuilder(textWithEntities.text);
-                    giftTextPaint.setTextSize(dp(13));
+                    giftTextPaint.setTextSize(dp(13 + SharedConfig.chatFontSizeDelta()));
                     MessageObject.addEntitiesToText(messageText, textWithEntities.entities, false, false, true, true);
                     messageText = Emoji.replaceEmoji(messageText, giftTextPaint.getFontMetricsInt(), false, null);
                     messageText = MessageObject.replaceAnimatedEmoji(messageText, textWithEntities.entities, giftTextPaint.getFontMetricsInt());
@@ -2871,8 +2877,8 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
     private void createGiftPremiumChannelLayouts() {
         int width = giftRectSize;
         width -= dp(16);
-        giftTitlePaint.setTextSize(dp(14));
-        giftTextPaint.setTextSize(dp(13));
+        giftTitlePaint.setTextSize(dp(14 + SharedConfig.chatFontSizeDelta()));
+        giftTextPaint.setTextSize(dp(13 + SharedConfig.chatFontSizeDelta()));
         TLRPC.TL_messageActionGiftCode gifCodeAction = (TLRPC.TL_messageActionGiftCode) currentMessageObject.messageOwner.action;
         int months = gifCodeAction.months;
         TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-DialogObject.getPeerDialogId(gifCodeAction.boost_peer));
@@ -3039,9 +3045,9 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
         }
         if (title != null) {
             if (currentMessageObject != null && currentMessageObject.type == MessageObject.TYPE_GIFT_STARS) {
-                giftTitlePaint.setTextSize(dp(14));
+                giftTitlePaint.setTextSize(dp(14 + SharedConfig.chatFontSizeDelta()));
             } else {
-                giftTitlePaint.setTextSize(dp(16));
+                giftTitlePaint.setTextSize(dp(16 + SharedConfig.chatFontSizeDelta()));
             }
             SpannableStringBuilder titleBuilder = SpannableStringBuilder.valueOf(title);
             titleBuilder.setSpan(new TypefaceSpan(AndroidUtilities.bold()), 0, titleBuilder.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -3050,7 +3056,7 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
             giftPremiumTitleLayout = null;
         }
         if (subtitle != null) {
-            giftSubtitlePaint.setTextSize(dp(13));
+            giftSubtitlePaint.setTextSize(dp(13 + SharedConfig.chatFontSizeDelta()));
             giftPremiumSubtitleLayout = new StaticLayout(subtitle, giftSubtitlePaint, width, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
         } else {
             giftPremiumSubtitleLayout = null;
@@ -3065,11 +3071,11 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
             // The designs set the on-chain offer card in the size of the service lines around it.
             giftTextPaint.setTextSize(getThemedPaint(Theme.key_paint_chatActionText).getTextSize());
         } else if (currentMessageObject != null && currentMessageObject.type == MessageObject.TYPE_SHARING_OFFER) {
-            giftTextPaint.setTextSize(dp(14.3f));
+            giftTextPaint.setTextSize(dp(14.3f + SharedConfig.chatFontSizeDelta()));
         } else if (currentMessageObject != null && (isNewStyleButtonLayout() || currentMessageObject.type == MessageObject.TYPE_GIFT_STARS || currentMessageObject.type == MessageObject.TYPE_GIFT_PREMIUM || currentMessageObject.type == MessageObject.TYPE_GIFT_THEME_UPDATE || currentMessageObject.type == MessageObject.TYPE_COMMUNITY_CHANGED || currentMessageObject.type == MessageObject.TYPE_GIFT_OFFER)) {
-            giftTextPaint.setTextSize(dp(13));
+            giftTextPaint.setTextSize(dp(13 + SharedConfig.chatFontSizeDelta()));
         } else {
-            giftTextPaint.setTextSize(dp(15));
+            giftTextPaint.setTextSize(dp(15 + SharedConfig.chatFontSizeDelta()));
         }
         int textWidth = width - dp(12);
         if (currentMessageObject != null && (currentMessageObject.type == MessageObject.TYPE_ACTION_WALLPAPER && currentMessageObject.getDialogId() >= 0)) {

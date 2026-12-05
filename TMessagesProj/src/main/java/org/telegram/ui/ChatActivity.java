@@ -33524,9 +33524,17 @@ public class ChatActivity extends BaseFragment implements
 
     Bulletin.Delegate bulletinDelegate;
 
+    private int lastChatFontSize = SharedConfig.fontSize;
+
     @Override
     public void onResume() {
         super.onResume();
+        if (lastChatFontSize != SharedConfig.fontSize) {
+            lastChatFontSize = SharedConfig.fontSize;
+            if (avatarContainer != null) avatarContainer.requestLayout();
+            if (chatActivityEnterView != null) chatActivityEnterView.requestLayout();
+            if (chatAdapter != null) chatAdapter.notifyDataSetChanged();
+        }
         cachedIsGestureNavigation = AndroidUtil.isGestureNavigation(getContext());
         checkShowBlur(false);
         activityResumeTime = System.currentTimeMillis();

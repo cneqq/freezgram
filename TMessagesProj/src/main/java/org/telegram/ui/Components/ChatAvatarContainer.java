@@ -907,18 +907,25 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         subtitleTextView.setTag(subtitle);
     }
 
-    private int measuredChatFontDelta = Integer.MIN_VALUE;
+    private int measuredChatTitleSize;
+    private int measuredChatSubtitleSize;
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         final boolean ios = usesIosHeaderGeometry();
         final int delta = ios ? org.telegram.messenger.SharedConfig.chatFontSizeDelta() : 0;
-        if (measuredChatFontDelta != delta) {
-            measuredChatFontDelta = delta;
-            titleTextView.setTextSize(Math.max(14, Math.min(24, 18 + delta)));
-            final int subtitleSize = Math.max(12, Math.min(17, 14 + delta));
+        final boolean shortBar = ios && ActionBar.getCurrentActionBarHeight() < dp(54);
+        final int titleSize = Math.max(14, Math.min(shortBar ? 20 : 24, 18 + delta));
+        final int subtitleSize = Math.max(12, Math.min(shortBar ? 14 : 17, 14 + delta));
+        if (measuredChatTitleSize != titleSize || measuredChatSubtitleSize != subtitleSize) {
+            measuredChatTitleSize = titleSize;
+            measuredChatSubtitleSize = subtitleSize;
+            titleTextView.setTextSize(titleSize);
             if (subtitleTextView != null) subtitleTextView.setTextSize(subtitleSize);
             if (animatedSubtitleTextView != null) animatedSubtitleTextView.setTextSize(dp(subtitleSize));
+        }
+        if (animatedSubtitleTextView != null) {
+            animatedSubtitleTextView.setTranslationY(ios ? 0f : -dp(1));
         }
         int padding = isCentered() ? dp(isPreviewMode() ? 35 : 10) : 0;
         final int width = MeasureSpec.getSize(widthMeasureSpec);
@@ -1094,8 +1101,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         if (ios) {
             final View subtitle = getSubtitleTextView();
             final int titleHeight = titleTextView.getTextHeight();
-            final int subtitleHeight = subtitle.getVisibility() == GONE ? 0
-                    : subtitleTextView != null ? subtitleTextView.getTextHeight() : subtitle.getMeasuredHeight();
+            final int subtitleHeight = getIosSubtitleLineHeight();
             final int gap = subtitleHeight > 0 ? dp(1) : 0;
             final int titleTop = rowCenterY - (titleHeight + gap + subtitleHeight) / 2;
             l = rowCenterX - titleTextView.getMeasuredWidth() / 2;
@@ -2195,6 +2201,19 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             width += dp(34);
         }
         return (int) width;
+    }
+
+    private int getIosSubtitleLineHeight() {
+        if (getSubtitleTextView().getVisibility() == GONE) {
+            return 0;
+        }
+        return subtitleTextView != null ? subtitleTextView.getTextHeight() : animatedSubtitleTextView.getTextHeight();
+    }
+
+    public int getIosHeaderTitlePillHeight() {
+        final int subtitleHeight = getIosSubtitleLineHeight();
+        return Math.max(dp(IosLiquidGlassChatHeader.PILL_HEIGHT_DP),
+                titleTextView.getTextHeight() + subtitleHeight + dp(subtitleHeight > 0 ? 9 : 8));
     }
 
     public int getIosHeaderTextWidth() {

@@ -3011,7 +3011,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             if (width > 0) {
                 glassTitleUsedCompactPill = true;
                 glassDrawable.setContinuousCorners(false);
-                drawCompactIosHeaderPill(canvas, glassDrawable, getWidth() / 2, centerY, width, diameter);
+                drawCompactIosHeaderPill(canvas, glassDrawable, getWidth() / 2, centerY, width, avatar.getIosHeaderTitlePillHeight());
             }
         }
         final View avatarView = getGlassMenuAvatarView(avatar);

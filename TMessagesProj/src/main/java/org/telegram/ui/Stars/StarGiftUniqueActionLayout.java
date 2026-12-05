@@ -76,7 +76,11 @@ public class StarGiftUniqueActionLayout {
 
     private final app.freezgram.GiftGlassStyle.SoftCard softGiftBackground = new app.freezgram.GiftGlassStyle.SoftCard();
     private int artworkSize() {
-        return app.exteraless.appearance.AppearanceConfig.iosMode() ? 124 : 110;
+        final int base = dp(app.exteraless.appearance.AppearanceConfig.iosMode() ? 124 : 110);
+        if (chatWidth <= 0) {
+            return base;
+        }
+        return Math.min(Math.round(base * SharedConfig.chatGiftSizeScale()), Math.round(width * .65f));
     }
 
     private int artworkTop() {
@@ -164,6 +168,20 @@ public class StarGiftUniqueActionLayout {
     private boolean burned;
     private int ribbonColorGeneration;
     private boolean widthExpanded;
+    private int chatWidth;
+    private int artworkRequestSize;
+
+    public boolean setChatWidth(int width) {
+        if (chatWidth == width) {
+            return false;
+        }
+        chatWidth = width;
+        return true;
+    }
+
+    private int chatCardWidth(int desiredWidth) {
+        return Math.min(desiredWidth, Math.round(chatWidth * .78f));
+    }
 
     private static final class Row {
         public final float y;
@@ -235,18 +253,6 @@ public class StarGiftUniqueActionLayout {
         } else {
             emoji.set((Drawable) null, animated);
         }
-        if (model != null && (prevModel == null || prevModel.document.id != model.document.id)) {
-            if (repost) {
-                imageReceiver.setAllowStartLottieAnimation(true);
-                imageReceiver.setAllowStartAnimation(true);
-                imageReceiver.setAutoRepeat(1);
-            } else {
-                imageReceiver.setAutoRepeatCount(0);
-                imageReceiver.clearDecorators();
-                imageReceiver.setAutoRepeat(0);
-            }
-            setGiftImage(imageReceiver, model.document, 110);
-        }
         if (burned = gift.burned) {
             ribbon.setColor(Theme.getColor(Theme.key_text_RedBold, resourcesProvider));
             ribbonColorGeneration = ThemeBind.generation();
@@ -268,12 +274,32 @@ public class StarGiftUniqueActionLayout {
             width -= dp(8);
         }
 
+        if (chatWidth > 0) {
+            width = chatCardWidth(Math.round(width * SharedConfig.chatGiftSizeScale()));
+        }
         setInternal(messageObject, action, gift, animated);
         checkAnimatedWidth(animated);
+
+        final int requestedSize = Math.max(110, (int) Math.ceil(artworkSize() / AndroidUtilities.density));
+        if (model != null && (prevModel == null || prevModel.document.id != model.document.id || artworkRequestSize != requestedSize)) {
+            if (repost) {
+                imageReceiver.setAllowStartLottieAnimation(true);
+                imageReceiver.setAllowStartAnimation(true);
+                imageReceiver.setAutoRepeat(1);
+            } else {
+                imageReceiver.setAutoRepeatCount(0);
+                imageReceiver.clearDecorators();
+                imageReceiver.setAutoRepeat(0);
+            }
+            artworkRequestSize = requestedSize;
+            setGiftImage(imageReceiver, model.document, requestedSize);
+        }
     }
 
     private void setInternal(MessageObject messageObject, TLRPC.TL_messageActionStarGiftUnique action, TL_stars.TL_starGiftUnique gift, boolean animated) {
         final float w = width;
+        // Reserve room for both columns and the gap between them.
+        final float columnWidth = Math.max(dp(1), (w - dp(24)) / 2f);
         float h = 0;
 
         boolean out = messageObject.isOutOwner();
@@ -284,7 +310,7 @@ public class StarGiftUniqueActionLayout {
         final String fromName = DialogObject.getShortName(from_id);
 
         h += dp(artworkTop());
-        h += dp(artworkSize());
+        h += artworkSize();
         h += dp(9.33f);
         if (repost) {
             title = new Text(gift.title, 14 + SharedConfig.chatFontSizeDelta(), AndroidUtilities.bold());
@@ -348,9 +374,13 @@ public class StarGiftUniqueActionLayout {
             if (!widthExpanded && messageDrawable.getLineCount() > 3) {
                 widthExpanded = true;
                 float expansion = Math.min(0.4f, (messageDrawable.getLineCount() - 3) * 0.1f);
-                width = (int) (width * (1.0f + expansion));
-                setInternal(messageObject, action, gift, animated);
-                return;
+                final int expandedWidth = (int) (width * (1.0f + expansion));
+                final int fittedWidth = chatWidth > 0 ? chatCardWidth(expandedWidth) : expandedWidth;
+                if (fittedWidth > width) {
+                    width = fittedWidth;
+                    setInternal(messageObject, action, gift, animated);
+                    return;
+                }
             }
 
             h += dp(4);
@@ -367,9 +397,9 @@ public class StarGiftUniqueActionLayout {
                 }
                 final Row row = new Row(h, getString(R.string.Gift2AttributeModel), model.name);
                 table.add(row);
-                row.name.ellipsize(w * .5f);
+                row.name.ellipsize(columnWidth);
                 nameWidth = Math.max(nameWidth, row.name.getCurrentWidth());
-                row.value.ellipsize(w * .5f);
+                row.value.ellipsize(columnWidth);
                 valueWidth = Math.max(valueWidth, row.value.getCurrentWidth());
                 h += row.getHeight();
             }
@@ -379,9 +409,9 @@ public class StarGiftUniqueActionLayout {
                 }
                 final Row row = new Row(h, getString(R.string.Gift2AttributeBackdrop), backdrop.name);
                 table.add(row);
-                row.name.ellipsize(w * .5f);
+                row.name.ellipsize(columnWidth);
                 nameWidth = Math.max(nameWidth, row.name.getCurrentWidth());
-                row.value.ellipsize(w * .5f);
+                row.value.ellipsize(columnWidth);
                 valueWidth = Math.max(valueWidth, row.value.getCurrentWidth());
                 h += row.getHeight();
             }
@@ -391,9 +421,9 @@ public class StarGiftUniqueActionLayout {
                 }
                 final Row row = new Row(h, getString(R.string.Gift2AttributeSymbol), pattern.name);
                 table.add(row);
-                row.name.ellipsize(w * .5f);
+                row.name.ellipsize(columnWidth);
                 nameWidth = Math.max(nameWidth, row.name.getCurrentWidth());
-                row.value.ellipsize(w * .5f);
+                row.value.ellipsize(columnWidth);
                 valueWidth = Math.max(valueWidth, row.value.getCurrentWidth());
                 h += row.getHeight();
             }
@@ -467,7 +497,7 @@ public class StarGiftUniqueActionLayout {
         float h = 0;
 
         h += dp(artworkTop());
-        h += dp(artworkSize());
+        h += artworkSize();
         h += dp(9.33f);
 
         final String fromName = DialogObject.getShortName(fromId);
@@ -591,7 +621,7 @@ public class StarGiftUniqueActionLayout {
         drawGiftBackground(canvas);
 
         canvas.save();
-        final int artworkSize = dp(artworkSize());
+        final int artworkSize = artworkSize();
         final int artworkTop = dp(artworkTop());
         canvas.translate(cx, artworkTop + artworkSize / 2f);
         if (backdrop != null) {

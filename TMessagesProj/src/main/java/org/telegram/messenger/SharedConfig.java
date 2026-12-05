@@ -369,6 +369,10 @@ public class SharedConfig {
     public static int chatFontSizeDelta() {
         return fontSize - (AndroidUtilities.isTablet() && !AndroidUtilities.isFold() ? 18 : 16);
     }
+    public static float chatGiftSizeScale() {
+        return 1f + Math.max(0, chatFontSizeDelta()) * .025f;
+    }
+
     public static int bubbleRadius = 17;
     public static int ivFontSize = 16;
     public static boolean proxyRotationEnabled;

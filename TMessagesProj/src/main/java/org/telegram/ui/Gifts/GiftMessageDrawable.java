@@ -165,26 +165,20 @@ public class GiftMessageDrawable extends Drawable {
 
         StaticLayout balanced = firstLayout;
 
-        if (lineCount > 1) {
-            final int balancedTextWidth = (int) Math.ceil(maxLineWidth);
-            if (balancedTextWidth < textMaxWidth) {
-                final StaticLayout secondLayout = new StaticLayout(
-                        message, textPaint, balancedTextWidth,
-                        Layout.Alignment.ALIGN_NORMAL, 1f, 0f, false);
+        final int balancedTextWidth = Math.max(1, (int) Math.ceil(maxLineWidth));
+        if (balancedTextWidth < textMaxWidth) {
+            final StaticLayout secondLayout = new StaticLayout(
+                    message, textPaint, balancedTextWidth,
+                    Layout.Alignment.ALIGN_NORMAL, 1f, 0f, false);
 
-                if (secondLayout.getLineCount() == lineCount) {
-                    balanced = secondLayout;
-                    maxLineWidth = 0;
-                    for (int i = 0; i < balanced.getLineCount(); i++) {
-                        maxLineWidth = Math.max(maxLineWidth, balanced.getLineWidth(i));
-                    }
-                }
+            if (secondLayout.getLineCount() == lineCount) {
+                balanced = secondLayout;
             }
         }
 
         textLayout = balanced;
         textDrawX = textLeftPadding;
-        measuredWidth = (int) Math.ceil(maxLineWidth) + textLeftPadding + textPaddingH;
+        measuredWidth = textLayout.getWidth() + textLeftPadding + textPaddingH;
 
         final int lastLine = textLayout.getLineCount() - 1;
         final float firstBaseline = textLayout.getLineBaseline(0);

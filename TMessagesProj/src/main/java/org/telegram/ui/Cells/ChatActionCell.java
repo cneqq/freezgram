@@ -190,6 +190,7 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
     }
 
     private int backgroundRectHeight;
+    private int ordinaryGiftTitleTop;
     private int backgroundButtonTop;
     private final ButtonBounce bounce = new ButtonBounce(this);
     private LoadingDrawable loadingDrawable;
@@ -1996,14 +1997,22 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
             setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), topicSeparatorTopPadding + textHeight + dp(14));
             return;
         }
+        final int width = Math.max(dp(30), MeasureSpec.getSize(widthMeasureSpec));
+        final boolean iosOrdinaryGift = usesIosOrdinaryGiftCard(messageObject);
         if (isButtonLayout(messageObject)) {
             giftRectSize = Math.min((int) (AndroidUtilities.isTablet() ? AndroidUtilities.getMinTabletSide() * 0.6f : AndroidUtilities.displaySize.x * 0.62f - dp(34)), AndroidUtilities.displaySize.y - ActionBar.getCurrentActionBarHeight() - AndroidUtilities.statusBarHeight - dp(64));
             if (!AndroidUtilities.isTablet() && (messageObject.type == MessageObject.TYPE_GIFT_PREMIUM || messageObject.type == MessageObject.TYPE_GIFT_STARS || isMessageActionSuggestedPostApproval()) || messageObject.type == MessageObject.TYPE_SHARING_OFFER) {
                 giftRectSize = (int) (giftRectSize * 1.2f);
             }
-            if (usesIosOrdinaryGiftCard(messageObject)) {
-                giftRectSize = Math.min(giftRectSize, Math.round(MeasureSpec.getSize(widthMeasureSpec) * .56f));
-                stickerSize = Math.min(dp(118), Math.round(giftRectSize * .54f));
+            if (isOrdinaryGift(messageObject)) {
+                final float scale = SharedConfig.chatGiftSizeScale();
+                if (iosOrdinaryGift) {
+                    giftRectSize = Math.min(giftRectSize, Math.round(width * .56f));
+                }
+                giftRectSize = Math.min(Math.round(giftRectSize * scale), Math.round(width * .78f));
+                stickerSize = iosOrdinaryGift
+                        ? Math.min(Math.round(dp(118) * scale), Math.round(giftRectSize * .54f))
+                        : Math.max(0, giftRectSize - dp(106));
             } else {
                 stickerSize = giftRectSize - dp(106);
             }
@@ -2024,10 +2033,10 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
                 imageReceiver.setRoundRadius(0);
             }
         }
-        int width = Math.max(dp(30), MeasureSpec.getSize(widthMeasureSpec));
+        final boolean giftWidthChanged = starGiftLayout != null && starGiftLayout.setChatWidth(width);
         final boolean textSizeChanged = previousChatFontSize != SharedConfig.fontSize;
-        if (previousWidth != width || textSizeChanged) {
-            if (textSizeChanged && starGiftLayout != null) {
+        if (previousWidth != width || textSizeChanged || giftWidthChanged) {
+            if (starGiftLayout != null && (giftWidthChanged || textSizeChanged)) {
                 starGiftLayout.set(messageObject, false);
             }
             previousChatFontSize = SharedConfig.fontSize;
@@ -2061,6 +2070,11 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
             if (!reactionsLayoutInBubble.isEmpty) {
                 reactionsLayoutInBubble.totalHeight = reactionsLayoutInBubble.height + dp(8);
                 exactlyHeight += reactionsLayoutInBubble.totalHeight;
+            }
+        } else if (iosOrdinaryGift && isButtonLayout(messageObject)) {
+            exactlyHeight = measureIosOrdinaryGift();
+            if (!reactionsLayoutInBubble.isEmpty) {
+                exactlyHeight += reactionsLayoutInBubble.height + dp(8);
             }
         } else if (isButtonLayout(messageObject)) {
             boolean isGiftChannel = isGiftChannel(messageObject);
@@ -2180,12 +2194,55 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
             additionalHeight += titleHeight + dp(24);
         }
 
-        if (messageObject != null && isNewStyleButtonLayout()) {
+        if (messageObject != null && (isNewStyleButtonLayout() || iosOrdinaryGift && isButtonLayout(messageObject))) {
             setMeasuredDimension(width, topicSeparatorTopPadding + exactlyHeight);
         } else {
             setMeasuredDimension(width, topicSeparatorTopPadding + textHeight + additionalHeight + dp(14));
         }
         reactionsLayoutInBubble.y = getMeasuredHeight() - getPaddingTop() - reactionsLayoutInBubble.totalHeight;
+    }
+
+    private int ordinaryGiftArtworkTop() {
+        return textY + textHeight + dp(12) + dp(12);
+    }
+
+    private int measureIosOrdinaryGift() {
+        final int cardTop = textY + textHeight + dp(12);
+        ordinaryGiftTitleTop = ordinaryGiftArtworkTop() + stickerSize + dp(12);
+        int bottom = ordinaryGiftTitleTop;
+        if (giftPremiumTitleLayout != null) {
+            bottom += giftPremiumTitleLayout.getHeight();
+        } else {
+            // The common drawing path adjusts the caption upwards when there is no title.
+            bottom -= dp(4);
+        }
+        if (giftPremiumSubtitleLayout != null) {
+            bottom += giftPremiumSubtitleLayout.getHeight() + dp(10);
+        }
+        if (giftPremiumReleasedText != null && giftPremiumTitleLayout != null) {
+            bottom += dp(16 + 8);
+        }
+        if (giftPremiumText != null) {
+            bottom += dp(4) + giftPremiumText.layout.getHeight();
+        }
+        if (giftPremiumButtonLayout != null) {
+            final int buttonHeight = Math.max(dp(34), giftPremiumButtonLayout.getHeight() + dp(14));
+            final float center = previousWidth / 2f;
+            final float halfWidth = Math.min(giftRectSize / 2f - dp(8), giftPremiumButtonWidth / 2f + dp(16));
+            bottom += dp(12);
+            final boolean buttonSizeChanged = giftButtonRect.width() != 2 * halfWidth || giftButtonRect.height() != buttonHeight;
+            giftButtonRect.set(center - halfWidth, bottom, center + halfWidth, bottom + buttonHeight);
+            starParticlesDrawable.rect.set(giftButtonRect);
+            starParticlesDrawable.rect2.set(giftButtonRect);
+            if (buttonSizeChanged) {
+                starParticlesDrawable.resetPositions();
+            }
+            bottom += buttonHeight;
+        } else {
+            giftButtonRect.setEmpty();
+        }
+        backgroundRectHeight = bottom - cardTop + dp(16);
+        return cardTop + backgroundRectHeight + dp(6);
     }
 
     public boolean hasStarGiftLayout() {
@@ -3119,7 +3176,8 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
         if (button != null) {
             SpannableStringBuilder buttonBuilder = SpannableStringBuilder.valueOf(button);
             buttonBuilder.setSpan(new TypefaceSpan(AndroidUtilities.bold()), 0, buttonBuilder.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-            giftPremiumButtonLayout = new StaticLayout(buttonBuilder, (TextPaint) getThemedPaint(Theme.key_paint_chatActionText), width, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
+            int buttonTextWidth = usesIosOrdinaryGiftCard(currentMessageObject) ? Math.max(dp(1), width - dp(32)) : width;
+            giftPremiumButtonLayout = new StaticLayout(buttonBuilder, (TextPaint) getThemedPaint(Theme.key_paint_chatActionText), buttonTextWidth, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
             this.buttonClickableAsImage = buttonClickableAsImage && !giftPremiumTextCollapsed;
             giftPremiumButtonWidth = measureLayoutWidth(giftPremiumButtonLayout);
         } else {
@@ -3170,9 +3228,14 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
         MessageObject messageObject = currentMessageObject;
         final float expanded = giftPremiumTextExpandedAnimated.set(!giftPremiumTextCollapsed);
         int imageSize = stickerSize;
+        final boolean iosOrdinaryGift = usesIosOrdinaryGiftCard(messageObject);
         if (!hasStarGiftLayout() && birthdayLayout == null && isButtonLayout(messageObject)) {
-            stickerSize = giftRectSize - dp(106);
-            if (isNewStyleButtonLayout()) {
+            if (!isOrdinaryGift(messageObject)) {
+                stickerSize = giftRectSize - dp(106);
+            }
+            if (iosOrdinaryGift) {
+                imageReceiver.setImageCoords((previousWidth - imageSize) / 2f, ordinaryGiftArtworkTop(), imageSize, imageSize);
+            } else if (isNewStyleButtonLayout()) {
                 imageSize = getImageSize(messageObject);
                 int top = textY + textHeight + dp(4) + dp(16);
                 float x = (previousWidth - imageSize) / 2f;
@@ -3380,7 +3443,9 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
                 x += dp(8);
             }
             float y;
-            if (isNewStyleButtonLayout()) {
+            if (iosOrdinaryGift) {
+                y = ordinaryGiftTitleTop;
+            } else if (isNewStyleButtonLayout()) {
                 float top = backgroundRect != null ? backgroundRect.top : (textY + textHeight + dp(4));
                 y = top + (imageSize > 0 ? (dp(16) * 2 + imageSize) : dp(16));
             } else {
@@ -3651,7 +3716,10 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
                 canvas.save();
                 float s = 1f - progressToProgress;
                 canvas.scale(s, s, giftButtonRect.centerX(), giftButtonRect.centerY());
-                canvas.translate(x, giftButtonRect.top + dp(7));
+                final float buttonTextTop = iosOrdinaryGift
+                        ? giftButtonRect.centerY() - giftPremiumButtonLayout.getHeight() / 2f
+                        : giftButtonRect.top + dp(7);
+                canvas.translate(x, buttonTextTop);
                 canvas.translate((giftRectSize - dp(16) - giftPremiumButtonLayout.getWidth()) / 2f, 0);
                 giftPremiumButtonLayout.draw(canvas);
                 canvas.restore();
@@ -4126,7 +4194,9 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
                 AndroidUtilities.rectTmp.set(x, y, x + giftRectSize, y + backgroundRectHeight);
             } else {
                 y += dp(12);
-                AndroidUtilities.rectTmp.set(x, y, x + giftRectSize, y + giftRectSize + giftPremiumAdditionalHeight);
+                final int cardHeight = usesIosOrdinaryGiftCard(messageObject)
+                        ? backgroundRectHeight : giftRectSize + giftPremiumAdditionalHeight;
+                AndroidUtilities.rectTmp.set(x, y, x + giftRectSize, y + cardHeight);
             }
             if (messageObject != null && messageObject.type == MessageObject.TYPE_GIFT_PREMIUM && !giftPremiumTextCollapsed && giftPremiumText != null && giftPremiumTextCollapsedHeight > 0) {
                 AndroidUtilities.rectTmp.bottom -= (giftPremiumText.layout.getHeight() - giftPremiumTextCollapsedHeight) * (1f - giftPremiumTextExpandedAnimated.get());
@@ -4172,8 +4242,11 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
     }
 
     private static boolean usesIosOrdinaryGiftCard(MessageObject messageObject) {
-        return app.exteraless.appearance.AppearanceConfig.iosMode()
-                && messageObject != null && messageObject.messageOwner != null
+        return app.exteraless.appearance.AppearanceConfig.iosMode() && isOrdinaryGift(messageObject);
+    }
+
+    private static boolean isOrdinaryGift(MessageObject messageObject) {
+        return messageObject != null && messageObject.messageOwner != null
                 && messageObject.messageOwner.action instanceof TLRPC.TL_messageActionStarGift;
     }
 

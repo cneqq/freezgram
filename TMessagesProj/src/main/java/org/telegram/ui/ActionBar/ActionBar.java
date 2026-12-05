@@ -421,7 +421,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             if (avatar != null) {
                 final float cx = avatarContainer.getX() + avatar.getX() + avatar.getWidth() / 2f;
                 final float cy = avatarContainer.getY() + avatar.getY() + avatar.getHeight() / 2f;
-                final float half = dp(app.freezgram.IosLiquidGlassChatHeader.sidePillDiameterDp()) / 2f;
+                final float half = avatarContainer.getIosHeaderSideDiameter() / 2f;
                 out.set(cx - half, cy - half, cx + half, cy + half);
                 return false;
             }
@@ -1761,8 +1761,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
         int textLeft;
         if (backButtonImageView != null && backButtonImageView.getVisibility() != GONE) {
-            final int extra = iosChatHeaderGlass ? app.freezgram.IosLiquidGlassChatHeader.controlsExtraDp() : 0;
-            backButtonImageView.measure(MeasureSpec.makeMeasureSpec(dp(54 + extra), MeasureSpec.EXACTLY), actionBarHeightSpec);
+            final int buttonWidth = iosChatHeaderGlass && AppearanceConfig.iosMode()
+                    ? dp(10) + app.freezgram.IosLiquidGlassChatHeader.sidePillDiameter(actionBarHeight) : dp(54);
+            backButtonImageView.measure(MeasureSpec.makeMeasureSpec(buttonWidth, MeasureSpec.EXACTLY), actionBarHeightSpec);
             textLeft = dp(AndroidUtilities.isTablet() ? 80 : 72);
         } else {
             textLeft = dp(AndroidUtilities.isTablet() ? 26 : 18);
@@ -2872,6 +2873,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 && compactAvatar.getVisibility() == View.VISIBLE && !glassOnlyBack
                 && (menu == null || !menu.searchFieldVisible()) && searchFactor == 0f && actionModeFactor == 0f;
         if (iosTitleBesideMenu) {
+            drawIosHeaderBackPill(canvas, hasBackButton, (t + b) / 2, compactAvatar.getIosHeaderSideDiameter());
             drawIosHeaderTitlePill(canvas, compactAvatar, (t + b) / 2);
         }
         if (!compactIos && !iosTitleBesideMenu && !iosSelection && glassDrawable != null && drawGlassMiddlePill && !glassOnlyBack && drawGlassTitle) {
@@ -2925,7 +2927,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 }
             }
         }
-        if (!compactIos && glassDrawableBack != null && hasBackButton) {
+        if (!compactIos && !iosTitleBesideMenu && glassDrawableBack != null && hasBackButton) {
             final int inset = iosChatHeaderGlass ? dp(3) : 0;
             glassDrawableBack.setBounds(inset, t + inset, s + p * 2 - inset, b - inset);
             glassDrawableBack.draw(canvas);
@@ -3008,11 +3010,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     }
 
     private void drawCompactIosHeaderPills(Canvas canvas, ChatAvatarContainer avatar, boolean hasBackButton, int centerY) {
-        final int diameter = Math.min(getCurrentActionBarHeight(), dp(app.freezgram.IosLiquidGlassChatHeader.sidePillDiameterDp()));
-        if (hasBackButton && glassDrawableBack != null) {
-            final int centerX = Math.round(backButtonImageView.getX() + backButtonImageView.getWidth() / 2f);
-            drawCompactIosHeaderPill(canvas, glassDrawableBack, centerX, centerY, diameter, diameter);
-        }
+        final int diameter = avatar.getIosHeaderSideDiameter();
+        drawIosHeaderBackPill(canvas, hasBackButton, centerY, diameter);
         drawIosHeaderTitlePill(canvas, avatar, centerY);
         final View avatarView = getGlassMenuAvatarView(avatar);
         if (avatarView != null && glassDrawableMenu != null && !doNotDrawGlassMenu) {
@@ -3029,6 +3028,13 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
     }
 
+    private void drawIosHeaderBackPill(Canvas canvas, boolean hasBackButton, int centerY, int diameter) {
+        if (hasBackButton && glassDrawableBack != null) {
+            final int centerX = Math.round(backButtonImageView.getX() + backButtonImageView.getWidth() / 2f);
+            drawCompactIosHeaderPill(canvas, glassDrawableBack, centerX, centerY, diameter, diameter);
+        }
+    }
+
     private void drawIosHeaderTitlePill(Canvas canvas, ChatAvatarContainer avatar, int centerY) {
         if (glassDrawable == null || !drawGlassMiddlePill || !drawGlassTitle || doNotDrawCenterGlass) return;
         final int width = avatar.getIosHeaderTitlePillWidth(getWidth());
@@ -3038,9 +3044,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         final int height = avatar.getIosHeaderTitlePillHeight();
         glassTitleUsedCompactPill = true;
-        glassDrawable.setContinuousCorners(true);
-        setCompactIosHeaderPillBounds(glassDrawable, getWidth() / 2, centerY, width, height, Math.round(height * .43f));
-        glassDrawable.draw(canvas);
+        glassDrawable.setContinuousCorners(false);
+        drawCompactIosHeaderPill(canvas, glassDrawable, getWidth() / 2, centerY, width, height);
     }
 
     private void drawCompactIosHeaderPill(Canvas canvas, BlurredBackgroundDrawable drawable,
@@ -3120,7 +3125,16 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
         @Override
         public void onDraw(Canvas canvas) {
-            super.onDraw(canvas);
+            if (iosChatHeaderGlass && AppearanceConfig.iosMode()) {
+                final float scale = app.freezgram.IosLiquidGlassChatHeader.sidePillDiameter(getCurrentActionBarHeight())
+                        / (float) dp(app.freezgram.IosLiquidGlassChatHeader.PILL_HEIGHT_DP);
+                final int save = canvas.save();
+                canvas.scale(scale, scale, getWidth() / 2f, getHeight() / 2f);
+                super.onDraw(canvas);
+                canvas.restoreToCount(save);
+            } else {
+                super.onDraw(canvas);
+            }
             if (countLayout == null || unreadCount == 0 || pluginUnreadBadgeDepth > 0)
                 return;
 

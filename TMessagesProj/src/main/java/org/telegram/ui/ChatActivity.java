@@ -33539,6 +33539,10 @@ public class ChatActivity extends BaseFragment implements
         super.onResume();
         if (lastChatFontSize != SharedConfig.fontSize) {
             lastChatFontSize = SharedConfig.fontSize;
+            if (actionBar != null) {
+                actionBar.requestLayout();
+                actionBar.invalidate();
+            }
             if (avatarContainer != null) avatarContainer.requestLayout();
             if (chatActivityEnterView != null) chatActivityEnterView.requestLayout();
             if (chatAdapter != null) chatAdapter.notifyDataSetChanged();

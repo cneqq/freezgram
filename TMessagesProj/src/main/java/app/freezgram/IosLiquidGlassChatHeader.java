@@ -18,7 +18,7 @@ public final class IosLiquidGlassChatHeader {
     public static final int AVATAR_SIZE_DP = 38;
     public static final int SIDE_INSET_DP = 8;
     public static final int TITLE_PADDING_DP = 16;
-    private static final int TITLE_PILL_WIDTH_DP = 190;
+    private static final int MIN_TITLE_CONTENT_WIDTH_DP = 158;
 
     private IosLiquidGlassChatHeader() {}
 
@@ -26,14 +26,19 @@ public final class IosLiquidGlassChatHeader {
         return Math.min(8, Math.max(0, SharedConfig.chatFontSizeDelta()) * 2 / 3);
     }
 
-    public static int sidePillDiameterDp() {
-        return PILL_HEIGHT_DP + controlsExtraDp();
+    public static int sidePillDiameter(int rowHeight) {
+        final int delta = Math.max(-4, Math.min(10, SharedConfig.chatFontSizeDelta()));
+        return Math.min(rowHeight, dp(PILL_HEIGHT_DP + delta));
     }
 
-    public static int getTitlePillWidth(int viewportWidth, int menuWidth) {
-        final int desired = dp(TITLE_PILL_WIDTH_DP + Math.min(20, Math.max(0, SharedConfig.chatFontSizeDelta()) * 2));
-        final int occupiedSide = dp(sidePillDiameterDp() + SIDE_INSET_DP * 2) + menuWidth;
-        return Math.min(desired, Math.max(0, viewportWidth - 2 * occupiedSide));
+    public static int getTitlePillMaxWidth(int viewportWidth, int menuWidth, int sideDiameter) {
+        final int occupiedSide = sideDiameter + dp(SIDE_INSET_DP * 2) + menuWidth;
+        return Math.max(0, viewportWidth - 2 * occupiedSide);
+    }
+
+    public static int getTitlePillWidth(int viewportWidth, int contentWidth, int menuWidth, int sideDiameter) {
+        final int width = Math.max(dp(MIN_TITLE_CONTENT_WIDTH_DP), contentWidth) + 2 * dp(TITLE_PADDING_DP);
+        return Math.min(width, getTitlePillMaxWidth(viewportWidth, menuWidth, sideDiameter));
     }
 
     public static boolean isRequested() {

@@ -10,6 +10,10 @@ public final class ProfileMusicPulse {
     private float averageBass;
     private float beat;
     private long beatTime = -1;
+    private final long[] orbitBeatTimes = new long[12];
+    private final float[] orbitBeatStrengths = new float[orbitBeatTimes.length];
+    private int orbitBeatNext;
+    private int orbitBeatCount;
 
     private float level;
     private float bass;
@@ -21,8 +25,13 @@ public final class ProfileMusicPulse {
         } else {
             final float onset = low - averageBass;
             if (onset > .035f && (beatTime < 0 || now - beatTime >= 130)) {
-                beat = Math.max(beat, Math.min(1f, 4f * onset));
+                final float accent = Math.min(1f, 4f * onset);
+                beat = Math.max(beat, accent);
                 beatTime = now;
+                orbitBeatTimes[orbitBeatNext] = now;
+                orbitBeatStrengths[orbitBeatNext] = accent;
+                orbitBeatNext = (orbitBeatNext + 1) % orbitBeatTimes.length;
+                orbitBeatCount = Math.min(orbitBeatCount + 1, orbitBeatTimes.length);
             }
             averageBass += (low - averageBass) * .18f;
         }
@@ -62,7 +71,22 @@ public final class ProfileMusicPulse {
         return beat;
     }
 
+    /** The signed ripple at a point on the orbit, with the distance measured from the avatar in dp. */
+    public float orbitRipple(float distance) {
+        if (level <= .002f) return 0f;
+        final double delay = distance / 650.0;
+        double ripple = 0.0;
+        for (int i = 0; i < orbitBeatCount; i++) {
+            final double age = (frameTime - orbitBeatTimes[i]) / 1000.0 - delay;
+            if (age > 0.0 && age < 1.8) {
+                ripple += orbitBeatStrengths[i] * Math.exp(-age / .32) * Math.sin(age * 13.0);
+            }
+        }
+        return level * (float) Math.max(-1.0, Math.min(1.0, ripple));
+    }
+
     public void reset() {
+        orbitBeatNext = orbitBeatCount = 0;
         sampleTime = frameTime = beatTime = -1;
         level = bass = energy = beat = averageBass = 0f;
     }

@@ -600,9 +600,9 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
     // ProfileOrbit assigns the first three gifts to the middle, inner and outer rings.
     private static final OrbitRing[] ORBIT_RINGS = {
-            new OrbitRing(112f, 26f, 26, -10),
-            new OrbitRing(88f, 30f, 30, 14),
-            new OrbitRing(134f, 22f, 22, 6)
+            new OrbitRing(125f, 26f, 29, -10),
+            new OrbitRing(100f, 30f, 34, 14),
+            new OrbitRing(149f, 22f, 25, 6)
     };
 
     private void buildBubbleOutline(float radius, float phase, float pullX, float pullY) {
@@ -664,7 +664,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         orbitAvatarClip.addOval(orbitAvatarBounds, Path.Direction.CW);
 
         final float outerRadius = ORBIT_RINGS[ORBIT_RINGS.length - 1].radius;
-        final float orbitScale = Math.min(getWidth() * .30f / outerRadius, avatarWidth / 120f);
+        final float orbitScale = Math.min(getWidth() * .33f / outerRadius, avatarWidth / 120f);
         final float crowdScale = gifts.size() <= 3 ? 1f : Math.max(.5f, .92f - .06f * (gifts.size() - 4));
         bubbleDrawOrder.clear();
         for (int i = 0; i < gifts.size(); i++) {

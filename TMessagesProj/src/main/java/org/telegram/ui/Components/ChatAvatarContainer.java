@@ -927,9 +927,9 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         if (animatedSubtitleTextView != null) {
             animatedSubtitleTextView.setTranslationY(ios ? 0f : -dp(1));
         }
+        final int iosPillHeight = ios ? getIosHeaderPillHeight() : 0;
         if (ios) {
-            final int size = Math.round(getIosHeaderSideDiameter() / AndroidUtilities.density)
-                    - (IosLiquidGlassChatHeader.PILL_HEIGHT_DP - IosLiquidGlassChatHeader.AVATAR_SIZE_DP);
+            final int size = Math.round(iosPillHeight / AndroidUtilities.density);
             if (avatarSizeInDp != size) {
                 avatarSizeInDp = size;
                 applyAvatarRadius(size, avatarRadiusForum, avatarRadiusHasStories);
@@ -940,14 +940,14 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         // Ширина под текст считается от размера аватарки,
         // сама аватарка меряется с отступом ChatHeaderUiHelper.getAvatarInsetPx (при 42dp — как было)
         final int availableWidth = width - dp(((avatarImageView.getVisibility() == VISIBLE || isCentered()) ? avatarSizeInDp + 12 : 0) + 16);
-        final int avatarSizePx = ChatHeaderUiHelper.getAvatarSizePx(avatarSizeInDp);
+        final int avatarSizePx = ios ? iosPillHeight : ChatHeaderUiHelper.getAvatarSizePx(avatarSizeInDp);
         int textWidth = Math.max(0, availableWidth - padding);
         if (ios) {
             final ViewParent parent = getParent();
             final int barWidth = parent instanceof ActionBar && ((ActionBar) parent).getMeasuredWidth() > 0
                     ? ((ActionBar) parent).getMeasuredWidth() : width + getLeft();
             textWidth = Math.max(0, IosLiquidGlassChatHeader.getTitlePillMaxWidth(barWidth,
-                    getActionBarMenuWidth(), getIosHeaderSideDiameter())
+                    getActionBarMenuWidth(), iosPillHeight)
                     - 2 * dp(IosLiquidGlassChatHeader.TITLE_PADDING_DP));
         }
         avatarImageView.measure(MeasureSpec.makeMeasureSpec(avatarSizePx, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(avatarSizePx, MeasureSpec.EXACTLY));
@@ -1053,7 +1053,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         // и setAvatarSizeInDp(46) вызываются вместе из ChatActivity; у нас ChatActivity чужой,
         // поэтому размер применяется здесь же — результат тот же
         setAvatarSizeInDp(usesIosHeaderGeometry()
-                ? IosLiquidGlassChatHeader.AVATAR_SIZE_DP : ChatHeaderUiHelper.getChatAvatarSizeDp());
+                ? Math.round(getIosHeaderPillHeight() / AndroidUtilities.density) : ChatHeaderUiHelper.getChatAvatarSizeDp());
     }
 
     public void setAvatarSizeInDp(int sizeDp) {
@@ -1092,11 +1092,13 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             }
             if (ios && menuWidth == 0 && parent instanceof ActionBar) {
                 final int avatarCenterX = ((ActionBar) parent).getWidth() - left
-                        - dp(IosLiquidGlassChatHeader.SIDE_INSET_DP) - getIosHeaderSideDiameter() / 2;
+                        - dp(IosLiquidGlassChatHeader.SIDE_INSET_DP) - (getIosHeaderPillHeight() + 1) / 2;
                 avatarLeft = avatarCenterX - avatarImageView.getMeasuredWidth() / 2;
             }
         }
-        avatarImageView.layout(avatarLeft, avatarInsetPx + viewTop, avatarLeft + avatarImageView.getMeasuredWidth(), avatarInsetPx + viewTop + avatarImageView.getMeasuredHeight());
+        final int avatarTop = ios ? rowCenterY - avatarImageView.getMeasuredHeight() / 2 : avatarInsetPx + viewTop;
+        avatarImageView.layout(avatarLeft, avatarTop, avatarLeft + avatarImageView.getMeasuredWidth(),
+                avatarTop + avatarImageView.getMeasuredHeight());
 
         int l = leftPadding + (avatarImageView.getVisibility() == VISIBLE && !isCentered()
                 ? dp(material3 ? avatarSizeInDp + (glassMode ? 10.66f : 12f) : (glassMode ? 49.66f : 55f))
@@ -2219,8 +2221,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         return subtitleTextView != null ? subtitleTextView.getTextHeight() : animatedSubtitleTextView.getTextHeight();
     }
 
-    public int getIosHeaderSideDiameter() {
-        return IosLiquidGlassChatHeader.sidePillDiameter(ActionBar.getCurrentActionBarHeight());
+    public int getIosHeaderPillHeight() {
+        return IosLiquidGlassChatHeader.pillHeight(ActionBar.getCurrentActionBarHeight());
     }
 
     public int getIosHeaderTitlePillWidth(int viewportWidth) {
@@ -2231,13 +2233,6 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         final int subtitleWidth = getSubtitleTextView().getVisibility() == GONE ? 0 : hasStaticSubtitle
                 ? (int) Math.ceil(subtitleTextView.getExactWidthIncludeDrawables()) : animatedSubtitleTextView.width();
         final int contentWidth = Math.max(titleWidth, Math.max(subtitleWidth, typingWidth));
-        return IosLiquidGlassChatHeader.getTitlePillWidth(viewportWidth, contentWidth, getActionBarMenuWidth(), getIosHeaderSideDiameter());
-    }
-
-    public int getIosHeaderTitlePillHeight() {
-        final int subtitleHeight = getIosSubtitleLineHeight();
-        final int contentHeight = titleTextView.getTextHeight() + subtitleHeight + dp(subtitleHeight > 0 ? 11 : 10);
-        return Math.min(ActionBar.getCurrentActionBarHeight(),
-                Math.max(dp(IosLiquidGlassChatHeader.TITLE_PILL_MIN_HEIGHT_DP), contentHeight));
+        return IosLiquidGlassChatHeader.getTitlePillWidth(viewportWidth, contentWidth, getActionBarMenuWidth(), getIosHeaderPillHeight());
     }
 }

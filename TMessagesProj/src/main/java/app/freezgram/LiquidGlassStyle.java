@@ -158,7 +158,8 @@ public final class LiquidGlassStyle {
                         if (!enabled.getAsBoolean()) {
                             return solidColor != null ? solidColor.getAsInt() : base;
                         }
-                        return Theme.multAlpha(base, Math.max(surface ? .12f : 0f, overlayAlpha(dark, true)));
+                        final float opacity = header ? IosLiquidGlassChatHeader.opacityPercent(dark) / 100f : overlayAlpha(dark, true);
+                        return Theme.multAlpha(base, Math.max(surface ? .12f : 0f, opacity));
                     })
                     .setStrokeColorTop(drawStroke ? 0x33ffffff : 0, drawStroke ? 0x66ffffff : 0)
                     .setStrokeColorBottom(drawStroke ? 0x33000000 : 0, drawStroke ? 0x22000000 : 0)

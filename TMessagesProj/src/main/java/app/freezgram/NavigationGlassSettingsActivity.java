@@ -40,7 +40,7 @@ public final class NavigationGlassSettingsActivity extends BaseFragment {
         return true;
     }
     private GlassPreview preview;
-    private AvatarCornersSeekBar blur, intensity, transparency, edge, width, lift, composerLift, composerSide, composerContent;
+    private AvatarCornersSeekBar blur, intensity, transparency, headerOpacity, edge, width, lift, composerLift, composerSide, composerContent;
     private boolean geometryChanged;
     private org.telegram.ui.Cells.TextCheckCell contacts, enhanceColors, wallpaperDim;
 
@@ -111,6 +111,12 @@ public final class NavigationGlassSettingsActivity extends BaseFragment {
                         transparencySetting.setConfigInt(value); geometryChanged = true; preview.invalidate();
                     });
             if (ios) {
+                headerOpacity = slider(context, optics, R.string.FreezgramIosChatHeaderOpacity, 100,
+                        effectiveHeaderOpacity(), value -> {
+                            AppearanceConfig.iosChatHeaderOpacity.setConfigInt(value);
+                            geometryChanged = true;
+                            preview.invalidate();
+                        });
                 edge = slider(context, optics, R.string.FreezgramIosGlassEdge, 20, AppearanceConfig.iosGlassEdge(), value -> {
                     AppearanceConfig.iosGlassEdge.setConfigInt(value); geometryChanged = true; preview.invalidate();
                 });
@@ -226,6 +232,8 @@ public final class NavigationGlassSettingsActivity extends BaseFragment {
                 if (ios) {
                     AppearanceConfig.iosGlassEdge.setConfigInt(7);
                     edge.setValue(7);
+                    AppearanceConfig.iosChatHeaderOpacity.setConfigInt(-1);
+                    headerOpacity.setValue(effectiveHeaderOpacity());
                 }
                 blur.setValue(LiquidGlassStyle.blurRadiusDp());
                 intensity.setValue(LiquidGlassStyle.refraction());
@@ -257,6 +265,10 @@ public final class NavigationGlassSettingsActivity extends BaseFragment {
 
     private int effectiveTransparency() {
         return Math.round(100 * (1 - IosLiquidGlassNavigation.overlayAlpha(Theme.isCurrentThemeDark())));
+    }
+
+    private int effectiveHeaderOpacity() {
+        return IosLiquidGlassChatHeader.opacityPercent(Theme.isCurrentThemeDark());
     }
 
     private AvatarCornersSeekBar slider(Context context, LinearLayout parent, int title, int max,

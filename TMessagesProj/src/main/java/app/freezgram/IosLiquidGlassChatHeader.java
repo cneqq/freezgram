@@ -13,9 +13,7 @@ import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProvider
 
 /** Header eligibility; optical parameters come from LiquidGlassStyle. */
 public final class IosLiquidGlassChatHeader {
-    public static final int PILL_HEIGHT_DP = 44;
-    public static final int TITLE_PILL_MIN_HEIGHT_DP = 48;
-    public static final int AVATAR_SIZE_DP = 38;
+    public static final int PILL_HEIGHT_DP = 48;
     public static final int SIDE_INSET_DP = 8;
     public static final int TITLE_PADDING_DP = 16;
     private static final int MIN_TITLE_CONTENT_WIDTH_DP = 158;
@@ -26,8 +24,8 @@ public final class IosLiquidGlassChatHeader {
         return Math.min(8, Math.max(0, SharedConfig.chatFontSizeDelta()) * 2 / 3);
     }
 
-    public static int sidePillDiameter(int rowHeight) {
-        final int delta = Math.max(-4, Math.min(10, SharedConfig.chatFontSizeDelta()));
+    public static int pillHeight(int rowHeight) {
+        final int delta = Math.max(-4, Math.min(8, SharedConfig.chatFontSizeDelta()));
         return Math.min(rowHeight, dp(PILL_HEIGHT_DP + delta));
     }
 
@@ -39,6 +37,11 @@ public final class IosLiquidGlassChatHeader {
     public static int getTitlePillWidth(int viewportWidth, int contentWidth, int menuWidth, int sideDiameter) {
         final int width = Math.max(dp(MIN_TITLE_CONTENT_WIDTH_DP), contentWidth) + 2 * dp(TITLE_PADDING_DP);
         return Math.min(width, getTitlePillMaxWidth(viewportWidth, menuWidth, sideDiameter));
+    }
+
+    public static int opacityPercent(boolean dark) {
+        final int opacity = AppearanceConfig.iosChatHeaderOpacity();
+        return opacity < 0 ? Math.round(100f * LiquidGlassStyle.overlayAlpha(dark, true)) : opacity;
     }
 
     public static boolean isRequested() {

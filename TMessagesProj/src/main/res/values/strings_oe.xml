@@ -108,6 +108,7 @@
     <string name="FreezgramPanelBlur">Background blur</string>
     <string name="FreezgramPanelIntensity">Refraction intensity</string>
     <string name="FreezgramPanelTransparency">Fill transparency</string>
+    <string name="FreezgramIosChatHeaderOpacity">Chat header pill opacity</string>
     <string name="FreezgramPanelReset">Reset appearance</string>
     <string name="FreezgramPanelPreviewInfo">Used when Liquid Glass is enabled. Sample content. Changes apply to the panel when you return. Liquid Glass needs Android 13+, blur enabled and power saving off.</string>
     <string name="FreezgramPanelWidth">Panel width</string>

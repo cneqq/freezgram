@@ -81,6 +81,7 @@
     <string name="FreezgramPanelBlur">Размытие фона</string>
     <string name="FreezgramPanelIntensity">Сила преломления</string>
     <string name="FreezgramPanelTransparency">Прозрачность заливки</string>
+    <string name="FreezgramIosChatHeaderOpacity">Непрозрачность плашек шапки чата</string>
     <string name="FreezgramPanelReset">Сбросить оформление</string>
     <string name="FreezgramPanelPreviewInfo">Используется при включённом Liquid Glass. Пример содержимого. Изменения применяются к панели при возвращении. Liquid Glass требует Android 13+, включённого размытия и отключённого энергосбережения.</string>
     <string name="FreezgramPanelWidth">Ширина панели</string>

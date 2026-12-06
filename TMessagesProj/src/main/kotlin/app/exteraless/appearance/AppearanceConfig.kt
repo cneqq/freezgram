@@ -683,6 +683,14 @@ object AppearanceConfig {
     @JvmField val iosGlassBlur = addConfig("FreezgramIosGlassBlur", ConfigItem.configTypeInt, 9)
     @JvmField val iosGlassIntensity = addConfig("FreezgramIosGlassIntensity", ConfigItem.configTypeInt, 38)
     @JvmField val iosGlassTransparency = addConfig("FreezgramIosGlassTransparency", ConfigItem.configTypeInt, -1)
+    @JvmField val iosChatHeaderOpacity = addConfig("FreezgramIosChatHeaderOpacity", ConfigItem.configTypeInt, -1)
+
+    @JvmStatic
+    fun iosChatHeaderOpacity(): Int {
+        ensureLoaded()
+        return iosChatHeaderOpacity.Int().coerceIn(-1, 100)
+    }
+
     @JvmField val iosGlassEdge = addConfig("FreezgramIosGlassEdge", ConfigItem.configTypeInt, 7)
     @JvmField val iosGlassEnhanceColors = addConfig("FreezgramIosGlassEnhanceColors", ConfigItem.configTypeBool, false)
     @JvmField val iosGlassWallpaperDim = addConfig("FreezgramIosGlassWallpaperDim", ConfigItem.configTypeBool, false)

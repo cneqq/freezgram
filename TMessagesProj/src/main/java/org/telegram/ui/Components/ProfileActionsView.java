@@ -422,11 +422,12 @@ public class ProfileActionsView extends View {
                 if (useIosGlass) {
                     iosActionRim.draw(canvas, iosActionBounds, radius, iosCoverColor, alpha);
                 } else {
-                    final float width = AndroidUtilities.dpf2(.7f);
+                    final float rimStrokeWidth = AndroidUtilities.dpf2(.7f);
                     iosActionPaint.setStyle(Paint.Style.STROKE);
-                    iosActionPaint.setStrokeWidth(width);
+                    iosActionPaint.setStrokeWidth(rimStrokeWidth);
                     iosActionPaint.setColor(Theme.multAlpha(iosActionIconColor, .18f * alpha));
-                    canvas.drawCircle(iosActionBounds.centerX(), iosActionBounds.centerY(), Math.max(0, radius - width / 2f), iosActionPaint);
+                    canvas.drawCircle(iosActionBounds.centerX(), iosActionBounds.centerY(),
+                            Math.max(0, radius - rimStrokeWidth / 2f), iosActionPaint);
                     iosActionPaint.setStyle(Paint.Style.FILL);
                 }
                 continue;

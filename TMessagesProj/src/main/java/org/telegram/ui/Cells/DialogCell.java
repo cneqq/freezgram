@@ -217,6 +217,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
     public void useIosProfilePreview() {
         setPreviewTypefaces(app.freezgram.IosTypography.Profile.SEMIBOLD, app.freezgram.IosTypography.Profile.REGULAR);
+        iosNamePaint.setTextSize(dp(16));
+        iosMessagePaint.setTextSize(dp(15));
         profilePreviewTimePaint = new TextPaint(Theme.dialogs_timePaint);
         profilePreviewTimePaint.setTypeface(app.freezgram.IosTypography.Profile.REGULAR);
     }

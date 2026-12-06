@@ -314,6 +314,24 @@ public class ProfileActionsView extends View {
         return iosLayout && (mode == MODE_CHANNEL || mode == MODE_GROUP || mode == MODE_FORUM);
     }
 
+    private final RectF giftLightBounds = new RectF();
+
+    public void drawGiftLights(Canvas canvas, org.telegram.ui.Stars.ProfileGiftsView gifts) {
+        if (!usesRoundIosActions() || getVisibility() != VISIBLE || getAlpha() <= 0f) return;
+        final float reveal = Utilities.clamp01((Math.max(0f, currentHeight - ypadding - top) / targetHeight - .2f) / .8f);
+        if (reveal <= 0f) return;
+        for (Action action : actions) {
+            if (action.isDeleted || action.rect.isEmpty()) continue;
+            getActionBackgroundBounds(action.rect, giftLightBounds);
+            final float inset = giftLightBounds.width() * (1f - action.getScale()) * .5f;
+            giftLightBounds.inset(inset, inset);
+            giftLightBounds.offset(getX(), getY());
+            if (!giftLightBounds.isEmpty() && (clipHeight < 0f || giftLightBounds.bottom <= clipHeight)) {
+                gifts.drawActionGlint(canvas, giftLightBounds, reveal * action.getAlpha() * getAlpha());
+            }
+        }
+    }
+
     private void getActionBackgroundBounds(RectF row, RectF bounds) {
         bounds.set(row);
         if (usesRoundIosActions()) {

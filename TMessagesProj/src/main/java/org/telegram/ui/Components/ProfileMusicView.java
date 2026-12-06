@@ -20,6 +20,7 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -31,6 +32,8 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.MediaController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
@@ -40,6 +43,8 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+
+import java.util.function.Supplier;
 
 import xyz.nextalone.nagram.NaConfig;
 
@@ -285,9 +290,21 @@ public class ProfileMusicView extends View {
         invalidate();
     }
 
+    private Supplier<MessageObject> playingTrack;
+    private MessageObject scrubTrack;
+    private float scrubDownX, scrubDownY, scrubStart, scrubProgress;
+    private boolean scrubbing, ownsTouch;
+    private int scrubPointerId;
+    private final Paint progressFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    public void setPlaybackSource(Supplier<MessageObject> source) {
+        playingTrack = source;
+        invalidate();
+    }
+
     private boolean longPressed;
     private final Runnable longPressRunnable = () -> {
-        if (bounce.isPressed()) {
+        if (bounce.isPressed() && !scrubbing) {
             longPressed = true;
             bounce.setPressed(false);
             performLongClick();
@@ -296,6 +313,7 @@ public class ProfileMusicView extends View {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
+        if (playingTrack != null) return handleMusicTouch(event);
         final float alpha = getRevealProgress();
         if (alpha <= 0) return false;
         if (event.getAction() == MotionEvent.ACTION_DOWN) {
@@ -320,6 +338,77 @@ public class ProfileMusicView extends View {
             bounce.setPressed(false);
         }
         return bounce.isPressed() || longPressed;
+    }
+
+    private boolean handleMusicTouch(MotionEvent event) {
+        final int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            resetMusicTouch();
+            if (getRevealProgress() <= 0f || !rect.contains(event.getX(), event.getY())) return false;
+            ownsTouch = true;
+            longPressed = false;
+            scrubPointerId = event.getPointerId(0);
+            scrubDownX = event.getX();
+            scrubDownY = event.getY();
+            scrubTrack = playingTrack.get();
+            scrubStart = scrubTrack == null ? 0f : scrubTrack.audioProgress;
+            bounce.setPressed(true);
+            if (isLongClickable()) postDelayed(longPressRunnable, ViewConfiguration.getLongPressTimeout());
+            return true;
+        }
+        if (!ownsTouch) return false;
+        final int pointer = event.findPointerIndex(scrubPointerId);
+        if (pointer < 0 || action == MotionEvent.ACTION_CANCEL
+                || action == MotionEvent.ACTION_POINTER_UP && event.getActionIndex() == pointer) {
+            resetMusicTouch();
+            return true;
+        }
+
+        if (action == MotionEvent.ACTION_MOVE && !longPressed) {
+            final float dx = event.getX(pointer) - scrubDownX;
+            final float dy = event.getY(pointer) - scrubDownY;
+            final int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+            if (!scrubbing && Math.max(Math.abs(dx), Math.abs(dy)) > slop) {
+                removeCallbacks(longPressRunnable);
+                bounce.setPressed(false);
+                if (Math.abs(dx) > Math.abs(dy) * 1.2f && scrubTrack != null && scrubTrack.getDuration() > 0) {
+                    scrubbing = true;
+                    if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                }
+            }
+            if (scrubbing) {
+                scrubProgress = progressForDrag(dx);
+                invalidate();
+            }
+        } else if (action == MotionEvent.ACTION_UP) {
+            if (scrubbing && scrubTrack == playingTrack.get()) {
+                MediaController.getInstance().seekToProgress(scrubTrack, progressForDrag(event.getX(pointer) - scrubDownX));
+            } else if (!scrubbing && !longPressed && bounce.isPressed() && rect.contains(event.getX(pointer), event.getY(pointer))) {
+                performClick();
+            }
+            resetMusicTouch();
+        }
+        return true;
+    }
+
+    private float progressForDrag(float dx) {
+        return Utilities.clamp01(scrubStart + (LocaleController.isRTL ? -dx : dx) / Math.max(1f, rect.width()));
+    }
+
+    private void resetMusicTouch() {
+        removeCallbacks(longPressRunnable);
+        if (scrubbing && getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
+        scrubbing = ownsTouch = false;
+        scrubTrack = null;
+        bounce.setPressed(false);
+        invalidate();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        resetMusicTouch();
+        super.onDetachedFromWindow();
     }
 
     private float getRevealProgress() {
@@ -492,6 +581,16 @@ public class ProfileMusicView extends View {
 
         canvas.save();
         canvas.clipPath(clipPath);
+        if (playingTrack != null) {
+            final MessageObject playing = playingTrack.get();
+            final float progress = scrubbing && scrubTrack == playing ? scrubProgress : playing == null ? 0f : Utilities.clamp01(playing.audioProgress);
+            if (progress > 0f) {
+                progressFill.setColor(Theme.multAlpha(textColor, alpha * (scrubbing ? .32f : .20f)));
+                final float width = rect.width() * progress;
+                final float leftEdge = LocaleController.isRTL ? rect.right - width : rect.left;
+                canvas.drawRect(leftEdge, rect.top, leftEdge + width, rect.bottom, progressFill);
+            }
+        }
         final float contentInset = iosLayout ? (containerWidth - getContentWidth(containerWidth)) / 2f : getPillHorizontalPadding();
         canvas.translate(rect.left + contentInset, 0);
         drawContent(canvas, alpha);

@@ -12,10 +12,13 @@ import android.graphics.Path;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.RadialGradient;
+import android.graphics.RenderNode;
+import android.os.Build;
 import android.graphics.RectF;
 import android.graphics.Region;
 import android.graphics.Shader;
 import android.os.SystemClock;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.view.ViewConfiguration;
@@ -43,11 +46,13 @@ import org.telegram.ui.Components.AnimatedFloat;
 import org.telegram.ui.Components.ButtonBounce;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.ProfileMusicPulse;
+import org.telegram.ui.Components.ProfileActionsView;
 import org.telegram.ui.ProfileActivity;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.function.Consumer;
 
 public class ProfileGiftsView extends View implements NotificationCenter.NotificationCenterDelegate {
 
@@ -186,7 +191,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         private StarsReactionsSheet.Particles particles;
         private float offsetX, offsetY, velocityX, velocityY;
         private float lift, liftVelocity;
-        private float bubbleCenterX, bubbleCenterY;
+        private float bubbleCenterX, bubbleCenterY, bubbleScale, bubbleAlpha, bubblePulse;
+        private boolean thrown;
         private float orbitX, orbitY, orbitDepth, orbitZ, orbitAngle;
         private OrbitRing orbitRing;
         private RadialGradient bubbleTint;
@@ -279,8 +285,6 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
         private void drawBubble(Canvas canvas, float cx, float cy, float scale, float alpha, float phase, boolean effects, float pulse) {
             final float radius = dpf2(23);
-            bubbleCenterX = cx;
-            bubbleCenterY = cy;
             final float pullLimit = radius * .26f;
             final float pullX = effects ? Utilities.clamp(-velocityX * .025f, pullLimit, -pullLimit) : 0f;
             final float pullY = effects ? Utilities.clamp(-velocityY * .025f, pullLimit, -pullLimit) : 0f;
@@ -288,9 +292,12 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             bubbleOutline.computeBounds(bounds, true);
             bounds.set(cx + bounds.left * scale, cy + bounds.top * scale,
                     cx + bounds.right * scale, cy + bounds.bottom * scale);
+            if (effects) {
+                drawBubbleLens(canvas, cx, cy, radius * scale, alpha);
+            }
             if (effects && bubbleTint == null) {
                 bubbleTint = new RadialGradient(-radius * .26f, -radius * .33f, radius * 1.4f,
-                        new int[]{0x44ffffff, (color & 0xffffff) | 0x63000000, (color & 0xffffff) | 0xbf000000},
+                        new int[]{0x33ffffff, (color & 0xffffff) | 0x45000000, (color & 0xffffff) | 0x9f000000},
                         new float[]{0f, .57f, 1f}, Shader.TileMode.CLAMP);
             }
             canvas.save();
@@ -515,7 +522,62 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     }
 
     private long lastBubbleFrame;
-    private float bubblePhase = .6f;
+    private float bubblePhase = .6f, spinVelocity, spinX;
+    private RenderNode bubbleBackdrop;
+    private Consumer<Canvas> bubbleBackdropRenderer;
+    private ProfileActionsView litActions;
+
+    public void setLitActions(ProfileActionsView view) {
+        litActions = view;
+    }
+    private boolean backdropReady;
+    private final Path bubbleLensClip = new Path();
+
+    public void setBubbleBackdropRenderer(Consumer<Canvas> renderer) {
+        bubbleBackdropRenderer = renderer;
+    }
+
+    private void recordBubbleBackdrop(Canvas canvas) {
+        backdropReady = false;
+        final int width = getWidth(), height = Math.min(getHeight(), (int) Math.ceil(expandY + dp(72)));
+        if (Build.VERSION.SDK_INT < 33 || bubbleBackdropRenderer == null
+                || !canvas.isHardwareAccelerated() || width <= 0 || height <= 0) return;
+        if (bubbleBackdrop == null) bubbleBackdrop = new RenderNode("Profile gift backdrop");
+        bubbleBackdrop.setPosition(0, 0, width, height);
+        final Canvas recording = bubbleBackdrop.beginRecording(width, height);
+        try {
+            bubbleBackdropRenderer.accept(recording);
+            backdropReady = true;
+        } finally {
+            bubbleBackdrop.endRecording();
+        }
+    }
+
+    private void drawBubbleLens(Canvas canvas, float x, float y, float radius, float alpha) {
+        if (Build.VERSION.SDK_INT < 33 || !backdropReady || radius <= 0) return;
+        final float scale = radius / dpf2(23);
+        bubbleLensClip.set(bubbleOutline);
+        lensMatrix.setScale(scale, scale);
+        lensMatrix.postTranslate(x, y);
+        bubbleLensClip.transform(lensMatrix);
+        final int save = canvas.save();
+        canvas.clipPath(bubbleLensClip);
+        final int layer = canvas.saveLayerAlpha(x - radius * 1.5f, y - radius * 1.5f,
+                x + radius * 1.5f, y + radius * 1.5f, Math.round(228f * alpha));
+        final int edge = canvas.save();
+        canvas.scale(.93f, .93f, x, y);
+        canvas.drawRenderNode(bubbleBackdrop);
+        canvas.restoreToCount(edge);
+        bubbleLensClip.rewind();
+        bubbleLensClip.addCircle(x, y, radius * .78f, Path.Direction.CW);
+        canvas.clipPath(bubbleLensClip);
+        canvas.scale(1.1f, 1.1f, x, y);
+        canvas.drawRenderNode(bubbleBackdrop);
+        canvas.restoreToCount(layer);
+        canvas.restoreToCount(save);
+    }
+
+    private final Matrix lensMatrix = new Matrix();
     private final ArrayList<Gift> bubbleDrawOrder = new ArrayList<>();
     private final Path orbitAvatarClip = new Path();
     private final RectF orbitAvatarBounds = new RectF();
@@ -581,8 +643,14 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         final float dt = animate && lastBubbleFrame != 0 ? Math.min(.032f, (now - lastBubbleFrame) / 1000f) : 0f;
         lastBubbleFrame = animate ? now : 0;
         final float groove = musicPulse == null ? 0f : musicPulse.level() * musicPulse.energy();
-        bubblePhase = (bubblePhase + dt * .35f * (1f + .35f * groove)) % FULL_TURN;
-        bubbleHitHeight = expandY;
+        if (!animate) spinVelocity = 0f;
+        if (!spinningBubbles) {
+            bubblePhase = (bubblePhase + dt * (.35f * (1f + .35f * groove) + spinVelocity)) % FULL_TURN;
+            spinVelocity *= (float) Math.exp(-2.2f * dt);
+        }
+        bubbleHitHeight = expandProgress <= .02f ? expandY : 0f;
+        backdropReady = false;
+        if (effects) recordBubbleBackdrop(canvas);
         bubbleRimPaint.setColor(0xffffffff);
         bubbleRimPaint.setStyle(Paint.Style.STROKE);
         bubbleRimPaint.setStrokeWidth(dpf2(1));
@@ -623,6 +691,11 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 order--;
             }
             bubbleDrawOrder.add(order, gift);
+            placeFloatingGift(gift, centerX, centerY, avatarWidth / 2f, crowdScale, alpha, dt, animate, effects);
+        }
+        if (animate && expandProgress <= .02f) strikeGifts(dt);
+        if (effects && litActions != null && expandProgress < .12f) {
+            litActions.drawGiftLights(canvas, this);
         }
 
         for (Gift gift : bubbleDrawOrder) {
@@ -639,14 +712,18 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                     canvas.clipPath(orbitAvatarClip, Region.Op.DIFFERENCE);
                 }
             }
-            drawFloatingGift(canvas, gift, centerX, centerY, avatarWidth / 2f, crowdScale, alpha, dt, animate, effects, now);
+            if (effects && animate && expandProgress <= .02f) {
+                gift.drawBubbleTrail(canvas, gift.bubbleCenterX, gift.bubbleCenterY, gift.bubbleScale, gift.bubbleAlpha, now);
+            }
+            gift.drawBubble(canvas, gift.bubbleCenterX, gift.bubbleCenterY, gift.bubbleScale, gift.bubbleAlpha,
+                    effects ? gift.orbitAngle : .6f, effects, gift.bubblePulse);
             canvas.restoreToCount(save);
         }
         if (animate) postInvalidateOnAnimation();
     }
 
-    private void drawFloatingGift(Canvas canvas, Gift gift, float centerX, float centerY, float avatarRadius,
-                                  float crowdScale, float alpha, float dt, boolean animate, boolean effects, long now) {
+    private void placeFloatingGift(Gift gift, float centerX, float centerY, float avatarRadius,
+                                   float crowdScale, float alpha, float dt, boolean animate, boolean effects) {
         final boolean held = gift == pressedGift && draggingBubble;
         final float lift = Utilities.clamp01(gift.lift);
         final float enter = animate ? gift.animatedFloat.set(1f) : 1f;
@@ -679,9 +756,17 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             gift.offsetY = targetY;
             gift.velocityX = gift.velocityY = 0f;
         }
-        final float x = homeX + gift.offsetX;
-        final float y = homeY + gift.offsetY;
-        if (effects) {
+        final float outward = animate ? Utilities.clamp01(expandProgress * 2.4f) : 0f;
+        final float length = Math.max(1f, (float) Math.hypot(gift.orbitX, gift.orbitY));
+        final float flight = outward * outward * dpf2(220);
+        final float x = homeX + gift.offsetX + gift.orbitX / length * flight;
+        final float y = homeY + gift.offsetY + gift.orbitY / length * flight;
+        gift.bubbleCenterX = x;
+        gift.bubbleCenterY = y;
+        gift.bubbleScale = scale;
+        gift.bubblePulse = pulse;
+        gift.bubbleAlpha = alpha * presence;
+        if (effects && expandProgress < .12f) {
             final float distance = (float) Math.hypot(x - centerX, y - centerY);
             final float distanceFromRim = Math.max(0f, Math.abs(distance - avatarRadius) - dpf2(13) * scale);
             final float reach = Utilities.clamp01(1f - distanceFromRim / dpf2(56));
@@ -692,13 +777,76 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 gift.avatarGlintY = (y - centerY) / distance;
                 avatarGlintsVisible = true;
             }
-            if (animate) {
-                gift.drawBubbleTrail(canvas, x, y, scale, alpha * presence, now);
-            }
         } else {
             gift.avatarGlintAlpha = 0f;
         }
-        gift.drawBubble(canvas, x, y, scale, alpha * presence, effects ? gift.orbitAngle : .6f, effects, pulse);
+    }
+
+    private void strikeGifts(float dt) {
+        if (dt <= 0f) return;
+        final float maxSpeed = dp(900);
+        for (int i = 0; i < gifts.size(); i++) {
+            final Gift gift = gifts.get(i);
+            if (!gift.thrown || gift == pressedGift) continue;
+            if (Math.hypot(gift.offsetX, gift.offsetY) < dp(3)
+                    && Math.hypot(gift.velocityX, gift.velocityY) < dp(24)) {
+                gift.thrown = false;
+                continue;
+            }
+            for (int j = 0; j < gifts.size(); j++) {
+                final Gift other = gifts.get(j);
+                if (other == gift || other == pressedGift || other.thrown && j < i) continue;
+                final float gap = dpf2(21) * (gift.bubbleScale + other.bubbleScale);
+                if (gap <= 0f) continue;
+                final float separation = gift.orbitDepth * gift.orbitRing.radius - other.orbitDepth * other.orbitRing.radius;
+                final float depth = Utilities.clamp01(1f - Math.abs(separation) * AndroidUtilities.density / (gap * 2f));
+                final float dx = other.bubbleCenterX - gift.bubbleCenterX;
+                final float dy = other.bubbleCenterY - gift.bubbleCenterY;
+                final float distance = (float) Math.hypot(dx, dy);
+                if (distance < .01f || distance >= gap || depth <= 0f) continue;
+                final float nx = dx / distance, ny = dy / distance;
+                final float closing = (gift.velocityX - other.velocityX) * nx + (gift.velocityY - other.velocityY) * ny;
+                final float impulse = Math.min(dp(180), (160f * (gap - distance) + 10f * Math.max(0f, closing)) * dt * depth);
+                gift.velocityX = Utilities.clamp(gift.velocityX - impulse * nx, maxSpeed, -maxSpeed);
+                gift.velocityY = Utilities.clamp(gift.velocityY - impulse * ny, maxSpeed, -maxSpeed);
+                other.velocityX = Utilities.clamp(other.velocityX + impulse * nx, maxSpeed, -maxSpeed);
+                other.velocityY = Utilities.clamp(other.velocityY + impulse * ny, maxSpeed, -maxSpeed);
+            }
+        }
+    }
+
+    private RadialGradient giftLight(Gift gift) {
+        if (gift.avatarTint == null) {
+            gift.avatarTint = new RadialGradient(0, 0, 1,
+                    new int[]{androidx.core.graphics.ColorUtils.blendARGB(gift.color, 0xffffffff, .65f),
+                            gift.color, gift.color & 0x00ffffff},
+                    new float[]{0, .35f, 1}, Shader.TileMode.CLAMP);
+        }
+        return gift.avatarTint;
+    }
+
+    public void drawActionGlint(Canvas canvas, RectF bounds, float buttonAlpha) {
+        final float radius = bounds.width() * .5f;
+        final float cx = bounds.centerX(), cy = bounds.centerY();
+        avatarGlintPaint.setStyle(Paint.Style.STROKE);
+        for (Gift gift : bubbleDrawOrder) {
+            final float dx = gift.bubbleCenterX - cx, dy = gift.bubbleCenterY - cy;
+            final float distance = (float) Math.hypot(dx, dy);
+            if (distance < .01f) continue;
+            final float reach = Utilities.clamp01(1f - (distance - radius - dpf2(13) * gift.bubbleScale) / dp(94));
+            if (reach <= .01f) continue;
+            final float glowRadius = radius * .78f;
+            final RadialGradient shader = giftLight(gift);
+            avatarGlintMatrix.setScale(glowRadius, glowRadius);
+            avatarGlintMatrix.postTranslate(cx + radius * dx / distance, cy + radius * dy / distance);
+            shader.setLocalMatrix(avatarGlintMatrix);
+            avatarGlintPaint.setShader(shader);
+            avatarGlintPaint.setStrokeWidth(dpf2(1.7f));
+            final float depth = gift.orbitZ < 0f ? .55f : 1f;
+            avatarGlintPaint.setAlpha(Math.round(164f * gift.bubbleAlpha * buttonAlpha * depth * reach * reach));
+            canvas.drawOval(bounds, avatarGlintPaint);
+        }
+        avatarGlintPaint.setShader(null);
     }
 
     public void drawAvatarGlints(Canvas canvas) {
@@ -713,17 +861,12 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         avatarGlintPaint.setStyle(Paint.Style.STROKE);
         for (Gift gift : gifts) {
             if (gift.avatarGlintAlpha <= .01f) continue;
-            if (gift.avatarTint == null) {
-                gift.avatarTint = new RadialGradient(0, 0, 1,
-                        new int[]{androidx.core.graphics.ColorUtils.blendARGB(gift.color, 0xffffffff, .65f),
-                                gift.color, gift.color & 0x00ffffff},
-                        new float[]{0, .35f, 1}, Shader.TileMode.CLAMP);
-            }
+            final RadialGradient shader = giftLight(gift);
             avatarGlintMatrix.setScale(glowRadius, glowRadius);
             avatarGlintMatrix.postTranslate(avatarGlintBounds.centerX() + avatarGlintBounds.width() * .5f * gift.avatarGlintX,
                     avatarGlintBounds.centerY() + avatarGlintBounds.height() * .5f * gift.avatarGlintY);
-            gift.avatarTint.setLocalMatrix(avatarGlintMatrix);
-            avatarGlintPaint.setShader(gift.avatarTint);
+            shader.setLocalMatrix(avatarGlintMatrix);
+            avatarGlintPaint.setShader(shader);
             avatarGlintPaint.setStrokeWidth(dpf2(4));
             avatarGlintPaint.setAlpha(Math.round(gift.avatarGlintAlpha * 66));
             canvas.drawOval(avatarGlintBounds, avatarGlintPaint);
@@ -877,12 +1020,14 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private VelocityTracker bubbleVelocity;
     private int bubblePointerId;
     private float downX, downY, holdX, holdY, dragX, dragY;
-    private boolean draggingBubble;
+    private boolean draggingBubble, spinningBubbles;
     private final Runnable liftBubbleOnHold = this::startDraggingBubble;
 
     private void startDraggingBubble() {
         if (pressedGift == null || draggingBubble) return;
         draggingBubble = true;
+        pressedGift.thrown = false;
+        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
         removeCallbacks(liftBubbleOnHold);
         if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
         invalidate();
@@ -893,18 +1038,23 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         if (action == MotionEvent.ACTION_DOWN) {
             finishBubbleGesture();
             pressedGift = getGiftUnder(event.getX(), event.getY());
-            if (pressedGift == null) return false;
+            if (pressedGift == null && (yOutsideSpinArea(event.getY()) || event.getX() < dp(20)
+                    || event.getX() > getWidth() - dp(20)
+                    || orbitAvatarBounds.contains(event.getX(), event.getY()))) return false;
             bubblePointerId = event.getPointerId(0);
             downX = event.getX();
             downY = event.getY();
-            dragX = holdX = pressedGift.bubbleCenterX;
-            dragY = holdY = pressedGift.bubbleCenterY;
+            spinX = downX;
+            if (pressedGift != null) {
+                dragX = holdX = pressedGift.bubbleCenterX;
+                dragY = holdY = pressedGift.bubbleCenterY;
+            }
             bubbleVelocity = VelocityTracker.obtain();
             bubbleVelocity.addMovement(event);
-            postDelayed(liftBubbleOnHold, ViewConfiguration.getLongPressTimeout());
+            if (pressedGift != null) postDelayed(liftBubbleOnHold, ViewConfiguration.getLongPressTimeout());
             return true;
         }
-        if (pressedGift == null || bubbleVelocity == null) return false;
+        if (bubbleVelocity == null) return false;
         bubbleVelocity.addMovement(event);
         final int pointer = event.findPointerIndex(bubblePointerId);
         if (action == MotionEvent.ACTION_CANCEL || pointer < 0
@@ -913,18 +1063,34 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         } else if (action == MotionEvent.ACTION_MOVE) {
             final float dx = event.getX(pointer) - downX;
             final float dy = event.getY(pointer) - downY;
-            dragX = holdX + dx;
-            dragY = holdY + dy;
-            if (Math.hypot(dx, dy) > ViewConfiguration.get(getContext()).getScaledTouchSlop()) {
-                startDraggingBubble();
+            final int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+            if (pressedGift != null) {
+                dragX = holdX + dx;
+                dragY = holdY + dy;
+                if (Math.hypot(dx, dy) > slop) startDraggingBubble();
+            } else {
+                if (!spinningBubbles && Math.abs(dx) > slop && Math.abs(dx) > 1.25f * Math.abs(dy)) {
+                    spinningBubbles = true;
+                    spinVelocity = 0f;
+                    if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                }
+                if (spinningBubbles) {
+                    final float x = event.getX(pointer);
+                    bubblePhase = (bubblePhase + (x - spinX) / spinRadius()) % FULL_TURN;
+                    spinX = x;
+                }
             }
         } else if (action == MotionEvent.ACTION_UP) {
             final Gift gift = pressedGift;
-            final boolean click = !draggingBubble;
-            if (draggingBubble) {
+            final boolean click = gift != null && !draggingBubble;
+            if (spinningBubbles) {
+                bubbleVelocity.computeCurrentVelocity(1000, dp(1400));
+                spinVelocity = Utilities.clamp(bubbleVelocity.getXVelocity(bubblePointerId) / spinRadius(), 8f, -8f);
+            } else if (gift != null && draggingBubble) {
                 bubbleVelocity.computeCurrentVelocity(1000, dp(800));
                 gift.velocityX = lerp(gift.velocityX, bubbleVelocity.getXVelocity(bubblePointerId), .65f);
                 gift.velocityY = lerp(gift.velocityY, bubbleVelocity.getYVelocity(bubblePointerId), .65f);
+                gift.thrown = Math.hypot(gift.velocityX, gift.velocityY) > dp(90);
             }
             finishBubbleGesture();
             if (click) onGiftClick(gift);
@@ -939,8 +1105,19 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         bubbleVelocity.recycle();
         bubbleVelocity = null;
         pressedGift = null;
-        if (draggingBubble && getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
-        draggingBubble = false;
+        if ((draggingBubble || spinningBubbles) && getParent() != null) {
+            getParent().requestDisallowInterceptTouchEvent(false);
+        }
+        draggingBubble = spinningBubbles = false;
+    }
+
+    private float spinRadius() {
+        return Math.max(dp(72), getWidth() * .34f);
+    }
+
+    private boolean yOutsideSpinArea(float y) {
+        return bubbleHitHeight <= 0f || y < Math.max(AndroidUtilities.statusBarHeight, orbitAvatarBounds.top - dp(22))
+                || y > Math.min(bubbleHitHeight, orbitAvatarBounds.bottom + dp(12));
     }
 
     @Override

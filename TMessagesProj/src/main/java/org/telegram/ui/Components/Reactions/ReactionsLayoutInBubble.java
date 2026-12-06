@@ -6,6 +6,7 @@ import static org.telegram.messenger.AndroidUtilities.dpf2;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Matrix;
 import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
@@ -357,73 +358,78 @@ public class ReactionsLayoutInBubble {
         if (isEmpty) {
             return;
         }
+        final float reactionScale = 1f + Utilities.clamp(SharedConfig.chatFontSizeDelta(), 14, -4) * .025f;
         reactionLineWidths.clear();
         int maxWidth = 0;
         int currentX = 0;
         int currentY = 0;
         int lineOffset = 0;
+        int lineHeight = 0;
         final boolean iosMedia = parentView instanceof ChatMessageCell
                 && ((ChatMessageCell) parentView).usesIosMediaReactionCapsule();
         if (iosMedia) {
-            availableWidth = Math.max(availableWidth, dp(92));
+            availableWidth = Math.max(availableWidth, dp(92 * reactionScale));
         }
         this.availableWidth = availableWidth;
         for (int i = 0; i < reactionButtons.size(); i++) {
             ReactionButton button = reactionButtons.get(i);
+            button.setReactionScale(reactionScale);
             if (button.isSmall) {
-                button.width = dp(14);
-                button.height = dp(14);
+                button.width = button.reactionDp(14);
+                button.height = button.reactionDp(14);
             } else if (button.isTag) {
-                button.width = dp(42);
-                button.height = dp(26);
+                button.width = button.reactionDp(42);
+                button.height = button.reactionDp(26);
                 if (button.hasName) {
-                    button.width += button.textDrawable.getAnimateToWidth() + dp(8);
+                    button.width += button.textDrawable.getAnimateToWidth() * reactionScale + button.reactionDp(8);
                 } else if (button.counterDrawable != null && button.count > 1) {
-                    button.width += button.counterDrawable.getCurrentWidth() + dp(8);
+                    button.width += (int) Math.ceil(button.counterDrawable.getCurrentWidth() * reactionScale) + button.reactionDp(8);
                 }
             } else if (iosMedia) {
-                button.height = dp(30);
-                button.width = dp(42);
+                button.height = button.reactionDp(30);
+                button.width = button.reactionDp(42);
                 if (button.avatarsDrawable != null && !button.users.isEmpty()) {
-                    button.avatarsDrawable.setSize(dp(24));
+                    button.avatarsDrawable.setSize(button.reactionDp(24));
                     button.avatarsDrawable.setStepFactor(.5f);
                     button.avatarsDrawable.height = button.height;
-                    button.width += dp(26) + dp(12) * Math.min(2, button.users.size() - 1);
+                    button.width += button.reactionDp(26) + button.reactionDp(12) * Math.min(2, button.users.size() - 1);
                 } else if (button.hasName) {
-                    button.width += button.textDrawable.getAnimateToWidth() + dp(2);
+                    button.width += button.textDrawable.getAnimateToWidth() * reactionScale + button.reactionDp(2);
                 } else if (button.counterDrawable.getCurrentWidth() > 0) {
-                    button.width += button.counterDrawable.getCurrentWidth() + dp(2);
+                    button.width += (int) Math.ceil(button.counterDrawable.getCurrentWidth() * reactionScale) + button.reactionDp(2);
                 }
             } else {
-                button.width = (int) (dp(8) + dp(20) + dp(button.animatedEmojiDrawable != null ? 6 : 4));
-                if (button.avatarsDrawable != null && button.users.size() > 0) {
-                    button.users.size();
-                    int c1 = 1;
-                    int c2 = button.users.size() > 1 ? button.users.size() - 1 : 0;
-                    button.width += dp(2) + c1 * dp(20) + c2 * dp(20) * 0.8f + dp(1);
-                    button.avatarsDrawable.setSize(dp(20));
+                button.width = button.reactionDp(8) + button.reactionDp(20)
+                        + button.reactionDp(button.animatedEmojiDrawable != null ? 6 : 4);
+                if (button.avatarsDrawable != null && !button.users.isEmpty()) {
+                    final int avatarSize = button.reactionDp(20);
+                    final int overlappingAvatars = button.users.size() - 1;
+                    button.width += button.reactionDp(3) + avatarSize + overlappingAvatars * avatarSize * .8f;
+                    button.avatarsDrawable.setSize(button.reactionDp(20));
                     button.avatarsDrawable.setStepFactor(.8f);
-                    button.avatarsDrawable.height = dp(26);
+                    button.avatarsDrawable.height = button.reactionDp(26);
                 } else if (button.hasName) {
-                    button.width += button.textDrawable.getAnimateToWidth() + dp(8);
+                    button.width += button.textDrawable.getAnimateToWidth() * reactionScale + button.reactionDp(8);
                 } else if (button.counterDrawable.getCurrentWidth() > 0) {
-                    button.width += button.counterDrawable.getCurrentWidth() + dp(8);
+                    button.width += (int) Math.ceil(button.counterDrawable.getCurrentWidth() * reactionScale) + button.reactionDp(8);
                 } else {
-                    button.width -= dp(1);
+                    button.width -= button.reactionDp(1);
                 }
-                button.height = dp(26);
+                button.height = button.reactionDp(26);
             }
 
-            if (currentX + button.width > availableWidth && (!iosMedia || currentX > 0)) {
+            if (currentX > 0 && currentX + button.width > availableWidth) {
                 reactionLineWidths.add(currentX);
                 currentX = 0;
-                currentY += button.height + dp(4);
+                currentY += lineHeight + button.reactionDp(4);
+                lineHeight = 0;
                 lineOffset++;
             }
             button.x = currentX;
             button.y = currentY;
             button.top = lineOffset;
-            currentX += button.width + dp(4);
+            lineHeight = Math.max(lineHeight, button.height);
+            currentX += button.width + button.reactionDp(4);
             if (currentX > maxWidth) {
                 maxWidth = currentX;
             }
@@ -460,7 +466,7 @@ public class ReactionsLayoutInBubble {
         } else {
             width = maxWidth;
         }
-        height = currentY + (reactionButtons.isEmpty() ? 0 : dp(iosMedia ? 30 : 26));
+        height = currentY + (reactionButtons.isEmpty() ? 0 : Math.max(lineHeight, dp((iosMedia ? 30 : 26) * reactionScale)));
         drawServiceShaderBackground = 0f;
     }
 
@@ -1000,13 +1006,36 @@ public class ReactionsLayoutInBubble {
             counterDrawable.gravity = Gravity.LEFT;
         }
 
+        private float reactionScale = 1f;
         private final RectF bounds = new RectF(), rect2 = new RectF();
+        private final RectF unscaledTag = new RectF();
+        private final Matrix tagTransform = new Matrix();
         private final Path tagPath = new Path();
+
+        private int reactionDp(float size) {
+            return dp(size * reactionScale);
+        }
+
+        private void setReactionScale(float scale) {
+            if (reactionScale != scale) {
+                reactionScale = scale;
+                if (avatarsDrawable != null) avatarsDrawable.setAvatarsTextSize(reactionDp(22));
+                bounds.setEmpty();
+            }
+        }
         private void drawRoundRect(Canvas canvas, RectF rectF, float r, Paint paint) {
             if (isTag) {
                 if (bounds.left != rectF.left || bounds.top != rectF.top || bounds.right != rectF.right || bounds.bottom != rectF.bottom) {
                     bounds.set(rectF);
-                    fillTagPath(bounds, rect2, tagPath);
+                    if (reactionScale == 1f) {
+                        fillTagPath(bounds, rect2, tagPath);
+                    } else {
+                        unscaledTag.set(0, 0, bounds.width() / reactionScale, bounds.height() / reactionScale);
+                        fillTagPath(unscaledTag, rect2, tagPath);
+                        tagTransform.setScale(reactionScale, reactionScale);
+                        tagTransform.postTranslate(bounds.left, bounds.top);
+                        tagPath.transform(tagTransform);
+                    }
                 }
                 canvas.drawPath(tagPath, paint);
             } else {
@@ -1034,7 +1063,7 @@ public class ReactionsLayoutInBubble {
             float rad = app.exteraless.appearance.AppearanceConfig.getAvatarCorners((float) height);
 
             particles.bounds.set(AndroidUtilities.rectTmp);
-            particles.bounds.inset(-dp(4), -dp(4));
+            particles.bounds.inset(-reactionDp(4), -reactionDp(4));
             particles.setBounds(particles.bounds);
             final boolean needsPostInvalidate = particles.process();
             particles.draw(canvas, ColorUtils.blendARGB(ColorUtils.setAlphaComponent(backgroundColor, 0xFF), ColorUtils.blendARGB(serviceTextColor, ColorUtils.setAlphaComponent(backgroundColor, 0xFF), .4f), getDrawServiceShaderBackground()));
@@ -1059,7 +1088,7 @@ public class ReactionsLayoutInBubble {
             ImageReceiver imageReceiver = animatedEmojiDrawable != null ? animatedEmojiDrawable.getImageReceiver() : this.imageReceiver;
             if (isSmall && imageReceiver != null) {
                 imageReceiver.setAlpha(alpha);
-                drawingImageRect.set((int) x, (int) y, (int) x + dp(14), (int) y + dp(14));
+                drawingImageRect.set((int) x, (int) y, (int) x + reactionDp(14), (int) y + reactionDp(14));
                 imageReceiver.setImageCoords(drawingImageRect);
                 imageReceiver.setRoundRadius(0);
                 drawImage(canvas, drawingImageRect, alpha);
@@ -1154,7 +1183,7 @@ public class ReactionsLayoutInBubble {
             boolean restore = false;
             int w = width;
             if (scrimProgress > 0 && !isTag && scrimPreviewCounterDrawable != null && avatarsDrawable == null) {
-                w = (int) ((iosMedia ? dp(44) : dp(8) + dp(20) + dp(animatedEmojiDrawable != null ? 6 : 4) + dp(8)) + scrimPreviewCounterDrawable.getCurrentWidth());
+                w = (int) ((iosMedia ? reactionDp(44) : reactionDp(8) + reactionDp(20) + reactionDp(animatedEmojiDrawable != null ? 6 : 4) + reactionDp(8)) + scrimPreviewCounterDrawable.getCurrentWidth() * reactionScale);
                 scrimPreviewCounterDrawable.setTextColor(lastDrawnTextColor);
             } else if (progress != 1f && animationType == ANIMATION_TYPE_MOVE) {
                 w = (int) (width * progress + animateFromWidth * (1f - progress));
@@ -1187,9 +1216,9 @@ public class ReactionsLayoutInBubble {
                 }
             }
             if (cutTagCircle) {
-                AndroidUtilities.rectTmp.right += dp(4);
+                AndroidUtilities.rectTmp.right += reactionDp(4);
                 canvas.saveLayerAlpha(AndroidUtilities.rectTmp, 0xFF, Canvas.ALL_SAVE_FLAG);
-                AndroidUtilities.rectTmp.right -= dp(4);
+                AndroidUtilities.rectTmp.right -= reactionDp(4);
             }
             final boolean particlesEnabled = particles != null && LiteMode.isEnabled(LiteMode.FLAG_ANIMATED_EMOJI_REACTIONS);
             drawRoundRect(canvas, AndroidUtilities.rectTmp, rad, paint);
@@ -1209,7 +1238,7 @@ public class ReactionsLayoutInBubble {
                     tagPaint.setAlpha((int) (tagPaint.getAlpha() * alpha));
                     paint = tagPaint;
                 }
-                canvas.drawCircle(AndroidUtilities.rectTmp.right - dp(8.4f), AndroidUtilities.rectTmp.centerY(), dp(2.66f), paint);
+                canvas.drawCircle(AndroidUtilities.rectTmp.right - reactionDp(8.4f), AndroidUtilities.rectTmp.centerY(), reactionDp(2.66f), paint);
             }
             if (cutTagCircle) {
                 canvas.restore();
@@ -1218,53 +1247,56 @@ public class ReactionsLayoutInBubble {
             if (imageReceiver != null) {
                 int size, X;
                 if (paid) {
-                    size = dp(22);
-                    X = dp(4);
+                    size = reactionDp(22);
+                    X = reactionDp(4);
                 } else if (iosMedia) {
-                    size = dp(20);
-                    X = dp(11);
+                    size = reactionDp(20);
+                    X = reactionDp(11);
                     imageReceiver.setRoundRadius(0);
                 } else if (animatedEmojiDrawable != null) {
-                    size = dp(24);
-                    X = dp(6);
-                    imageReceiver.setRoundRadius(dp(6));
+                    size = reactionDp(24);
+                    X = reactionDp(6);
+                    imageReceiver.setRoundRadius(reactionDp(6));
                 } else {
-                    size = dp(20);
-                    X = dp(8);
+                    size = reactionDp(20);
+                    X = reactionDp(8);
                     imageReceiver.setRoundRadius(0);
                 }
                 int Y = (int) ((height - size) / 2f);
                 if (isTag) {
-                    X -= dp(2);
+                    X -= reactionDp(2);
                 }
                 drawingImageRect.set((int) x + X, (int) y + Y, (int) x + X + size, (int) y + Y + size);
                 drawImage(canvas, drawingImageRect, alpha);
             }
 
             float tx = 0;
-            final int labelOffset = iosMedia ? dp(33) : dp(hasName && !drawTagDot() ? 10 : (hasName ? 9 : 8)) + dp(20) + dp(2);
+            final int labelOffset = iosMedia ? reactionDp(33) : reactionDp(hasName && !drawTagDot() ? 10 : (hasName ? 9 : 8)) + reactionDp(20) + reactionDp(2);
             if (textDrawable != null && textDrawable.isNotEmpty() > 0) {
                 canvas.save();
                 canvas.translate(x + labelOffset, y);
-                textDrawable.setBounds(0, 0, width, height);
+                canvas.scale(reactionScale, reactionScale);
+                textDrawable.setBounds(0, 0, Math.round(width / reactionScale), Math.round(height / reactionScale));
                 textDrawable.draw(canvas);
                 textDrawable.setAlpha((int) (0xFF * alpha));
                 canvas.restore();
-                tx = textDrawable.getCurrentWidth() + dp(4) * textDrawable.isNotEmpty();
+                tx = textDrawable.getCurrentWidth() * reactionScale + reactionDp(4) * textDrawable.isNotEmpty();
             }
-            final int counterOffsetX = labelOffset + (!iosMedia && animatedEmojiDrawable != null ? dp(5) - dp(2) : 0);
+            final int counterOffsetX = labelOffset + (!iosMedia && animatedEmojiDrawable != null ? reactionDp(5) - reactionDp(2) : 0);
             if (scrimProgress > 0.0f && !isTag && scrimPreviewCounterDrawable != null && avatarsDrawable == null) {
-                // counterDrawable centers short counts in a box of at least dp(12), match it to avoid a jump
-                final float counterOffset = Math.max(0, (dp(12) - scrimPreviewCounterDrawable.getCurrentWidth()) / 2f);
+                // Match the counter's minimum width to avoid a jump when the preview opens.
+                final float counterOffset = Math.max(0, (reactionDp(12) - scrimPreviewCounterDrawable.getCurrentWidth() * reactionScale) / 2f);
                 canvas.save();
-                canvas.translate(x + counterOffsetX + counterOffset, y - dp(1));
-                scrimPreviewCounterDrawable.setBounds(0, 0, width, height);
+                canvas.translate(x + counterOffsetX + counterOffset, y - reactionDp(1));
+                canvas.scale(reactionScale, reactionScale);
+                scrimPreviewCounterDrawable.setBounds(0, 0, Math.round(width / reactionScale), Math.round(height / reactionScale));
                 scrimPreviewCounterDrawable.draw(canvas);
                 scrimPreviewCounterDrawable.setAlpha((int) (0xFF * alpha));
                 canvas.restore();
             } else if (counterDrawable != null && drawCounter()) {
                 canvas.save();
-                canvas.translate(x + counterOffsetX + tx + (paid ? -dp(1) : 0), y + (iosMedia ? dp(2) : 0));
+                canvas.translate(x + counterOffsetX + tx + (paid ? -reactionDp(1) : 0), y + (iosMedia ? reactionDp(2) : 0));
+                canvas.scale(reactionScale, reactionScale);
                 counterDrawable.draw(canvas);
                 canvas.restore();
             }
@@ -1272,7 +1304,7 @@ public class ReactionsLayoutInBubble {
             if (!isTag) {
                 if (avatarsDrawable != null) {
                     canvas.save();
-                    canvas.translate(x + (iosMedia ? dp(35) : dp(10) + dp(20) + dp(2)), y);
+                    canvas.translate(x + (iosMedia ? reactionDp(35) : reactionDp(10) + reactionDp(20) + reactionDp(2)), y);
                     avatarsDrawable.setAlpha(alpha);
                     avatarsDrawable.setTransitionProgress(progress);
                     avatarsDrawable.onDraw(canvas);

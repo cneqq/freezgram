@@ -929,7 +929,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         }
         final int iosPillHeight = ios ? getIosHeaderPillHeight() : 0;
         if (ios) {
-            final int size = Math.round(iosPillHeight / AndroidUtilities.density);
+            final int size = Math.round(getIosAvatarImageSize(iosPillHeight) / AndroidUtilities.density);
             if (avatarSizeInDp != size) {
                 avatarSizeInDp = size;
                 applyAvatarRadius(size, avatarRadiusForum, avatarRadiusHasStories);
@@ -937,10 +937,9 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         }
         int padding = isCentered() ? dp(isPreviewMode() ? 35 : 10) : 0;
         final int width = MeasureSpec.getSize(widthMeasureSpec);
-        // Ширина под текст считается от размера аватарки,
-        // сама аватарка меряется с отступом ChatHeaderUiHelper.getAvatarInsetPx (при 42dp — как было)
+        // The iOS photo sits inside the glass ring; the outer pill still determines the title's available width.
         final int availableWidth = width - dp(((avatarImageView.getVisibility() == VISIBLE || isCentered()) ? avatarSizeInDp + 12 : 0) + 16);
-        final int avatarSizePx = ios ? iosPillHeight : ChatHeaderUiHelper.getAvatarSizePx(avatarSizeInDp);
+        final int avatarSizePx = ios ? getIosAvatarImageSize(iosPillHeight) : ChatHeaderUiHelper.getAvatarSizePx(avatarSizeInDp);
         int textWidth = Math.max(0, availableWidth - padding);
         if (ios) {
             final ViewParent parent = getParent();
@@ -1053,7 +1052,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         // и setAvatarSizeInDp(46) вызываются вместе из ChatActivity; у нас ChatActivity чужой,
         // поэтому размер применяется здесь же — результат тот же
         setAvatarSizeInDp(usesIosHeaderGeometry()
-                ? Math.round(getIosHeaderPillHeight() / AndroidUtilities.density) : ChatHeaderUiHelper.getChatAvatarSizeDp());
+                ? Math.round(getIosAvatarImageSize(getIosHeaderPillHeight()) / AndroidUtilities.density)
+                : ChatHeaderUiHelper.getChatAvatarSizeDp());
     }
 
     public void setAvatarSizeInDp(int sizeDp) {
@@ -2219,6 +2219,10 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             return 0;
         }
         return subtitleTextView != null ? subtitleTextView.getTextHeight() : animatedSubtitleTextView.getTextHeight();
+    }
+
+    private static int getIosAvatarImageSize(int pillSize) {
+        return pillSize - 2 * dp(2.5f);
     }
 
     public int getIosHeaderPillHeight() {

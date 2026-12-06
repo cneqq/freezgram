@@ -6461,6 +6461,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     public MultiLayoutTypingAnimator botDraftTypingAnimator;
 
+    private int reactionFontSize = -1;
+
     private void setMessageContent(MessageObject messageObject, MessageObject.GroupedMessages groupedMessages, boolean bottomNear, boolean topNear, boolean firstInChat, boolean lastInChatList) {
         if (groupedMessages != null) {
             int groupedMediaViewportWidth = WideChannelPostLayout.groupedMediaViewportWidth(
@@ -6479,6 +6481,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         TLRPC.Message newReply = messageObject.hasValidReplyMessageObject() ? messageObject.replyMessageObject.messageOwner : null;
         boolean messageIdChanged = currentMessageObject == null || currentMessageObject.getId() != messageObject.getId();
         boolean messageChanged = currentMessageObject != messageObject || messageObject.forceUpdate || (isRoundVideo && isPlayingRound != (MediaController.getInstance().isPlayingMessage(currentMessageObject) && delegate != null && !delegate.keyboardIsOpened()));
+        final boolean reactionSizeChanged = reactionFontSize != SharedConfig.fontSize && !reactionsLayoutInBubble.isEmpty;
         boolean dataChanged = currentMessageObject != null && currentMessageObject.getId() == messageObject.getId() && lastSendState == MessageObject.MESSAGE_SEND_STATE_EDITING && messageObject.isSent() ||
                 currentMessageObject == messageObject && (isUserDataChanged() || photoNotSet) ||
                 lastPostAuthor != messageObject.messageOwner.post_author ||
@@ -6582,7 +6585,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         ayuDeleted = messageObject.isAyuDeleted();
         final boolean ayuDeletedChanged = ayuDeleted != lastAyuDeleted;
         lastAyuDeleted = ayuDeleted;
-        if (messageChanged || dataChanged || groupChanged || pollChanged || widthChanged && messageObject.isPoll() || isPhotoDataChanged(messageObject) || pinnedBottom != bottomNear || pinnedTop != topNear || transChanged || bookmarkChanged || ayuDeletedChanged) {
+        if (messageChanged || dataChanged || groupChanged || pollChanged || reactionSizeChanged || widthChanged && messageObject.isPoll() || isPhotoDataChanged(messageObject) || pinnedBottom != bottomNear || pinnedTop != topNear || transChanged || bookmarkChanged || ayuDeletedChanged) {
+            reactionFontSize = SharedConfig.fontSize;
             postRunnableHolder.clear();
 
             if (stickerSetIcons != null) {
@@ -12667,12 +12671,15 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        if (currentMessageObject != null && (currentMessageObject.checkLayout() || lastHeight != AndroidUtilities.displaySize.y)) {
-            inLayout = true;
-            MessageObject messageObject = currentMessageObject;
-            currentMessageObject = null;
-            setMessageObject(messageObject, currentMessagesGroup, pinnedBottom, pinnedTop, firstInChat);
-            inLayout = false;
+        if (currentMessageObject != null) {
+            final boolean layoutChanged = currentMessageObject.checkLayout() || lastHeight != AndroidUtilities.displaySize.y;
+            if (layoutChanged || reactionFontSize != SharedConfig.fontSize && !reactionsLayoutInBubble.isEmpty) {
+                inLayout = true;
+                final MessageObject messageObject = currentMessageObject;
+                if (layoutChanged) currentMessageObject = null;
+                setMessageObject(messageObject, currentMessagesGroup, pinnedBottom, pinnedTop, firstInChat, lastInChatList);
+                inLayout = false;
+            }
         }
         updateSelectionTextPosition();
 

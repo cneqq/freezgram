@@ -233,8 +233,10 @@ jobs:
           import json
           import os
           from pathlib import Path
+          import re
           import shutil
           import subprocess
+          import xml.etree.ElementTree as ET
           import zipfile
           apks = list(Path('TMessagesProj/build/outputs/apk/release').glob('*.apk'))
           if len(apks) != 1:
@@ -253,6 +255,22 @@ jobs:
           for locale in ('ru-rRU', 'uk-rUA'):
               if not any(config.strip() == locale or config.strip().startswith(locale + '-') for config in configurations):
                   raise SystemExit('Bundled UI translations were stripped: ' + locale)
+          resource_dump = subprocess.check_output([str(tools / 'aapt2'), 'dump', 'resources', str(apk)], text=True)
+          entries = re.split(r'^    resource 0x[0-9a-f]+ ([^\s]+)[^\n]*\n', resource_dump, flags=re.MULTILINE)
+          strings = {name.removeprefix('string/'): values for name, values in zip(entries[1::2], entries[2::2])
+                     if name.startswith('string/')}
+          default_values = Path('TMessagesProj/src/main/res/values')
+          settings_files = sorted(default_values.glob('strings_oe*.xml')) + [
+              default_values / name for name in ('strings_neko.xml', 'strings_na.xml', 'strings_nax.xml')]
+          missing_labels = {element.attrib['name'] for file in settings_files for element in ET.parse(file).findall('string')} - strings.keys()
+          if missing_labels:
+              raise SystemExit('Bundled settings strings were stripped: ' + ', '.join(sorted(missing_labels)))
+          translator_labels = ('TelegramUIAutoTranslate', 'TranslatorKeepMarkdown', 'TranslatorMode',
+                               'LlmProviderPreset', 'LlmApiUrl', 'LlmSystemPrompt', 'LlmUserPrompt')
+          untranslated_labels = [label for label in translator_labels
+                                  if not re.search(r'^\s*\(ru-rRU\)\s+"[^"\n]+"', strings[label], re.MULTILINE)]
+          if untranslated_labels:
+              raise SystemExit('Bundled Russian translator labels were stripped: ' + ', '.join(untranslated_labels))
           expected_package = 'com.freezgram.app'
           if f"package: name='{expected_package}'" not in manifest:
               raise SystemExit('APK does not use the stable personal package.')

@@ -29,7 +29,7 @@ public final class MainTabsHelper {
         if (isMainTabsHideTitleStyle()) {
             return FILTER_TABS_HEIGHT;
         }
-        return MainTabsUiHelper.isIosNavigationBar() ? MAIN_TABS_HEIGHT_IOS : MAIN_TABS_HEIGHT;
+        return MainTabsUiHelper.isIosNavigationBar() && !AppearanceConfig.iosMode() ? MAIN_TABS_HEIGHT_IOS : MAIN_TABS_HEIGHT;
     }
 
     public static int getMainTabsMargin() {

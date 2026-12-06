@@ -437,7 +437,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         final boolean compact = MainTabsHelper.isMainTabsHideTitleStyle();
 
-        tabsView = new MainTabsLayout(context, resourceProvider);
+        tabsView = new MainTabsLayout(context, resourceProvider, AppearanceConfig.iosMode());
         tabsView.setClipChildren(false);
         // В M3 панель без внутренних
         // отступов и без ограничения ширины
@@ -455,6 +455,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabs[INDEX_CALLS].setOnLongClickListener(this::openCallsSelector);
         tabs[INDEX_PROFILE].setOnLongClickListener(this::openAccountSelector);
         for (GlassTabView tab : tabs) {
+            if (AppearanceConfig.iosMode()) {
+                tab.applyIosMainNavigationStyle();
+            }
             tab.setMainTabsCompact(compact);
         }
 
@@ -1155,6 +1158,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             GlassTabView tab = tabs[a];
             tab.setSelected(indexToPosition(a) == position, animated);
         }
+        tabsView.invalidate();
     }
 
     public void setGestureSelectedOverride(float animatedPosition, boolean allow) {
@@ -1163,7 +1167,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             final float visibility = Math.max(0, 1f - Math.abs(position - animatedPosition));
             tabs[index].setGestureSelectedOverride(visibility, allow);
         }
-        tabsView.invalidate();
+        tabsView.setIosPagerSelecting(allow);
     }
 
 

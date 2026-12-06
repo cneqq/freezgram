@@ -4,11 +4,13 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.lerp;
 
 import android.annotation.SuppressLint;
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.os.Build;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -25,15 +27,16 @@ import android.util.Log;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AnimatedLinearLayout;
+import org.telegram.ui.Components.AnimatedFloat;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.glass.GlassTabView;
 
-import app.exteraless.appearance.AppearanceConfig;
 import app.exteraless.appearance.MainTabsUiHelper;
 import app.freezgram.IosLiquidGlassNavigation;
 
@@ -109,11 +112,17 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     }
 
     private final Theme.ResourcesProvider resourcesProvider;
+    private final boolean iosNavigation;
     private final int iosDragTouchSlop;
 
     public MainTabsLayout(Context context, Theme.ResourcesProvider resourcesProvider) {
+        this(context, resourcesProvider, false);
+    }
+
+    public MainTabsLayout(Context context, Theme.ResourcesProvider resourcesProvider, boolean iosNavigation) {
         super(context);
         this.resourcesProvider = resourcesProvider;
+        this.iosNavigation = iosNavigation;
         iosDragTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
     }
 
@@ -209,7 +218,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             }
         }
 
-        if (MainTabsUiHelper.isMaterial3NavigationBar() && visibleChildCount > 0) {
+        if ((MainTabsUiHelper.isMaterial3NavigationBar() || iosNavigation) && visibleChildCount > 0) {
             final float share = (float) maxTotalWidthForTabs / visibleChildCount;
             boolean fitsEqually = true;
             for (int a = 0, N = getChildCount(); a < N; a++) {
@@ -381,10 +390,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private void setSkipDrawSelector(boolean skipDrawSelector) {
         drawCustomSelector = skipDrawSelector;
         if (drawCustomSelector) {
-            final boolean matteIosTab = draggingIosTab && !IosLiquidGlassNavigation.isEnabled();
-            final int color = Theme.getColor(matteIosTab
-                    ? Theme.key_windowBackgroundWhiteBlackText : Theme.key_glass_tabSelected, resourcesProvider);
-            selectorPaint.setColor(Theme.multAlpha(color, draggingIosTab && !matteIosTab ? .24f : .09f));
+            selectorPaint.setColor(Theme.multAlpha(Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider), .09f));
         }
         for (int a = 0, N = getChildCount(); a < N; a++) {
             final View child = getChildAt(a);
@@ -407,8 +413,10 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
-        if (drawCustomSelector) {
-            final float x = draggingIosTab ? iosDragX : animatedLongSelectedViewCenterX + animatedLongSelectedViewOffsetX;
+        if (iosNavigation) {
+            drawIosSelector(canvas);
+        } else if (drawCustomSelector) {
+            final float x = animatedLongSelectedViewCenterX + animatedLongSelectedViewOffsetX;
             final float sWidth = getInterpolatedWidthByX(x, this);
             if (MainTabsUiHelper.isMaterial3NavigationBar()) {
                 MainTabsUiHelper.setMainTabSelectedIndicatorBounds(selectorRect, sWidth,
@@ -431,6 +439,60 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             dividerPaint.setColor(Theme.getDividerColor(resourcesProvider));
             canvas.drawLine(0, 1, getMeasuredWidth(), 1, dividerPaint);
         }
+    }
+
+    private final AnimatedFloat iosSelectorCenter = new AnimatedFloat(this, 280, CubicBezierInterpolator.EASE_OUT_QUINT);
+    private final Paint iosSelectorOutline = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private boolean iosPagerSelecting;
+
+    void setIosPagerSelecting(boolean selecting) {
+        iosPagerSelecting = selecting;
+        invalidate();
+    }
+
+    private void drawIosSelector(Canvas canvas) {
+        final View selected = findSelectedTab();
+        if (selected == null || selected.getWidth() == 0) {
+            return;
+        }
+        float targetX = getCenterX(selected);
+        if (draggingIosTab) {
+            targetX = iosDragX;
+        } else if (iosPagerSelecting) {
+            float sum = 0f;
+            float weight = 0f;
+            for (int i = 0; i < getChildCount(); i++) {
+                if (getChildAt(i) instanceof GlassTabView tab && isViewVisible(tab)) {
+                    final float factor = tab.getPagerSelectionFactor();
+                    sum += getCenterX(tab) * factor;
+                    weight += factor;
+                }
+            }
+            if (weight > 0f) {
+                targetX = sum / weight;
+            }
+        }
+        final boolean animate = SharedConfig.animationsEnabled()
+                && (Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled());
+        final float x = iosSelectorCenter.set(targetX, draggingIosTab || iosPagerSelecting || !animate);
+        final float width = getInterpolatedWidthByX(x, this);
+        final float inset = AndroidUtilities.dpf2(2.5f);
+        if (width <= 2 * inset || getHeight() <= getPaddingTop() + getPaddingBottom()) {
+            return;
+        }
+        selectorRect.set(x - width / 2f + inset, getPaddingTop(), x + width / 2f - inset, getHeight() - getPaddingBottom());
+        final float radius = Math.min(selectorRect.width(), selectorRect.height()) / 2f;
+        final int foreground = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+        final boolean glass = IosLiquidGlassNavigation.isEnabled();
+        selectorPaint.setColor(Theme.multAlpha(foreground, glass ? .15f : .11f));
+        canvas.drawRoundRect(selectorRect, radius, radius, selectorPaint);
+
+        final float stroke = AndroidUtilities.dpf2(.75f);
+        iosSelectorOutline.setStyle(Paint.Style.STROKE);
+        iosSelectorOutline.setStrokeWidth(stroke);
+        iosSelectorOutline.setColor(Theme.multAlpha(Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider), glass ? .32f : .22f));
+        selectorRect.inset(stroke / 2f, stroke / 2f);
+        canvas.drawRoundRect(selectorRect, radius - stroke / 2f, radius - stroke / 2f, iosSelectorOutline);
     }
 
     private boolean drawTopDivider = true;
@@ -725,7 +787,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
-        if (draggingIosTab || AppearanceConfig.iosMode()) {
+        if (iosNavigation) {
             return dispatchIosTabTouchEvent(ev);
         }
         clickHelper.onTouchEvent(this, ev);
@@ -763,8 +825,6 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
                 canDragIosTab = false;
                 draggingIosTab = true;
-                AndroidUtilities.cancelRunOnUIThread(restoreDrawSelector);
-                setSkipDrawSelector(true);
                 if (getParent() != null) {
                     getParent().requestDisallowInterceptTouchEvent(true);
                 }
@@ -796,10 +856,11 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             return;
         }
         draggingIosTab = false;
-        setSkipDrawSelector(false);
         if (target != null && isViewVisible(target) && target != findSelectedTab()) {
+            iosSelectorCenter.set(iosDragX, true);
             target.performClick();
         }
+        invalidate();
     }
 
     @Override

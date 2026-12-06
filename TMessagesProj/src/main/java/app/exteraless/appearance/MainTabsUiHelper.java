@@ -36,9 +36,8 @@ public final class MainTabsUiHelper {
     }
 
     /**
-     * Панель как в Telegram iOS: капсула почти во всю ширину экрана, 60dp высотой,
-     * вкладки растянуты по ширине. Это та же не-M3 ветка, только шире и выше,
-     * поэтому все размеры считаются через MainTabsHelper. M3 приоритетнее.
+     * Плавающая панель с вкладками по всей доступной ширине.
+     * Размеры зависят от режима интерфейса и наличия подписей.
      */
     public static boolean isIosNavigationBar() {
         return AppearanceConfig.iosMode() || AppearanceConfig.iosNavigationBarStyle() && !isMaterial3NavigationBar();
@@ -70,12 +69,12 @@ public final class MainTabsUiHelper {
                 : AndroidUtilities.dp(MainTabsHelper.getMainTabsHeightWithMargins());
     }
 
-    /** В iOS-стиле капсула на 4dp выше, но таб внутри остаётся 48dp — лишнее уходит в паддинг. */
+    /** Отдельный стиль панели вне режима iOS добавляет по 2dp сверху и снизу. */
     public static int getTabsInnerPaddingVertical() {
         if (isMaterial3NavigationBar()) {
             return 0;
         }
-        return AndroidUtilities.dp(MainTabsHelper.getMainTabsMargin() + (isIosNavigationBar() ? 6 : 4));
+        return AndroidUtilities.dp(MainTabsHelper.getMainTabsMargin() + (isIosNavigationBar() && !AppearanceConfig.iosMode() ? 6 : 4));
     }
 
     public static int getTabsInnerPaddingHorizontal() {

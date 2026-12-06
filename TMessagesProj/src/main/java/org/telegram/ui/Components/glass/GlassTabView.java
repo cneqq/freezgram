@@ -133,6 +133,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             final float offset = (visualWidth - getMeasuredWidth()) / 2f;
             imageView.setTranslationX(offset);
             textView.setTranslationX(offset);
+            if (backupImageView != null && parentDrawsSelector) {
+                backupImageView.setTranslationX(offset);
+            }
         }
     }
 
@@ -141,6 +144,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private boolean hasGestureSelectedOverride;
     private float gestureSelectedOverride;
     private boolean skipDrawSelector;
+    private boolean parentDrawsSelector;
     private boolean mainTabMaterial3;
     private boolean mainTabIos;
 
@@ -162,6 +166,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         invalidate();
     }
 
+    public float getPagerSelectionFactor() {
+        return hasGestureSelectedOverride ? gestureSelectedOverride : 0f;
+    }
+
     public void setSkipDrawSelector(boolean skipDrawSelector) {
         if (this.skipDrawSelector != skipDrawSelector) {
             this.skipDrawSelector = skipDrawSelector;
@@ -173,14 +181,11 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     protected void dispatchDraw(@NonNull Canvas canvas) {
         final float viewWidth = hasVisualWidth ? visualWidth : getWidth();
         final float selectedFactor = hasGestureSelectedOverride ? gestureSelectedOverride : isSelectedAnimator.getFloatValue();
-        if (selectedFactor > 0 && !skipDrawSelector) {
+        if (selectedFactor > 0 && !skipDrawSelector && !parentDrawsSelector) {
             final float alpha = mainTabMaterial3
                     ? selectedIndicatorAlphaAnimator.getFloatValue()
                     : AnimatorUtils.DECELERATE_INTERPOLATOR.getInterpolation(selectedFactor);
-            final boolean matteIosTab = mainTabIos && app.exteraless.appearance.AppearanceConfig.iosMode()
-                    && !app.freezgram.IosLiquidGlassNavigation.isEnabled();
-            final int indicatorColor = matteIosTab
-                    ? Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider) : colorSelected;
+            final int indicatorColor = colorSelected;
 
             final float r;
             if (mainTabMaterial3) {
@@ -188,7 +193,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 paintCounterBackground.setColor(MainTabsUiHelper.getMainTabSelectedIndicatorColor(colorSelected, alpha));
                 r = tmpRectF.height() / 2f;
             } else {
-                paintCounterBackground.setColor(Theme.multAlpha(indicatorColor, (mainTabIos && !matteIosTab ? .24f : .09f) * alpha));
+                paintCounterBackground.setColor(Theme.multAlpha(indicatorColor, (mainTabIos ? .24f : .09f) * alpha));
                 tmpRectF.set(0, 0, viewWidth, getHeight());
                 r = Math.min(tmpRectF.width(), tmpRectF.height()) / 2f;
             }
@@ -200,7 +205,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                     tmpRectF.centerX(), tmpRectF.centerY());
             canvas.drawRoundRect(tmpRectF, r, r, paintCounterBackground);
             if (mainTabIos) {
-                selectedOutlinePaint.setColor(Theme.multAlpha(indicatorColor, (matteIosTab ? .16f : .60f) * alpha));
+                selectedOutlinePaint.setColor(Theme.multAlpha(indicatorColor, .60f * alpha));
                 float inset = selectedOutlinePaint.getStrokeWidth() / 2;
                 tmpRectF.inset(inset, inset);
                 canvas.drawRoundRect(tmpRectF, Math.max(0, r - inset), Math.max(0, r - inset), selectedOutlinePaint);
@@ -594,6 +599,13 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         tab.colorSelectedText = Theme.getColor(Theme.key_glass_tabSelectedText, resourcesProvider);
         tab.applyColors();
         return tab;
+    }
+
+    public void applyIosMainNavigationStyle() {
+        parentDrawsSelector = true;
+        textView.setIncludeFontPadding(false);
+        textView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
+                Gravity.CENTER_HORIZONTAL | Gravity.TOP, 2, 30, 2, 0));
     }
 
     public void updateUserAvatar(int currentAccount) {

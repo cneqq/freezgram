@@ -59,6 +59,7 @@ import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.graphics.RenderEffect;
 import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
@@ -18547,6 +18548,46 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
+    private ValueAnimator animateIosRatingDescription(View incoming, View outgoing, boolean forward) {
+        final float distance = (forward ? 1f : -1f) * dp(56);
+        if (incoming.getAlpha() == 0f) {
+            incoming.setTranslationX(distance);
+        }
+        final float incomingStart = incoming.getTranslationX();
+        final float outgoingStart = outgoing.getTranslationX();
+        final float incomingAlpha = incoming.getAlpha();
+        final float outgoingAlpha = outgoing.getAlpha();
+        final boolean blur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                && incoming.isHardwareAccelerated() && !LiteMode.isAnyPowerSaverApplied();
+        final ValueAnimator transition = ValueAnimator.ofFloat(0f, 1f);
+        transition.setDuration(400);
+        transition.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+        transition.addUpdateListener(animator -> {
+            final float progress = (float) animator.getAnimatedValue();
+            incoming.setTranslationX(AndroidUtilities.lerp(incomingStart, 0f, progress));
+            outgoing.setTranslationX(AndroidUtilities.lerp(outgoingStart, -distance, progress));
+            incoming.setAlpha(AndroidUtilities.lerp(incomingAlpha, 1f, progress));
+            outgoing.setAlpha(AndroidUtilities.lerp(outgoingAlpha, 0f, progress));
+            if (blur) {
+                final float inRadius = dp(5) * (1f - incoming.getAlpha());
+                final float outRadius = dp(5) * (1f - outgoing.getAlpha());
+                incoming.setRenderEffect(inRadius > .1f ? RenderEffect.createBlurEffect(inRadius, inRadius, Shader.TileMode.CLAMP) : null);
+                outgoing.setRenderEffect(outRadius > .1f ? RenderEffect.createBlurEffect(outRadius, outRadius, Shader.TileMode.CLAMP) : null);
+            }
+        });
+        if (blur) {
+            transition.addListener(new AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationEnd(Animator animation) {
+                    incoming.setRenderEffect(null);
+                    outgoing.setRenderEffect(null);
+                }
+            });
+        }
+        transition.start();
+        return transition;
+    }
+
     private void showStarRatingBottomSheet(View ignoreView) {
         final Context context = getContext();
         final TLRPC.UserFull userFull = getUserInfo();
@@ -18555,7 +18596,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
 
         final boolean ios = usesIosUserProfile();
-        final boolean animate = Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled();
+        final boolean animate = SharedConfig.animationsEnabled()
+                && (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled());
         BottomSheet.Builder b = ios
                 ? new BottomSheet.Builder(context, false, resourcesProvider, Color.TRANSPARENT)
                 : new BottomSheet.Builder(context);
@@ -18567,6 +18609,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         linearLayout.setClipToPadding(false);
 
         final TextView titleView = new TextView(context);
+        final AnimatedTextView iosTitleView = ios ? new AnimatedTextView(context, true, false, false) : null;
         titleView.setTypeface(ios ? app.freezgram.IosTypography.Profile.SEMIBOLD : AndroidUtilities.bold());
         titleView.setGravity(Gravity.CENTER);
         titleView.setText(getString(R.string.StarRatingTitle));
@@ -18575,7 +18618,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (ios) {
             linearLayout.setBackground(Theme.createRoundRectDrawable(dp(36), getThemedColor(Theme.key_dialogBackground)));
             final FrameLayout header = new FrameLayout(context);
-            header.addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT,
+            iosTitleView.setTypeface(app.freezgram.IosTypography.Profile.SEMIBOLD);
+            iosTitleView.setGravity(Gravity.CENTER);
+            iosTitleView.setTextSize(dp(18));
+            iosTitleView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+            iosTitleView.setAnimationProperties(.22f, 0, 360, CubicBezierInterpolator.EASE_OUT_QUINT);
+            iosTitleView.setText(getString(R.string.StarRatingTitle), false);
+            iosTitleView.setContentDescription(getString(R.string.StarRatingTitle));
+            header.addView(iosTitleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT,
                     Gravity.CENTER, 62, 0, 62, 0));
             final ImageView close = new ImageView(context);
             close.setImageResource(R.drawable.freezgram_ios_close);
@@ -18642,17 +18692,33 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
 
             final boolean[] showingPreview = {false};
+            final ValueAnimator[] previewTransition = {null};
             final Utilities.Callback<Boolean> update = preview -> {
                 if (showingPreview[0] == preview) return;
                 showingPreview[0] = preview;
-                if (ios) titleView.setText(getString(preview ? R.string.FreezgramFutureRatingTitle : R.string.StarRatingTitle));
                 final TL_stars.Tl_starsRating from = preview ? userFull.stars_rating : userFull.stars_my_pending_rating;
                 final TL_stars.Tl_starsRating to = preview ? userFull.stars_my_pending_rating : userFull.stars_rating;
-                if (ios && !animate) {
-                    limitPreviewView.setStarRating(to);
-                } else {
-                    limitPreviewView.animateStarRating(from, to);
+                if (ios) {
+                    final String title = getString(preview ? R.string.FreezgramFutureRatingTitle : R.string.StarRatingTitle);
+                    iosTitleView.setText(title, animate, !preview);
+                    iosTitleView.setContentDescription(title);
+                    limitPreviewView.updateIosStarRating(to, animate);
+                    if (previewTransition[0] != null) {
+                        previewTransition[0].cancel();
+                    }
+                    final View incoming = textView[preview ? 1 : 0];
+                    final View outgoing = textView[preview ? 0 : 1];
+                    incoming.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+                    outgoing.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                    if (animate) {
+                        previewTransition[0] = animateIosRatingDescription(incoming, outgoing, preview != LocaleController.isRTL);
+                    } else {
+                        incoming.setAlpha(1f);
+                        outgoing.setAlpha(0f);
+                    }
+                    return;
                 }
+                limitPreviewView.animateStarRating(from, to);
 
                 for (int i = 0; i < textView.length; i++) {
                     final LinkSpanDrawable.LinksTextView view = textView[i];
@@ -18660,28 +18726,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     view.setImportantForAccessibility(visible
                             ? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO : View.IMPORTANT_FOR_ACCESSIBILITY_NO);
                     view.animate().cancel();
-                    if (ios) {
-                        if (!animate) {
-                            view.setAlpha(visible ? 1f : 0f);
-                            view.setTranslationX(0f);
-                            continue;
-                        }
-                        final float direction = (preview != LocaleController.isRTL) ? 1f : -1f;
-                        if (visible && view.getAlpha() == 0f) {
-                            view.setTranslationX(direction * dp(14));
-                        }
-                        view.animate().alpha(visible ? 1f : 0f)
-                                .translationX(visible ? 0f : -direction * dp(14))
-                                .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
-                                .setDuration(visible ? 360 : 180)
-                                .start();
-                    } else {
-                        final float scale = visible ? 1f : 0.8f;
-                        view.animate().alpha(visible ? 1f : 0f)
-                                .scaleX(scale).scaleY(scale)
-                                .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
-                                .setDuration(600).start();
-                    }
+                    final float scale = visible ? 1f : 0.8f;
+                    view.animate().alpha(visible ? 1f : 0f)
+                            .scaleX(scale).scaleY(scale)
+                            .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
+                            .setDuration(600).start();
                 }
             };
 

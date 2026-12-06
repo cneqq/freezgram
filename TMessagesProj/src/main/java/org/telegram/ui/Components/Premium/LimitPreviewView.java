@@ -433,13 +433,14 @@ public class LimitPreviewView extends LinearLayout implements Theme.Colorable {
     }
 
     private ValueAnimator arrowAnimator;
+    private boolean snapIosRating;
     private boolean animatingRotation;
     private boolean lastProgressCenter;
 
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
-        if (animateIncrease || animate || (!wasAnimation && limitIcon != null && animationCanPlay && !premiumLocked)) {
+        if (snapIosRating || animateIncrease || animate || (!wasAnimation && limitIcon != null && animationCanPlay && !premiumLocked)) {
             int padding = dp(14);
             boolean animateFinal = animate || animateIncrease;
             animateIncrease = false;
@@ -468,6 +469,17 @@ public class LimitPreviewView extends LinearLayout implements Theme.Colorable {
                     toProgressCenter = 1f;
                 }
             }
+            if (snapIosRating) {
+                snapIosRating = false;
+                limitIcon.setTranslationX(toX);
+                limitIcon.setArrowCenter(toProgressCenter);
+                limitIcon.setScaleX(1f);
+                limitIcon.setScaleY(1f);
+                limitIcon.setAlpha(1f);
+                wasAnimation = true;
+                return;
+            }
+
             final boolean fadeIn = animateArrowFadeIn;
             final boolean fadeOut = animateArrowFadeOut;
             if (!fadeIn && !fadeOut) {
@@ -562,6 +574,9 @@ public class LimitPreviewView extends LinearLayout implements Theme.Colorable {
             } else if (fadeIn) {
                 arrowAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
                 arrowAnimator.setDuration(500);
+            } else if (iosRatingMeter && animateFinal) {
+                arrowAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+                arrowAnimator.setDuration(400);
             } else {
                 arrowAnimator.setDuration(1000);
                 arrowAnimator.setStartDelay(200);
@@ -701,23 +716,27 @@ public class LimitPreviewView extends LinearLayout implements Theme.Colorable {
     }
 
     public void setStarRating(TL_stars.Tl_starsRating rating) {
+        setStarRating(rating, false);
+    }
+
+    private void setStarRating(TL_stars.Tl_starsRating rating, boolean animated) {
         isRatingNegative = false;
         setRatingPaintColorKey(Theme.key_featuredStickers_addButton);
         long k = rating.current_level_stars;
         if (rating.stars <= 0) {
             percent = 0.5f;
-            defaultText.setText("");
-            premiumCount.setText(LocaleController.getString(R.string.StarRatingLevelNegative));
+            defaultText.setText("", animated);
+            premiumCount.setText(LocaleController.getString(R.string.StarRatingLevelNegative), animated);
             setRatingPaintColorKey(Theme.key_color_red);
             isRatingNegative = true;
         } else if (rating.next_level_stars == 0) {
             percent = 1f;
-            defaultText.setText(LocaleController.formatString(R.string.StarRatingLevel, rating.level - 1));
-            premiumCount.setText(LocaleController.formatString(R.string.StarRatingLevel, rating.level));
+            defaultText.setText(LocaleController.formatString(R.string.StarRatingLevel, rating.level - 1), animated);
+            premiumCount.setText(LocaleController.formatString(R.string.StarRatingLevel, rating.level), animated);
         } else {
             percent = MathUtils.clamp((rating.stars - k) / (float) (rating.next_level_stars - k), 0, 1f);
-            defaultText.setText(LocaleController.formatString(R.string.StarRatingLevel, rating.level));
-            premiumCount.setText(LocaleController.formatString(R.string.StarRatingLevel, rating.level + 1));
+            defaultText.setText(LocaleController.formatString(R.string.StarRatingLevel, rating.level), animated);
+            premiumCount.setText(LocaleController.formatString(R.string.StarRatingLevel, rating.level + 1), animated);
         }
         ((FrameLayout.LayoutParams) premiumCount.getLayoutParams()).gravity = Gravity.RIGHT;
         setType(LimitReachedBottomSheet.TYPE_BOOSTS);
@@ -727,10 +746,22 @@ public class LimitPreviewView extends LinearLayout implements Theme.Colorable {
         setPremiumCountColor(isRatingNegative);
         setDefaultTextColor(true);
 
-        setIconValue((int) rating.stars, (int) rating.next_level_stars, true, false);
+        setIconValue((int) rating.stars, (int) rating.next_level_stars, true, animated);
         isBoostsStyle = true;
         isSimpleStyle = true;
         isRatingStyle = true;
+    }
+
+    public void updateIosStarRating(TL_stars.Tl_starsRating rating, boolean animated) {
+        if (arrowAnimator != null) {
+            arrowAnimator.cancel();
+        }
+        animateIncreaseWidth = width1;
+        animate = animated;
+        snapIosRating = !animated;
+        setStarRating(rating, animated);
+        limitsContainer.requestLayout();
+        requestLayout();
     }
 
     private Runnable animateStarRatingRunnable;

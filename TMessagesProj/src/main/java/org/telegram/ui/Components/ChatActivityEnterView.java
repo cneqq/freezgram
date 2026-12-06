@@ -5208,6 +5208,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                 oldSendButton.setVisibility(View.GONE);
             }
             sendButton.setStarsPrice(paidMessagesPrice, 1);
+            if (app.exteraless.appearance.AppearanceConfig.iosMode()) {
+                requestLayout();
+            }
             updateFieldRight(lastAttachVisible);
         }
         if (isLiveComment) {
@@ -21080,7 +21083,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private boolean canUseIosComposerLayout(int widthPx) {
-        boolean complex = isStories || isLiveComment || editingMessageObject != null || recordingAudioVideo
+        boolean complex = isStories || isLiveComment || paidMessagesPrice > 0 || editingMessageObject != null || recordingAudioVideo
                 || composerControlVisible(recordedAudioPanel) || composerControlVisible(recordPanel)
                 || composerControlVisible(topView) && (replyingMessageObject == null || !app.exteraless.appearance.AppearanceConfig.iosMode())
                 || composerControlVisible(senderSelectView)
@@ -21154,6 +21157,13 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         boolean wasIos = iosComposerLayout;
         final int composerWidth = MeasureSpec.getSize(widthMeasureSpec);
+        if (app.exteraless.appearance.AppearanceConfig.iosMode()) {
+            final int paidSendWidth = paidMessagesPrice > 0
+                    ? Math.min(Math.max(dp(100), sendButton.width()), Math.max(dp(100), composerWidth / 2))
+                    : dp(100);
+            sendButtonContainer.getLayoutParams().width = paidSendWidth;
+            sendButton.getLayoutParams().width = paidSendWidth;
+        }
         iosComposerLayout = canUseIosComposerLayout(composerWidth);
         iosComposerButtonExtraDp = iosComposerLayout ? app.freezgram.ChatComposerGlass.buttonExtraDp(composerWidth) : 0;
         final boolean showGift = iosComposerLayout && canShowComposerGift()

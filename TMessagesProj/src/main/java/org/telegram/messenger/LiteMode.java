@@ -378,7 +378,11 @@ public class LiteMode {
 
     /** Glass always respects the phone's saver, independently of the app's battery-threshold preference. */
     public static boolean isGlassPowerSaverApplied() {
-        return !app.exteraless.appearance.AppearanceConfig.glassEnabled() || isPowerSaverApplied() || isSystemPowerSaveMode();
+        return !app.exteraless.appearance.AppearanceConfig.glassEnabled() || isAnyPowerSaverApplied();
+    }
+
+    public static boolean isAnyPowerSaverApplied() {
+        return isPowerSaverApplied() || isSystemPowerSaveMode();
     }
 
     private static final java.util.HashSet<Utilities.Callback<Boolean>> glassPowerSaverListeners = new java.util.HashSet<>();

@@ -82,6 +82,10 @@ public final class LiquidGlassStyle {
         return isSupported() && SharedConfig.chatBlurEnabled() && !LiteMode.isGlassPowerSaverApplied();
     }
 
+    public static int iosMatteColor(int base, boolean dark) {
+        return ColorUtils.blendARGB(base | 0xff000000, dark ? 0xff666b77 : 0xffe4e8ef, dark ? .27f : .48f);
+    }
+
     public static BlurredBackgroundDrawable createSurface(BlurredBackgroundDrawableViewFactory factory,
                                                            View owner, Theme.ResourcesProvider provider) {
         BlurredBackgroundDrawable drawable = factory.create(owner,
@@ -156,13 +160,15 @@ public final class LiquidGlassStyle {
                     .setBackgroundColor((r, dark) -> {
                         int base = Theme.getColor(Theme.key_windowBackgroundWhite, r);
                         if (!enabled.getAsBoolean()) {
-                            return solidColor != null ? solidColor.getAsInt() : base;
+                            return iosMatteColor(solidColor != null ? solidColor.getAsInt() : base, dark);
                         }
                         final float opacity = header ? IosLiquidGlassChatHeader.opacityPercent(dark) / 100f : overlayAlpha(dark, true);
                         return Theme.multAlpha(base, Math.max(surface ? .12f : 0f, opacity));
                     })
-                    .setStrokeColorTop(drawStroke ? 0x33ffffff : 0, drawStroke ? 0x66ffffff : 0)
-                    .setStrokeColorBottom(drawStroke ? 0x33000000 : 0, drawStroke ? 0x22000000 : 0)
+                    .setStrokeColorTop((r, dark) -> !drawStroke ? 0 : enabled.getAsBoolean()
+                            ? (dark ? 0x66ffffff : 0x33ffffff) : (dark ? 0x3dffffff : 0x24ffffff))
+                    .setStrokeColorBottom((r, dark) -> !drawStroke ? 0 : enabled.getAsBoolean()
+                            ? (dark ? 0x22000000 : 0x33000000) : (dark ? 0x26ffffff : 0x1a000000))
                     .setStrokeWidth(AndroidUtilities.dpf2(.8f), AndroidUtilities.dpf2(.6f))
                     .setShadowColor(drawStroke ? 0x17000000 : 0, drawStroke ? 0x22000000 : 0)
                     .setShadowLayer(AndroidUtilities.dpf2(5), 0, AndroidUtilities.dpf2(2)).build();

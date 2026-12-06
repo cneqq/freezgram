@@ -421,6 +421,13 @@ public class ProfileActionsView extends View {
                 canvas.drawCircle(iosActionBounds.centerX(), iosActionBounds.centerY(), radius, iosActionPaint);
                 if (useIosGlass) {
                     iosActionRim.draw(canvas, iosActionBounds, radius, iosCoverColor, alpha);
+                } else {
+                    final float width = AndroidUtilities.dpf2(.7f);
+                    iosActionPaint.setStyle(Paint.Style.STROKE);
+                    iosActionPaint.setStrokeWidth(width);
+                    iosActionPaint.setColor(Theme.multAlpha(iosActionIconColor, .18f * alpha));
+                    canvas.drawCircle(iosActionBounds.centerX(), iosActionBounds.centerY(), Math.max(0, radius - width / 2f), iosActionPaint);
+                    iosActionPaint.setStyle(Paint.Style.FILL);
                 }
                 continue;
             }
@@ -455,9 +462,7 @@ public class ProfileActionsView extends View {
     }
 
     private int solidIosActionColor() {
-        return ColorUtils.calculateLuminance(iosCoverColor) < .035
-                ? ColorUtils.blendARGB(iosCoverColor, Color.WHITE, .11f)
-                : ProfileButtonsGlass.iosSolidTint(iosCoverColor);
+        return app.freezgram.LiquidGlassStyle.iosMatteColor(ProfileButtonsGlass.iosSolidTint(iosCoverColor), iosDarkTheme);
     }
 
     public void stopLoading(int key) {

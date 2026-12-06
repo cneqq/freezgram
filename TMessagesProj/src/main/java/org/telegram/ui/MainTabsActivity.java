@@ -1708,6 +1708,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     private final RectF tabsCapturePosition = new RectF();
+    private boolean tabsCaptureAttached;
     private final Runnable onFragmentGlassCaptured = this::blur3_onFragmentGlassCaptured;
 
     private void blur3_onFragmentGlassCaptured() {
@@ -1724,6 +1725,17 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || iBlur3SourceTabGlass == null || contentView == null) {
             return;
         }
+        if (getActiveTabSource() == null) {
+            if (tabsCaptureAttached) {
+                tabsCaptureAttached = false;
+                for (int i = 0; i < fragmentsArr.size(); i++) {
+                    final BaseFragment fragment = fragmentsArr.valueAt(i).fragment;
+                    if (fragment instanceof TabFragmentDelegate) fragment.setParentGlass(null, null);
+                }
+            }
+            return;
+        }
+        tabsCaptureAttached = true;
 
         final int updateLayoutHeight = updateLayoutWrapper != null && updateLayoutWrapper.isUpdateLayoutVisible() ? dp(UpdateLayoutWrapper.HEIGHT) : 0;
         MainTabsUiHelper.setBlurBounds(tabsCapturePosition, contentView, navigationBarHeight + updateLayoutHeight);

@@ -710,7 +710,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
     private void drawBubbles(Canvas canvas, boolean effects) {
         final long now = SystemClock.uptimeMillis();
-        final boolean animate = active && isShown() && !LiteMode.isPowerSaverApplied()
+        final boolean animate = active && isShown() && !LiteMode.isAnyPowerSaverApplied()
                 && org.telegram.messenger.SharedConfig.animationsEnabled();
         final float avatarWidth = avatarContainer.getWidth() * avatarContainer.getScaleX();
         final float avatarHeight = avatarContainer.getHeight() * avatarContainer.getScaleY();

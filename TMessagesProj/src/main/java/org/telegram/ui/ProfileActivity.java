@@ -12595,7 +12595,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         final boolean visible = profileMusicPageActive && usesProfileV2Music() && (hasMusic || hasMusicCard) && !searchMode
                 && mediaHeaderAnimationProgress < .8f && currentExpandAnimatorValue < .85f && extraHeight > dp(56)
                 && topView.isShown() && !ApplicationLoader.mainInterfacePaused;
-        final boolean enabled = visible && SharedConfig.animationsEnabled() && !LiteMode.isPowerSaverApplied()
+        final boolean enabled = visible && SharedConfig.animationsEnabled() && !LiteMode.isAnyPowerSaverApplied()
                 && (Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled());
         final MediaController media = MediaController.getInstance();
         if (!enabled) {

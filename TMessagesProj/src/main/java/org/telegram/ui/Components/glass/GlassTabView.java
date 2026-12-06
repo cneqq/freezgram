@@ -177,6 +177,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             final float alpha = mainTabMaterial3
                     ? selectedIndicatorAlphaAnimator.getFloatValue()
                     : AnimatorUtils.DECELERATE_INTERPOLATOR.getInterpolation(selectedFactor);
+            final boolean matteIosTab = mainTabIos && app.exteraless.appearance.AppearanceConfig.iosMode()
+                    && !app.freezgram.IosLiquidGlassNavigation.isEnabled();
+            final int indicatorColor = matteIosTab
+                    ? Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider) : colorSelected;
 
             final float r;
             if (mainTabMaterial3) {
@@ -184,7 +188,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 paintCounterBackground.setColor(MainTabsUiHelper.getMainTabSelectedIndicatorColor(colorSelected, alpha));
                 r = tmpRectF.height() / 2f;
             } else {
-                paintCounterBackground.setColor(Theme.multAlpha(colorSelected, (mainTabIos ? .24f : .09f) * alpha));
+                paintCounterBackground.setColor(Theme.multAlpha(indicatorColor, (mainTabIos && !matteIosTab ? .24f : .09f) * alpha));
                 tmpRectF.set(0, 0, viewWidth, getHeight());
                 r = Math.min(tmpRectF.width(), tmpRectF.height()) / 2f;
             }
@@ -196,7 +200,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                     tmpRectF.centerX(), tmpRectF.centerY());
             canvas.drawRoundRect(tmpRectF, r, r, paintCounterBackground);
             if (mainTabIos) {
-                selectedOutlinePaint.setColor(Theme.multAlpha(colorSelected, .60f * alpha));
+                selectedOutlinePaint.setColor(Theme.multAlpha(indicatorColor, (matteIosTab ? .16f : .60f) * alpha));
                 float inset = selectedOutlinePaint.getStrokeWidth() / 2;
                 tmpRectF.inset(inset, inset);
                 canvas.drawRoundRect(tmpRectF, Math.max(0, r - inset), Math.max(0, r - inset), selectedOutlinePaint);

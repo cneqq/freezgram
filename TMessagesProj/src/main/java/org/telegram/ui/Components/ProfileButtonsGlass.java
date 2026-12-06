@@ -157,7 +157,7 @@ public final class ProfileButtonsGlass {
     public ProfileButtonsGlass(@NonNull GlassEngine engine, @NonNull BaseFragmentSimpleGlass simpleGlass,
                                boolean iosLayout) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            simpleGlass.setCaptureIgnoresBlurSetting(true);
+            simpleGlass.setCaptureIgnoresBlurSetting(!iosLayout);
             captureCanvas = simpleGlass.getCaptureSourceCanvas();
             photoSource = captureCanvas != null ? getFilteredSource(captureCanvas) : null;
         } else {
@@ -228,7 +228,8 @@ public final class ProfileButtonsGlass {
     private void updateIosSolidColor() {
         if (iosSolidSource != null) {
             int background = Theme.getColor(Theme.key_windowBackgroundWhite);
-            iosSolidSource.setColor(ColorUtils.compositeColors(buttonColor, background | 0xff000000));
+            final int solid = ColorUtils.compositeColors(buttonColor, background | 0xff000000);
+            iosSolidSource.setColor(app.freezgram.LiquidGlassStyle.iosMatteColor(solid, Theme.isCurrentThemeDark()));
         }
     }
 

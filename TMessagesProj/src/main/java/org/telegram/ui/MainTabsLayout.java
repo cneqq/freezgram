@@ -11,6 +11,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
@@ -32,7 +33,9 @@ import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.glass.GlassTabView;
 
+import app.exteraless.appearance.AppearanceConfig;
 import app.exteraless.appearance.MainTabsUiHelper;
+import app.freezgram.IosLiquidGlassNavigation;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -106,10 +109,12 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     }
 
     private final Theme.ResourcesProvider resourcesProvider;
+    private final int iosDragTouchSlop;
 
     public MainTabsLayout(Context context, Theme.ResourcesProvider resourcesProvider) {
         super(context);
         this.resourcesProvider = resourcesProvider;
+        iosDragTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
     }
 
     private static final float[] PASS_TEXT_SIZES_DP = {12f, 12f, 10f};
@@ -376,7 +381,10 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private void setSkipDrawSelector(boolean skipDrawSelector) {
         drawCustomSelector = skipDrawSelector;
         if (drawCustomSelector) {
-            selectorPaint.setColor(Theme.multAlpha(Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider), 0.09f));
+            final boolean matteIosTab = draggingIosTab && !IosLiquidGlassNavigation.isEnabled();
+            final int color = Theme.getColor(matteIosTab
+                    ? Theme.key_windowBackgroundWhiteBlackText : Theme.key_glass_tabSelected, resourcesProvider);
+            selectorPaint.setColor(Theme.multAlpha(color, draggingIosTab && !matteIosTab ? .24f : .09f));
         }
         for (int a = 0, N = getChildCount(); a < N; a++) {
             final View child = getChildAt(a);
@@ -400,7 +408,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         if (drawCustomSelector) {
-            final float x = animatedLongSelectedViewCenterX + animatedLongSelectedViewOffsetX;
+            final float x = draggingIosTab ? iosDragX : animatedLongSelectedViewCenterX + animatedLongSelectedViewOffsetX;
             final float sWidth = getInterpolatedWidthByX(x, this);
             if (MainTabsUiHelper.isMaterial3NavigationBar()) {
                 MainTabsUiHelper.setMainTabSelectedIndicatorBounds(selectorRect, sWidth,
@@ -717,10 +725,89 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (draggingIosTab || AppearanceConfig.iosMode()) {
+            return dispatchIosTabTouchEvent(ev);
+        }
         clickHelper.onTouchEvent(this, ev);
         return super.dispatchTouchEvent(ev);
     }
 
+    private boolean canDragIosTab;
+    private boolean draggingIosTab;
+    private float iosDragDownX;
+    private float iosDragDownY;
+    private float iosDragX;
+
+    void cancelIosTabDragStart() {
+        canDragIosTab = false;
+    }
+
+    private boolean dispatchIosTabTouchEvent(MotionEvent event) {
+        final int action = event.getActionMasked();
+        final float x = event.getX();
+        final float y = event.getY();
+        if (action == MotionEvent.ACTION_DOWN) {
+            finishIosTabDrag(null);
+            final View tab = findChildUnder(this, x, y);
+            canDragIosTab = tab instanceof GlassTabView && isViewVisible(tab);
+            iosDragDownX = x;
+            iosDragDownY = y;
+        } else if (action == MotionEvent.ACTION_MOVE && canDragIosTab) {
+            final float dx = Math.abs(x - iosDragDownX);
+            final float dy = Math.abs(y - iosDragDownY);
+            if (dx > iosDragTouchSlop && dx > dy) {
+                final MotionEvent cancel = MotionEvent.obtain(event);
+                cancel.setAction(MotionEvent.ACTION_CANCEL);
+                super.dispatchTouchEvent(cancel);
+                cancel.recycle();
+
+                canDragIosTab = false;
+                draggingIosTab = true;
+                AndroidUtilities.cancelRunOnUIThread(restoreDrawSelector);
+                setSkipDrawSelector(true);
+                if (getParent() != null) {
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                }
+            } else if (dy > iosDragTouchSlop) {
+                canDragIosTab = false;
+            }
+        } else if (action == MotionEvent.ACTION_POINTER_DOWN
+                || action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            canDragIosTab = false;
+        }
+
+        if (!draggingIosTab) {
+            return super.dispatchTouchEvent(event);
+        }
+        iosDragX = clampXToChildrenCenters(x, this);
+        if (action == MotionEvent.ACTION_UP) {
+            final View target = y >= 0 && y <= getHeight() ? findNearestVisibleChildByX(iosDragX, this) : null;
+            finishIosTabDrag(target);
+        } else if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_POINTER_DOWN) {
+            finishIosTabDrag(null);
+        } else {
+            invalidate();
+        }
+        return true;
+    }
+
+    private void finishIosTabDrag(@Nullable View target) {
+        if (!draggingIosTab) {
+            return;
+        }
+        draggingIosTab = false;
+        setSkipDrawSelector(false);
+        if (target != null && isViewVisible(target) && target != findSelectedTab()) {
+            target.performClick();
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        canDragIosTab = false;
+        finishIosTabDrag(null);
+        super.onDetachedFromWindow();
+    }
 
     private static float clampXToChildrenCenters(float x, ViewGroup parent) {
         if (parent == null || parent.getChildCount() == 0) {

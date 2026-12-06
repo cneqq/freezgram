@@ -38,6 +38,7 @@ import androidx.annotation.RequiresApi;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.graphics.Insets;
 import androidx.core.math.MathUtils;
+import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import app.exteraless.appearance.AppearanceConfig;
@@ -56,6 +57,7 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
@@ -598,6 +600,27 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         } else {
             tabs[INDEX_CHATS].setCounter(null, false, animated);
         }
+        checkOtherAccountsUnreadCount(animated);
+    }
+
+    private void checkOtherAccountsUnreadCount(boolean animated) {
+        if (tabsView == null) {
+            return;
+        }
+
+        int unread = 0;
+        if (AppearanceConfig.iosMode() && SharedConfig.showNotificationsForAllAccounts) {
+            for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+                if (account != currentAccount && UserConfig.getInstance(account).isClientActivated()
+                        && !PasscodeHelper.isAccountHidden(account)) {
+                    unread += NotificationsController.getInstance(account).getTotalUnreadCount();
+                }
+            }
+        }
+        final GlassTabView profileTab = tabs[INDEX_PROFILE];
+        profileTab.setCounter(unread > 0 ? LocaleController.formatShortNumber(unread, null) : null, false, animated);
+        ViewCompat.setStateDescription(profileTab,
+                unread > 0 ? LocaleController.formatPluralString("NewMessages", unread) : null);
     }
 
     public boolean openContactsSelector(View anchor) {
@@ -1361,7 +1384,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             .add(NotificationCenter.fileLoaded)
             .add(NotificationCenter.fileLoadProgressChanged)
             .add(NotificationCenter.fileLoadFailed)
-            .add(NotificationCenter.notificationsCountUpdated)
+            .addGlobal(NotificationCenter.notificationsCountUpdated)
             .add(NotificationCenter.updateInterfaces)
             .add(NotificationCenter.callTabsVisibleToggled)
             .add(NotificationCenter.feedTabVisibleToggled)
@@ -1836,6 +1859,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     private boolean processLongClick(View button, int index) {
+        tabsView.cancelIosTabDragStart();
         if (index == INDEX_PROFILE) {
             openAccountSelector(button);
             return true;

@@ -251,28 +251,17 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             public void renderNodeCalculateHash(IBlur3Hash hash) {
                 hash.add(getThemedColor(Theme.key_windowBackgroundWhite));
                 hash.add(SharedConfig.chatBlurEnabled());
-
-                for (int a = 0, N = fragmentsArr.size(); a < N; a++) {
-                    final FragmentState state = fragmentsArr.valueAt(a);
-                    final BaseFragment fragment = state.fragment;
-                    if (fragment.fragmentView == null) {
-                        continue;
-                    }
-                    if (!ViewPositionWatcher.computeRectInParent(fragment.fragmentView, contentView, fragmentPosition)) {
-                        continue;
-                    }
-                    if (fragmentPosition.right <= 0 || fragmentPosition.left >= fragmentView.getMeasuredWidth()) {
-                        continue;
-                    }
-
-                    if (fragment instanceof TabFragmentDelegate) {
-                        TabFragmentDelegate delegate = (TabFragmentDelegate) fragment;
-                        final GlassSourceRenderNode pageSource = getTabPageSource(fragment, delegate, frosted, freezgram);
-                        if (pageSource != null) {
-                            hash.addF(fragmentPosition.left);
-                            hash.addF(fragmentPosition.top);
-                            hash.add(fragment.getClassGuid());
-                        }
+                for (int i = 0; i < viewPager.getChildCount(); i++) {
+                    final View page = viewPager.getChildAt(i);
+                    final BaseFragment fragment = getTabBackdropFragment(page);
+                    if (fragment == null || !getTabBackdropBounds(fragment.fragmentView)) continue;
+                    if (getTabPageSource(fragment, (TabFragmentDelegate) fragment, frosted, freezgram) != null) {
+                        hash.add(fragment.getClassGuid());
+                        hash.addF(fragmentPosition.left);
+                        hash.addF(fragmentPosition.top);
+                        hash.addF(fragmentPosition.width());
+                        hash.addF(fragmentPosition.height());
+                        hash.addF(page.getAlpha());
                     }
                 }
             }
@@ -281,36 +270,52 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             public void renderNodeUpdateDisplayList(Canvas canvas) {
                 final int width = fragmentView.getMeasuredWidth();
                 final int height = fragmentView.getMeasuredHeight();
-
                 canvas.drawColor(getThemedColor(Theme.key_windowBackgroundWhite));
 
-                for (int a = 0, N = fragmentsArr.size(); a < N; a++) {
-                    final FragmentState state = fragmentsArr.valueAt(a);
-                    final BaseFragment fragment = state.fragment;
-                    if (fragment.fragmentView == null) {
-                        continue;
+                for (int i = 0; i < viewPager.getChildCount(); i++) {
+                    final View page = viewPager.getChildAt(i);
+                    final BaseFragment fragment = getTabBackdropFragment(page);
+                    if (fragment == null || !getTabBackdropBounds(fragment.fragmentView)) continue;
+                    final GlassSourceRenderNode pageSource = getTabPageSource(fragment, (TabFragmentDelegate) fragment, frosted, freezgram);
+                    if (pageSource == null) continue;
+                    final int save = canvas.save();
+                    if (page.getAlpha() < 1f) {
+                        canvas.saveLayerAlpha(0, tabsCapturePosition.top - dp(2), width, tabsCapturePosition.bottom + dp(2),
+                                Math.round(page.getAlpha() * 255f));
                     }
-                    if (!ViewPositionWatcher.computeRectInParent(fragment.fragmentView, contentView, fragmentPosition)) {
-                        continue;
-                    }
-                    if (fragmentPosition.right <= 0 || fragmentPosition.left >= fragmentView.getMeasuredWidth()) {
-                        continue;
-                    }
-
-                    if (fragment instanceof TabFragmentDelegate) {
-                        TabFragmentDelegate delegate = (TabFragmentDelegate) fragment;
-                        final GlassSourceRenderNode pageSource = getTabPageSource(fragment, delegate, frosted, freezgram);
-                        if (pageSource != null) {
-                            canvas.save();
-                            canvas.translate(fragmentPosition.left, fragmentPosition.top);
-                            pageSource.draw(canvas, 0, 0, width, height);
-                            canvas.restore();
-                        }
-                    }
+                    canvas.translate(fragmentPosition.left, fragmentPosition.top);
+                    canvas.scale(fragmentPosition.width() / fragment.fragmentView.getWidth(),
+                            fragmentPosition.height() / fragment.fragmentView.getHeight());
+                    pageSource.draw(canvas, 0, 0, width, height);
+                    canvas.restoreToCount(save);
                 }
             }
         });
         return source;
+    }
+
+    private BaseFragment getTabBackdropFragment(View page) {
+        if (page.getVisibility() != View.VISIBLE || page.getAlpha() <= 0f) return null;
+        for (int i = 0; i < fragmentsArr.size(); i++) {
+            final BaseFragment fragment = fragmentsArr.valueAt(i).fragment;
+            if (fragment instanceof TabFragmentDelegate && fragment.fragmentView != null
+                    && fragment.fragmentView.getParent() == page) {
+                return fragment;
+            }
+        }
+        return null;
+    }
+
+    private boolean getTabBackdropBounds(View view) {
+        if (view.getWidth() <= 0 || view.getHeight() <= 0
+                || !ViewPositionWatcher.computeRectInParent(view, contentView, fragmentPosition)) {
+            return false;
+        }
+        final View page = (View) view.getParent();
+        final float left = fragmentPosition.left + (view.getX() - page.getScrollX() - page.getPivotX()) * (page.getScaleX() - 1f);
+        final float top = fragmentPosition.top + (view.getY() - page.getScrollY() - page.getPivotY()) * (page.getScaleY() - 1f);
+        fragmentPosition.set(left, top, left + view.getWidth() * page.getScaleX(), top + view.getHeight() * page.getScaleY());
+        return fragmentPosition.right > 0 && fragmentPosition.left < contentView.getWidth();
     }
 
     private GlassSourceRenderNode getTabPageSource(BaseFragment fragment, TabFragmentDelegate delegate,
@@ -335,6 +340,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             @Override
             protected void dispatchDraw(@NonNull Canvas canvas) {
                 updateIosNavigationSolidColor();
+                blur3_updateFadeColors();
                 final int color = getEstBackgroundColor();
                 if (insetLeft != 0) {
                     canvas.drawRect(0, 0, insetLeft, getHeight(), Theme.fillingPaint(color));
@@ -343,9 +349,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                     canvas.drawRect(getWidth() - insetRight, 0, getWidth(), getHeight(), Theme.fillingPaint(color));
                 }
 
-                super.dispatchDraw(canvas);
                 blur3_invalidateBlur();
-                blur3_updateFadeColors();
+                super.dispatchDraw(canvas);
             }
         };
     }
@@ -466,12 +471,18 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             final int tabIndex = index;
             tabs[index].setOnLongClickListener(v -> processLongClick(v, tabIndex));
             tabs[index].setOnClickListener(v -> {
-                if (viewPager.isManualScrolling() || viewPager.isTouch()) {
+                final boolean ios = AppearanceConfig.iosMode();
+                if (viewPager.isTouch() || (!ios && viewPager.isManualScrolling())) {
                     return;
                 }
                 final int position = indexToPosition(tabIndex);
                 if (position < 0) {
                     return;
+                }
+
+                if (ios && viewPager.isManualScrolling()) {
+                    if (position == viewPager.getNextPosition()) return;
+                    viewPager.finishManualScroll();
                 }
 
                 if (viewPager.getCurrentPosition() == position) {
@@ -482,7 +493,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                     return;
                 }
 
-                final boolean ios = AppearanceConfig.iosMode();
                 final boolean animate = !ios || SharedConfig.animationsEnabled()
                         && (Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled());
                 selectTab(position, animate);
@@ -491,6 +501,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 } else {
                     viewPager.setPosition(position);
                 }
+                updateIosNavigationSolidColor();
+                invalidateTabsGlass();
             });
 
             tabsView.addView(tabs[index]);
@@ -852,11 +864,14 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 final int account = acc;
                 final View btn = accountView(acc, currentAccount == acc);
                 btn.setOnClickListener(v -> {
-                    if (currentAccount == account) return;
+                    final LaunchActivity activity = LaunchActivity.instance;
+                    if (currentAccount == account || activity == null) return;
+                    o.setOnDismiss(() -> button.postOnAnimation(() -> {
+                        if (LaunchActivity.instance == activity && !activity.isFinishing()) {
+                            activity.switchToAccount(account, true);
+                        }
+                    }));
                     o.dismiss();
-                    if (LaunchActivity.instance != null) {
-                        LaunchActivity.instance.switchToAccount(account, true);
-                    }
                 });
                 o.addView(btn, LayoutHelper.createLinear(230, 48));
             }
@@ -934,7 +949,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 dropFragmentAtPosition(getPositionCallsOrSettings());
                 dropCallsFragmentAfterPageScroll = false;
             }
-            if (getPositionProfile() >= 0 && currentPosition != getPositionProfile()) {
+            if (!AppearanceConfig.iosMode() && getPositionProfile() >= 0 && currentPosition != getPositionProfile()) {
                 dropFragmentAtPosition(getPositionProfile());
             }
             if (pendingFolderId != null && currentPosition == getPositionChats() && dialogsActivity != null) {

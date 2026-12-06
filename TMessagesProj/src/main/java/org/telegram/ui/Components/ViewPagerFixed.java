@@ -262,6 +262,12 @@ public class ViewPagerFixed extends FrameLayout {
 
     private ValueAnimator manualScrolling;
     private boolean manualCrossfade;
+    public void finishManualScroll() {
+        if (manualScrolling != null) {
+            manualScrolling.end();
+        }
+    }
+
     public boolean scrollToPosition(int page) {
         return scrollToPosition(page, false);
     }
@@ -288,7 +294,7 @@ public class ViewPagerFixed extends FrameLayout {
         }
         onTabPageSelected(page, forward);
         final int tX = viewPages[0] != null ? viewPages[0].getMeasuredWidth() : 0;
-        final float startScale = 1f - AndroidUtilities.dp(3) / (float) Math.max(AndroidUtilities.dp(300), getHeight());
+        final float startScale = .965f;
         if (fade) {
             setTranslationX(incoming, 0);
             incoming.bringToFront();
@@ -308,9 +314,8 @@ public class ViewPagerFixed extends FrameLayout {
                 return;
             }
             if (fade) {
-                final float opacity = Math.min(1f, progress / .4f);
-                final float settle = CubicBezierInterpolator.EASE_OUT_QUINT.getInterpolation(
-                        Math.max(0f, (progress - .4f) / .6f));
+                final float opacity = CubicBezierInterpolator.DEFAULT.getInterpolation(Math.min(1f, progress / .8f));
+                final float settle = CubicBezierInterpolator.EASE_OUT_QUINT.getInterpolation(progress);
                 final float scale = AndroidUtilities.lerp(startScale, 1f, settle);
                 incoming.setAlpha(opacity);
                 incoming.setScaleX(scale);

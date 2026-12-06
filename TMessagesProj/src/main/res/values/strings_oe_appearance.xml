@@ -158,4 +158,5 @@
     <string name="OEStartupFolderDontOpen">Don\'t Open at Startup</string>
     <string name="OEStartupFolderSet">**%1$s** will open at startup</string>
     <string name="OEStartupFolderReset">The first folder will open at startup</string>
+    <string name="FreezgramFutureRatingTitle">Future Rating</string>
 </resources>

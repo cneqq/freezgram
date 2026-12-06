@@ -87,6 +87,13 @@ public class LimitPreviewView extends LinearLayout implements Theme.Colorable {
     boolean wasHaptic;
     boolean animationCanPlay = true;
     FrameLayout limitsContainer;
+    private boolean iosRatingMeter;
+    private final Path iosMeterClip = new Path();
+
+    public void setIosRatingMeter() {
+        iosRatingMeter = true;
+        limitsContainer.invalidate();
+    }
     private boolean premiumLocked;
     private final Paint ratingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private boolean isRatingNegative;
@@ -202,8 +209,15 @@ public class LimitPreviewView extends LinearLayout implements Theme.Colorable {
                     grayPaint.setColor(Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider));
                 }
                 AndroidUtilities.rectTmp.set(0, 0, getMeasuredWidth(), getMeasuredHeight());
-
-                if (hasDarkGradientProvider()) {
+                final int outerSave = canvas.save();
+                if (iosRatingMeter) {
+                    grayPaint.setColor(Theme.getColor(Theme.key_graySection, resourcesProvider));
+                    iosMeterClip.rewind();
+                    iosMeterClip.addRoundRect(AndroidUtilities.rectTmp, getMeasuredHeight() / 2f,
+                            getMeasuredHeight() / 2f, Path.Direction.CW);
+                    canvas.clipPath(iosMeterClip);
+                    canvas.drawRect(AndroidUtilities.rectTmp, grayPaint);
+                } else if (hasDarkGradientProvider()) {
                     Paint p = darkGradientProvider.setDarkGradientLocation((((ViewGroup) getParent()).getX() + getX()), (((ViewGroup) getParent()).getY() + getY()));
                     canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(6), dp(6), p);
                 } else {
@@ -246,13 +260,18 @@ public class LimitPreviewView extends LinearLayout implements Theme.Colorable {
                         AndroidUtilities.rectTmp.set(0, 0, width1, getMeasuredHeight());
                     }
                 }
-                canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(6), dp(6), paint);
+                if (iosRatingMeter) {
+                    canvas.drawRect(AndroidUtilities.rectTmp, paint);
+                } else {
+                    canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(6), dp(6), paint);
+                }
                 paint.setAlpha(wasAlpha);
                 canvas.restore();
                 if (staticGradient == null && invalidationEnabled) {
                     invalidate();
                 }
                 super.dispatchDraw(canvas);
+                canvas.restoreToCount(outerSave);
             }
 
             @Override

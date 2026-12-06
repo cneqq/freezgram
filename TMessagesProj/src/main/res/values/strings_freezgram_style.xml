@@ -1,5 +1,6 @@
 <resources>
     <string name="FreezgramChatActionButtonsGlass">Glass reply and forward buttons</string>
+    <string name="FreezgramIosToggleUnavailable">This setting cannot be changed in iOS mode.</string>
     <string name="FreezgramEnableGlass">Enable glass</string>
     <string name="FreezgramDisableGlass">Disable glass</string>
     <string name="ExteraGramSupporterBadge">Supported exteraGram</string>

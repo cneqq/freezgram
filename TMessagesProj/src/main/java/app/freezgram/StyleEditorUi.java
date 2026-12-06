@@ -10,6 +10,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.LayoutHelper;
 
@@ -28,6 +29,11 @@ final class StyleEditorUi {
         content.setPadding(0, 0, 0, AndroidUtilities.dp(20));
         scroll.addView(content);
         return content;
+    }
+    static void disableToggle(TextCheckCell row, int label, int reason, boolean divider) {
+        row.setTextAndValueAndCheck(LocaleController.getString(label), LocaleController.getString(reason), false, true, divider);
+        row.setEnabled(false);
+        row.setAlpha(.55f);
     }
     static LinearLayout section(LinearLayout content, int title, Theme.ResourcesProvider provider) {
         Context context = content.getContext();

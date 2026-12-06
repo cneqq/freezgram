@@ -55,17 +55,25 @@ public final class ChatHeaderSettingsActivity extends BaseFragment {
             changed = true; refresh.run(); options.setVisibility(which == 2 ? View.VISIBLE : View.GONE); preview.refresh();
         }).create()));
         style.setEnabled(!AppearanceConfig.iosMode());
-        TextCheckCell actionButtons = new TextCheckCell(context, resourceProvider);
-        actionButtons.setTextAndCheck(LocaleController.getString(R.string.FreezgramChatActionButtonsGlass),
-                AppearanceConfig.chatActionButtonsGlass(), false);
-        actionButtons.setBackground(Theme.getSelectorDrawable(false));
-        actionButtons.setOnClickListener(v -> {
-            boolean enabled = !AppearanceConfig.chatActionButtonsGlass();
-            AppearanceConfig.chatActionButtonsGlass.setConfigBool(enabled);
-            actionButtons.setChecked(enabled);
-            changed = true;
-        });
-        if (LiquidGlassStyle.isSupported()) group.addView(actionButtons);
+        final boolean ios = AppearanceConfig.iosMode();
+        if (ios || LiquidGlassStyle.isSupported()) {
+            TextCheckCell actionButtons = new TextCheckCell(context, resourceProvider);
+            if (ios) {
+                StyleEditorUi.disableToggle(actionButtons, R.string.FreezgramChatActionButtonsGlass,
+                        R.string.FreezgramIosToggleUnavailable, false);
+            } else {
+                actionButtons.setTextAndCheck(LocaleController.getString(R.string.FreezgramChatActionButtonsGlass),
+                        AppearanceConfig.chatActionButtonsGlass(), false);
+                actionButtons.setBackground(Theme.getSelectorDrawable(false));
+                actionButtons.setOnClickListener(v -> {
+                    boolean enabled = !AppearanceConfig.chatActionButtonsGlass();
+                    AppearanceConfig.chatActionButtonsGlass.setConfigBool(enabled);
+                    actionButtons.setChecked(enabled);
+                    changed = true;
+                });
+            }
+            group.addView(actionButtons);
+        }
         fragmentView = scroll;
         return scroll;
     }

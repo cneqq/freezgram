@@ -44,6 +44,10 @@ public class BackDrawable extends Drawable {
         return finalRotation;
     }
 
+    boolean isBackChevronAtRest() {
+        return !alwaysClose && arrowRotation == 0 && currentRotation == 0f && finalRotation == 0f;
+    }
+
     public BackDrawable(boolean close) {
         super();
         paint.setStrokeWidth(AndroidUtilities.dp(2));

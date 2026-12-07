@@ -2249,6 +2249,10 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     }
 
     private int getIosBackPillWidth(int diameter) {
-        return getParent() instanceof ActionBar bar ? bar.getIosBackPillWidth(diameter) : diameter;
+        if (getParent() instanceof ActionBar bar && bar.getBackButton() != null
+                && bar.getBackButton().getVisibility() == VISIBLE) {
+            return bar.getIosBackPillWidth(diameter);
+        }
+        return 0;
     }
 }

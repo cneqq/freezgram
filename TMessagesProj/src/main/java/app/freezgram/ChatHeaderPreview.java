@@ -5,6 +5,7 @@ import android.graphics.Canvas;
 import android.os.Build;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import app.exteraless.appearance.AppearanceConfig;
 import app.exteraless.appearance.ChatHeaderUiHelper;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
@@ -12,6 +13,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.BackDrawable;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.ChatAvatarContainer;
@@ -51,7 +53,12 @@ final class ChatHeaderPreview extends SizeNotifierFrameLayout {
         // BackgroundView belongs to SizeNotifierFrameLayout and must survive style changes.
         if (bar != null) removeView(bar);
         bar = new ActionBar(getContext(), provider);
-        bar.setOccupyStatusBar(false); bar.setBackButtonImage(R.drawable.ic_ab_back);
+        bar.setOccupyStatusBar(false);
+        if (AppearanceConfig.iosMode()) {
+            bar.setBackButtonDrawable(new BackDrawable(false));
+        } else {
+            bar.setBackButtonImage(R.drawable.ic_ab_back);
+        }
         bar.setItemsColor(Theme.getColor(Theme.key_chat_topPanelTitle, provider), false);
         avatar = new ChatAvatarContainer(getContext(), owner, false, provider) {
             @Override protected boolean isCentered() { return IosLiquidGlassChatHeader.isRequested(); }
@@ -67,6 +74,9 @@ final class ChatHeaderPreview extends SizeNotifierFrameLayout {
         factory.setLiquidGlassEffectAllowed(IosLiquidGlassChatHeader.isEnabled());
         bar.setupGlass(factory, iosHeader ? IosLiquidGlassChatHeader.colors(provider) : BlurredBackgroundProviderImpl.topPanelChatActivity(provider));
         bar.setIosChatHeaderGlass(iosHeader);
+        if (AppearanceConfig.iosMode()) {
+            bar.setIosBackUnreadCount(12);
+        }
         ChatHeaderUiHelper.applyChatHeaderGlassStyle(bar);
         if (iosHeader) {
             bar.setChatAvatarContainer(avatar); avatar.setActionBar(bar); bar.setForcedMenuWidth(AndroidUtilities.dp(46));

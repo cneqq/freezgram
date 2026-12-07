@@ -13,9 +13,11 @@ import android.graphics.Matrix;
 import android.graphics.Path;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.RadialGradient;
 import android.graphics.RenderNode;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Region;
 import android.graphics.Shader;
@@ -29,6 +31,7 @@ import android.view.animation.DecelerateInterpolator;
 import android.view.animation.LinearInterpolator;
 
 import androidx.annotation.NonNull;
+import androidx.core.graphics.ColorUtils;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ImageReceiver;
@@ -156,6 +159,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
         for (Gift gift : gifts) {
             gift.emojiDrawable.addView(this);
+            if (gift.patternDrawable != null) gift.patternDrawable.addView(this);
         }
 
         update();
@@ -171,6 +175,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
         for (Gift gift : gifts) {
             gift.emojiDrawable.removeView(this);
+            if (gift.patternDrawable != null) gift.patternDrawable.removeView(this);
         }
     }
 
@@ -190,6 +195,9 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         public final long documentId;
         public final int color;
         public final String slug;
+        private final TLRPC.Document patternDocument;
+        private final long patternId;
+        private AnimatedEmojiDrawable patternDrawable;
         private StarsReactionsSheet.Particles particles;
         private float offsetX, offsetY, velocityX, velocityY;
         private float lift, liftVelocity;
@@ -216,6 +224,9 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             document = gift.getDocument();
             documentId = document == null ? 0 : document.id;
             final TL_stars.starGiftAttributeBackdrop backdrop = findAttribute(gift.attributes, TL_stars.starGiftAttributeBackdrop.class);
+            final TL_stars.starGiftAttributePattern pattern = findAttribute(gift.attributes, TL_stars.starGiftAttributePattern.class);
+            patternDocument = pattern == null ? null : pattern.document;
+            patternId = patternDocument == null ? 0 : patternDocument.id;
             color = backdrop == null ? 0xff849ab8 : backdrop.center_color | 0xFF000000;
             slug = gift.slug;
             initParticles();
@@ -225,6 +236,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             id = status.collectible_id;
             document = null;
             documentId = status.document_id;
+            patternDocument = null;
+            patternId = status.pattern_document_id;
             color = status.center_color | 0xFF000000;
             slug = status.slug;
             initParticles();
@@ -252,6 +265,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         public void copy(Gift b) {
             gradient = b.gradient;
             emojiDrawable = b.emojiDrawable;
+            patternDrawable = b.patternDrawable;
             gradientPaint = b.gradientPaint;
             animatedFloat = b.animatedFloat;
             particles = b.particles;
@@ -286,7 +300,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             final float pullLimit = radius * .53f;
             final float shapePullX = Utilities.clamp(pullX / bubbleScale, pullLimit, -pullLimit);
             final float shapePullY = Utilities.clamp(pullY / bubbleScale, pullLimit, -pullLimit);
-            final float flow = effects ? time * .8f + position * .83f : 0f;
+            final float flow = time * .68f + position * 1.14f;
             buildBubbleOutline(radius, flow, shapePullX, shapePullY, dentX, dentY, lift);
             bubbleOutline.computeBounds(bounds, true);
             bounds.set(bubbleCenterX + bounds.left * bubbleScale, bubbleCenterY + bounds.top * bubbleScale,
@@ -296,10 +310,10 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 drawBubbleLens(canvas, this, radius, shapePullX, shapePullY, flow);
                 if (bubbleTint == null) {
                     final int tint = color & 0xffffff;
-                    bubbleTint = new RadialGradient(-radius * .14f, -radius * .26f, radius * 1.25f,
-                            new int[]{tint | 0x24000000, tint | 0x49000000, tint | 0x84000000, tint | 0xcc000000},
-                            new float[]{0f, .30f, .67f, 1f}, Shader.TileMode.CLAMP);
-                    final int hazeTint = androidx.core.graphics.ColorUtils.blendARGB(color, 0xffffffff, .09f);
+                    bubbleTint = new RadialGradient(-radius * .18f, -radius * .22f, radius * 1.27f,
+                            new int[]{tint | 0x12000000, tint | 0x29000000, tint | 0x66000000, tint | 0xc8000000},
+                            new float[]{0f, .40f, .76f, 1f}, Shader.TileMode.CLAMP);
+                    final int hazeTint = ColorUtils.blendARGB(color, 0xffffffff, .04f);
                     bubbleHaze = new RadialGradient(0f, 0f, radius * .83f,
                             hazeTint, hazeTint & 0xffffff, Shader.TileMode.CLAMP);
                 }
@@ -323,10 +337,14 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 canvas.translate(liquidX + radius * .31f * (float) Math.sin(flow * .77f),
                         liquidY + radius * .24f * (float) Math.cos(flow * .63f));
                 bubblePaint.setShader(bubbleHaze);
-                bubblePaint.setAlpha(Math.round(bubbleAlpha * (60f + 46f * held + 130f * bubblePulse)));
+                bubblePaint.setAlpha(Math.round(bubbleAlpha * (38f + 34f * held + 106f * bubblePulse)));
                 canvas.drawCircle(0f, 0f, radius * .83f, bubblePaint);
                 bubblePaint.setShader(null);
                 canvas.restoreToCount(haze);
+                bubblePaint.setShader(bubbleShade);
+                bubblePaint.setAlpha(Math.round(bubbleAlpha * 160f));
+                canvas.drawPath(bubbleOutline, bubblePaint);
+                bubblePaint.setShader(null);
                 drawBubbleSparkles(canvas, radius, liquidX, liquidY, time, false);
             }
             canvas.save();
@@ -337,14 +355,19 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             canvas.restore();
             if (effects) {
                 drawBubbleSparkles(canvas, radius, liquidX, liquidY, time, true);
-                drawSoftBubbleHighlight(canvas, liquidX - radius * .38f, liquidY - radius * .49f,
-                        radius * .38f, radius * .19f, -34f, bubbleAlpha * .27f);
-                drawSoftBubbleHighlight(canvas, liquidX + radius * .42f, liquidY + radius * .48f,
-                        radius * .29f, radius * .21f, -36f, bubbleAlpha * .12f);
+                final float reflectionShift = radius * .08f * (float) Math.sin(flow * .81f);
+                drawSoftBubbleHighlight(canvas, liquidX - radius * .43f + reflectionShift, liquidY - radius * .55f,
+                        radius * .35f, radius * .14f, -34f, bubbleAlpha * (.37f - .14f * held));
+                drawSoftBubbleHighlight(canvas, liquidX + radius * .46f, liquidY + radius * .46f - reflectionShift,
+                        radius * .34f, radius * .22f, -36f, bubbleAlpha * .13f);
+                bubbleRimPaint.setStrokeWidth(dpf2(3.1f));
+                bubbleRimPaint.setShader(bubbleInnerRim);
+                bubbleRimPaint.setAlpha(Math.round(bubbleAlpha * 190f));
+                canvas.drawPath(bubbleOutline, bubbleRimPaint);
             }
             canvas.restoreToCount(inner);
 
-            bubbleRimPaint.setStrokeWidth(dpf2(effects ? 1.25f : .8f) / Math.max(1f, bubbleScale));
+            bubbleRimPaint.setStrokeWidth(dpf2(effects ? 1.05f : .8f) / Math.max(.7f, bubbleScale));
             bubbleRimPaint.setShader(effects ? bubbleRimLight : null);
             bubbleRimPaint.setAlpha(Math.round(bubbleAlpha * (effects ? 220 : 40)));
             canvas.drawPath(bubbleOutline, bubbleRimPaint);
@@ -354,6 +377,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
         private void drawBubbleSparkles(Canvas canvas, float radius, float x, float y, float time, boolean front) {
             if (sparkles == null) sparkles = new ProfileGiftSparkles(id);
+            final boolean hasPattern = prepareBubblePattern();
             final float grow = Utilities.clamp01(lift);
             for (int i = front ? 7 : 0; i < (front ? 12 : 7); i++) {
                 final ProfileGiftSparkles.Particle particle = sparkles.particles[i];
@@ -362,6 +386,14 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 final float cy = y + radius * particle.y;
                 final float flicker = .48f + .42f * (float) Math.sin(time * particle.flickerRate + particle.phase);
                 final float size = radius * particle.size * (1f + grow);
+                if (hasPattern && i % 3 != 2) {
+                    final float half = radius * (i % 3 == 0 ? .145f : .103f) * (1f + .35f * grow);
+                    bubblePatternBounds.set(Math.round(cx - half), Math.round(cy - half),
+                            Math.round(cx + half), Math.round(cy + half));
+                    patternDrawable.draw(canvas, bubblePatternBounds,
+                            bubbleAlpha * visibility * lerp(.55f, .95f, flicker) * (front ? .65f : .37f));
+                    continue;
+                }
                 sparklePaint.setColor(0xffffffff);
                 sparklePaint.setAlpha(Math.round(bubbleAlpha * visibility * flicker * (front ? 128f : 73f)));
                 sparklePath.rewind();
@@ -372,6 +404,21 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 sparklePath.quadTo(cx - size * .2f, cy - size * .25f, cx, cy - size * 1.6f);
                 canvas.drawPath(sparklePath, sparklePaint);
             }
+        }
+
+        private boolean prepareBubblePattern() {
+            if (patternId == 0) return false;
+            if (patternDrawable == null) {
+                final int cacheType = AnimatedEmojiDrawable.CACHE_TYPE_ALERT_PREVIEW_STATIC;
+                patternDrawable = patternDocument == null
+                        ? new AnimatedEmojiDrawable(cacheType, currentAccount, patternId)
+                        : new AnimatedEmojiDrawable(cacheType, currentAccount, patternDocument);
+                if (isAttachedToWindow()) patternDrawable.addView(ProfileGiftsView.this);
+            }
+            final ImageReceiver receiver = patternDrawable.getImageReceiver();
+            if (receiver == null || !receiver.hasBitmapImage()) return false;
+            receiver.setColorFilter(bubblePatternFilter);
+            return true;
         }
 
         private void drawEmoji(Canvas canvas, float alpha, int size) {
@@ -512,6 +559,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             }
             if (newGift == null) {
                 g.emojiDrawable.removeView(this);
+                if (g.patternDrawable != null) g.patternDrawable.removeView(this);
                 g.emojiDrawable = null;
                 g.gradient = null;
             } else {
@@ -540,11 +588,19 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private final Paint bubbleRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint sparklePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path sparklePath = new Path();
+    private final Rect bubblePatternBounds = new Rect();
+    private final PorterDuffColorFilter bubblePatternFilter = new PorterDuffColorFilter(0xfffaf7f1, PorterDuff.Mode.SRC_IN);
     private final RadialGradient bubbleHighlight = new RadialGradient(0f, 0f, 1f,
             0xffffffff, 0x00ffffff, Shader.TileMode.CLAMP);
     private final LinearGradient bubbleRimLight = new LinearGradient(-dpf2(17), -dpf2(23), dpf2(16), dpf2(21),
-            new int[]{0xadffffff, 0x49ffffff, 0x22ffffff, 0x50ffffff},
-            new float[]{0f, .36f, .7f, 1f}, Shader.TileMode.CLAMP);
+            new int[]{0xc1ffffff, 0x6bffffff, 0x18ffffff, 0x65ffffff},
+            new float[]{0f, .27f, .69f, 1f}, Shader.TileMode.CLAMP);
+    private final LinearGradient bubbleInnerRim = new LinearGradient(-dpf2(17), -dpf2(23), dpf2(16), dpf2(21),
+            new int[]{0x3cffffff, 0x06ffffff, 0x20000000, 0x16ffffff},
+            new float[]{0f, .38f, .74f, 1f}, Shader.TileMode.CLAMP);
+    private final LinearGradient bubbleShade = new LinearGradient(-dpf2(12), -dpf2(16), dpf2(18), dpf2(23),
+            new int[]{0x00000000, 0x02000000, 0x48000000},
+            new float[]{0f, .52f, 1f}, Shader.TileMode.CLAMP);
     private final Paint avatarGlintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF avatarGlintBounds = new RectF();
     private final Matrix avatarGlintMatrix = new Matrix();
@@ -683,14 +739,15 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         final float ux = pullX / Math.max(1f, pullLength);
         final float uy = pullY / Math.max(1f, pullLength);
         final float stretch = Math.min(.65f, pullLength / radius);
-        final float wobble = 1f - .4f * Utilities.clamp01(lift);
+        final float wobble = 1f - .28f * Utilities.clamp01(lift);
         for (int i = 0; i < BUBBLE_POINTS; i++) {
             final float angle = FULL_TURN * i / BUBBLE_POINTS;
             final float cos = (float) Math.cos(angle), sin = (float) Math.sin(angle);
             final float facing = cos * ux + sin * uy;
-            final float contour = 1f + wobble * (.046f * (float) Math.sin(angle * 2 + phase)
-                    + .027f * (float) Math.sin(angle * 3 - phase * 1.4f)
-                    + .012f * (float) Math.cos(angle * 5 + phase * .7f));
+            final float contour = 1f + wobble * (.079f * (float) Math.sin(angle * 2 + phase)
+                    + .052f * (float) Math.sin(angle * 3 - phase * .93f)
+                    + .026f * (float) Math.cos(angle * 4 + phase * .57f)
+                    + .013f * (float) Math.sin(angle * 6 - phase * .46f));
             final float dent = Math.max(0f, cos * dentX + sin * dentY);
             final float edge = radius * (contour - dent * dent * 3.2f) / (1f + .25f * stretch);
             final float elongation = radius * stretch * facing * (.84f + .11f * facing);
@@ -727,7 +784,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         lastBubbleFrame = animate ? now : 0;
         final float groove = musicPulse == null ? 0f : musicPulse.level() * musicPulse.energy();
         if (!animate) spinVelocity = 0f;
-        if (animate && effects) bubbleTime = (bubbleTime + dt) % 3600f;
+        if (animate && effects) bubbleTime += dt;
         cruiseSpeed = spinningBubbles ? 0f : cruiseDirection * .35f * (1f + .35f * groove) + spinVelocity;
         final float phaseStep = dt * cruiseSpeed;
         bubblePhase = (bubblePhase + phaseStep) % FULL_TURN;
@@ -934,12 +991,15 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private void updateAvatarGlint(Gift gift, float centerX, float centerY, float avatarRadius) {
         final float dx = gift.bubbleCenterX - centerX, dy = gift.bubbleCenterY - centerY;
         final float distance = (float) Math.hypot(dx, dy);
-        if (distance <= dpf2(2) || avatarRadius <= 0f) return;
+        if (distance <= dpf2(2) || avatarRadius <= 0f) {
+            gift.avatarGlintAlpha = 0f;
+            return;
+        }
         final float radius = dpf2(23) * gift.bubbleScale;
         final float gap = Math.max(0f, distance - avatarRadius - radius);
-        final float depth = gift.orbitZ < 0f ? .55f : 1f;
+        final float depth = lerp(.55f, 1f, Utilities.clamp01(.5f + gift.orbitDepth * .75f));
         final float photoFade = Utilities.clamp01(1f - expandProgress / .12f);
-        gift.avatarGlintAlpha = gift.bubbleAlpha * photoFade * depth * (float) Math.exp(-gap / dpf2(33));
+        gift.avatarGlintAlpha = gift.bubbleAlpha * photoFade * depth * (float) Math.exp(-gap / dpf2(43));
         if (gift.avatarGlintAlpha > .01f) {
             gift.avatarGlintAngle = (float) Math.toDegrees(Math.atan2(dy, dx));
             gift.avatarGlintSpread = (float) Math.toDegrees(.38 + Math.asin(Math.min(.96f, radius / distance)));
@@ -1032,7 +1092,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private RadialGradient giftLight(Gift gift) {
         if (gift.avatarTint == null) {
             gift.avatarTint = new RadialGradient(0, 0, 1,
-                    new int[]{androidx.core.graphics.ColorUtils.blendARGB(gift.color, 0xffffffff, .48f),
+                    new int[]{ColorUtils.blendARGB(gift.color, 0xffffffff, .08f),
                             gift.color, gift.color & 0x00ffffff},
                     new float[]{0, .35f, 1}, Shader.TileMode.CLAMP);
         }
@@ -1042,7 +1102,6 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     public void drawActionGlint(Canvas canvas, RectF bounds, float buttonAlpha) {
         final float radius = bounds.width() * .5f;
         final float cx = bounds.centerX(), cy = bounds.centerY();
-        avatarGlintPaint.setXfermode(additiveLight);
         avatarGlintPaint.setStyle(Paint.Style.STROKE);
         for (Gift gift : bubbleDrawOrder) {
             final float dx = gift.bubbleCenterX - cx, dy = gift.bubbleCenterY - cy;
@@ -1058,7 +1117,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             avatarGlintPaint.setShader(shader);
             avatarGlintPaint.setStrokeWidth(dpf2(1.7f));
             final float depth = gift.orbitZ < 0f ? .55f : 1f;
-            avatarGlintPaint.setAlpha(Math.round(164f * gift.bubbleAlpha * buttonAlpha * depth * reach * reach));
+            avatarGlintPaint.setAlpha(Math.round(191f * gift.bubbleAlpha * buttonAlpha * depth * reach * reach));
             canvas.drawOval(bounds, avatarGlintPaint);
         }
         avatarGlintPaint.setShader(null);
@@ -1079,7 +1138,6 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         final float radius = Math.min(width, height) * .5f;
         final float cx = avatarGlintBounds.centerX(), cy = avatarGlintBounds.centerY();
         avatarGlintPaint.setStyle(Paint.Style.STROKE);
-        avatarGlintPaint.setXfermode(additiveLight);
         for (Gift gift : gifts) {
             if (gift.avatarGlintAlpha <= .01f) continue;
             final float angle = (float) Math.toRadians(gift.avatarGlintAngle);
@@ -1095,17 +1153,19 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             final float glowInset = Math.min(dpf2(5), radius * .15f);
             avatarGlintBounds.set(left + glowInset, top + glowInset, left + width - glowInset, top + height - glowInset);
             avatarGlintPaint.setStrokeWidth(Math.min(dpf2(12), radius * .32f));
-            avatarGlintPaint.setAlpha(Math.round(gift.avatarGlintAlpha * 38));
+            avatarGlintPaint.setAlpha(Math.round(gift.avatarGlintAlpha * 82));
             canvas.drawArc(avatarGlintBounds, gift.avatarGlintAngle - spread * 1.22f, spread * 2.44f, false, avatarGlintPaint);
 
             final float rimInset = Math.min(dpf2(1), radius * .05f);
             avatarGlintBounds.set(left + rimInset, top + rimInset, left + width - rimInset, top + height - rimInset);
-            avatarGlintPaint.setStrokeWidth(dpf2(3.2f));
-            avatarGlintPaint.setAlpha(Math.round(gift.avatarGlintAlpha * 65));
+            avatarGlintPaint.setStrokeWidth(dpf2(2.8f));
+            avatarGlintPaint.setAlpha(Math.round(gift.avatarGlintAlpha * 171));
             canvas.drawArc(avatarGlintBounds, gift.avatarGlintAngle - spread, 2f * spread, false, avatarGlintPaint);
-            avatarGlintPaint.setStrokeWidth(dpf2(1.4f));
-            avatarGlintPaint.setAlpha(Math.round(gift.avatarGlintAlpha * 226));
+            avatarGlintPaint.setXfermode(additiveLight);
+            avatarGlintPaint.setStrokeWidth(dpf2(.9f));
+            avatarGlintPaint.setAlpha(Math.round(gift.avatarGlintAlpha * 89));
             canvas.drawArc(avatarGlintBounds, gift.avatarGlintAngle - spread, 2f * spread, false, avatarGlintPaint);
+            avatarGlintPaint.setXfermode(null);
         }
         avatarGlintPaint.setShader(null);
         avatarGlintPaint.setXfermode(null);

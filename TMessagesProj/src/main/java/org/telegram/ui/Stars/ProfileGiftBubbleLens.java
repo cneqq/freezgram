@@ -27,10 +27,18 @@ final class ProfileGiftBubbleLens {
                         + across * (1.0 + 0.25 * stretch);
                 float rho = min(length(shape), 1.0);
                 float r2 = rho * rho;
-                // The center magnifies. Further out, bend the scene into a narrow rim.
-                float bend = -0.46 * (1.0 - r2) + 1.05 * r2 * r2;
-                float2 sway = float2(sin(shape.y * 2.6 + flow), cos(shape.x * 2.3 - flow)) * 0.017;
-                return backdrop.eval(pixel + (local * bend + sway) * radius);
+                // Keep the pattern legible in the center and soften only the displaced rim.
+                float bend = -0.32 * (1.0 - r2) + 0.96 * r2 * r2 * rho;
+                float2 sway = float2(sin(shape.y * 2.6 + flow), cos(shape.x * 2.3 - flow)) * 0.024;
+                float2 samplePoint = pixel + (local * bend + sway) * radius;
+                half4 centerSample = backdrop.eval(samplePoint);
+                if (rho <= 0.58) {
+                    return centerSample;
+                }
+                float2 spread = float2(0.7, 0.42) * smoothstep(0.58, 1.0, rho) * radius * 0.055;
+                return half4(centerSample * 0.74
+                     + backdrop.eval(samplePoint + spread) * 0.13
+                     + backdrop.eval(samplePoint - spread) * 0.13);
             }
             """;
 

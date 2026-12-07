@@ -53,9 +53,6 @@ public class FoldersPreviewCell extends FrameLayout {
         setClipChildren(false);
 
         tabsView = new FilterTabsView(context, resourcesProvider);
-        if (AppearanceConfig.iosMode()) {
-            tabsView.useIosLayout();
-        }
         tabsView.setDelegate(new FilterTabsView.FilterTabsViewDelegate() {
             @Override
             public void onPageSelected(FilterTabsView.Tab tab, boolean forward) {
@@ -110,18 +107,20 @@ public class FoldersPreviewCell extends FrameLayout {
         BlurredBackgroundDrawable background = new BlurredBackgroundDrawableViewFactory(backgroundSource)
                 .create(tabsView, BlurredBackgroundProviderImpl.topPanel(resourcesProvider));
         defaultBackground = background;
+        background.setRadius(dp(18));
+        background.setPadding(dp(6.666f));
         tabsView.setPadding(0, dp(7), 0, dp(7));
-        tabsView.setFolderBackground(background);
+        tabsView.setBlurredBackground(background);
 
         addView(tabsView, LayoutHelper.createFrame(
-                LayoutHelper.MATCH_PARENT, tabsView.getTabRowHeightDp() + 14, Gravity.CENTER, 21, 0, 21, 0));
+                LayoutHelper.MATCH_PARENT, 50, Gravity.CENTER, 21, 0, 21, 0));
         rebuildTabs(false);
     }
 
     public View getTabsPreviewView() { return tabsView; }
 
     public void setGlassPreviewBackground(BlurredBackgroundDrawable background) {
-        tabsView.setFolderBackground(background != null ? background : defaultBackground);
+        tabsView.setBlurredBackground(background != null ? background : defaultBackground);
         invalidatePreviewTree(tabsView);
         invalidate();
     }

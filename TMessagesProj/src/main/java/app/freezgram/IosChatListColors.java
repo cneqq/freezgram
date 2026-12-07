@@ -28,10 +28,6 @@ public final class IosChatListColors {
         return isDark(provider) ? Color.WHITE : Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, provider);
     }
 
-    public static int selectedFolderBackground(Theme.ResourcesProvider provider) {
-        return isDark(provider) ? 0xff121212 : 0xffe5e5ea;
-    }
-
     public static int secondaryText(Theme.ResourcesProvider provider) {
         return isDark(provider) ? 0xff8d8e93 : 0xff8e8e93;
     }

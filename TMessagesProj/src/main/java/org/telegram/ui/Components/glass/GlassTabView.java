@@ -148,6 +148,21 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private boolean mainTabMaterial3;
     private boolean mainTabIos;
 
+    private boolean usesIosModeStyle() {
+        return mainTabIos && app.exteraless.appearance.AppearanceConfig.iosMode();
+    }
+
+    private int unselectedColor() {
+        if (usesIosModeStyle()) {
+            return isDark() ? Color.WHITE : Color.BLACK;
+        }
+        return Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider);
+    }
+
+    private boolean isDark() {
+        return resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+    }
+
     private void applyMainTabsMaterial3() {
         mainTabMaterial3 = true;
         MainTabsUiHelper.applyMaterial3MainTabStyle(textView, isSelectedAnimator);
@@ -214,7 +229,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         }
 
         final float hasCounter = (usePremiumCounter ? 1f : isHasCounterAnimator.getFloatValue()) * attachScale;
-        final boolean saveLayer = hasCounter > 0;
+        final boolean iosBadge = usesIosModeStyle() && !usePremiumCounter;
+        final boolean saveLayer = hasCounter > 0 && !iosBadge;
         if (saveLayer) {
             canvas.saveLayer(0, 0, viewWidth, getHeight(), null);
         }
@@ -226,11 +242,11 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
             final float gap = dpf2(1.33f);
             final float cx = viewWidth / 2f + dpf2(11);
-            final float cy = MainTabsUiHelper.getMainTabCounterCenterY(mainTabMaterial3, getHeight());
-            final float height = dpf2(16);
+            final float cy = iosBadge ? dpf2(11) : MainTabsUiHelper.getMainTabCounterCenterY(mainTabMaterial3, getHeight());
+            final float height = dpf2(iosBadge ? 18 : 16);
             final float width = Math.max(height, counter.getCurrentWidth() + dp(8));
-            final float rOuter = dpf2(9.333f);
-            final float rInner = dpf2(8f);
+            final float rInner = height / 2f;
+            final float rOuter = rInner + gap;
             tmpRectF.set(
                     cx - width / 2f - gap,
                     cy - height / 2f - gap,
@@ -239,7 +255,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             );
 
             canvas.scale(hasCounter, hasCounter, cx, cy);
-            canvas.drawRoundRect(tmpRectF, rOuter, rOuter, Theme.PAINT_CLEAR);
+            if (saveLayer) {
+                canvas.drawRoundRect(tmpRectF, rOuter, rOuter, Theme.PAINT_CLEAR);
+            }
             tmpRectF.inset(gap, gap);
 
             if (usePremiumCounter) {
@@ -254,8 +272,12 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 premiumStarDrawable.setBounds(x, y, x + dp(14), y + dp(14));
                 premiumStarDrawable.draw(canvas);
             } else {
-                paintCounterBackground.setColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_telegram_color), Theme.getColor(Theme.key_fill_RedNormal), isHasCounterErrorAnimator.getFloatValue()));
-                if (!unreadGlass.draw(canvas, this, tmpRectF, resourcesProvider, rInner)) canvas.drawRoundRect(tmpRectF, rInner, rInner, paintCounterBackground);
+                final int badgeColor = iosBadge ? (isDark() ? 0xffff4245 : 0xffff383c)
+                        : ColorUtils.blendARGB(Theme.getColor(Theme.key_telegram_color), Theme.getColor(Theme.key_fill_RedNormal), isHasCounterErrorAnimator.getFloatValue());
+                paintCounterBackground.setColor(badgeColor);
+                if (iosBadge || !unreadGlass.draw(canvas, this, tmpRectF, resourcesProvider, rInner)) {
+                    canvas.drawRoundRect(tmpRectF, rInner, rInner, paintCounterBackground);
+                }
                 counter.setBounds(tmpRectF);
                 counter.draw(canvas);
             }
@@ -287,7 +309,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         }
         checkPlayAnimation(animated);
 
-        if (mainTabIos && app.exteraless.appearance.AppearanceConfig.iosMode()) {
+        if (usesIosModeStyle()) {
             textView.setTypeface(selected ? app.freezgram.IosTypography.SEMIBOLD : app.freezgram.IosTypography.MEDIUM);
         } else {
             textView.setTypeface(!selected || mainTabMaterial3
@@ -326,7 +348,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     @Override
     public void updateColors() {
         // every theme frame: applyColors allocates a color filter, so only when a color changed
-        if (colorDefault != Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider) ||
+        if (colorDefault != unselectedColor() ||
             colorSelected != Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider) ||
             colorSelectedText != Theme.getColor(Theme.key_glass_tabSelectedText, resourcesProvider)) {
             updateColorsLottie();
@@ -341,7 +363,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     }
 
     public void updateColorsLottie() {
-        colorDefault = Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider);
+        colorDefault = unselectedColor();
         colorSelected = Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);
         colorSelectedText = Theme.getColor(Theme.key_glass_tabSelectedText, resourcesProvider);
         applyColors();
@@ -603,6 +625,14 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     public void applyIosMainNavigationStyle() {
         parentDrawsSelector = true;
+        if (usesIosModeStyle()) {
+            textView.setTypeface(isTabSelected() ? app.freezgram.IosTypography.SEMIBOLD : app.freezgram.IosTypography.MEDIUM);
+            defaultTextPaint.setTypeface(app.freezgram.IosTypography.SEMIBOLD);
+            scaledTextPaint = null;
+            counter.setTypeface(app.freezgram.IosTypography.MEDIUM);
+            counter.setTextSize(dp(12));
+            updateColorsLottie();
+        }
         textView.setIncludeFontPadding(false);
         textView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
                 Gravity.CENTER_HORIZONTAL | Gravity.TOP, 2, 30, 2, 0));

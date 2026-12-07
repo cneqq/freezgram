@@ -9298,15 +9298,14 @@ public class ChatActivityEnterView extends FrameLayout implements
         updateFieldHint(false);
         messageEditText.setSingleLine(false);
         messageEditText.setMaxLines(6);
-        messageEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18 + SharedConfig.chatFontSizeDelta());
+        messageEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, app.freezgram.ChatComposerGlass.textSizeDp());
         messageEditText.setGravity(Gravity.BOTTOM);
         messageEditText.setPadding(0, dp(9), 0, dp(10));
         messageEditText.setBackgroundDrawable(null);
         ThemeBind.textColor(messageEditText, Theme.key_chat_messagePanelText, resourcesProvider);
         ThemeBind.linkTextColor(messageEditText, Theme.key_chat_messageLinkOut, resourcesProvider);
         ThemeBind.highlightColor(messageEditText, Theme.key_chat_inTextSelectionHighlight, resourcesProvider);
-        ThemeBind.editHintColor(messageEditText, Theme.key_chat_messagePanelHint, resourcesProvider);
-        ThemeBind.hintTextColor(messageEditText, Theme.key_chat_messagePanelHint, resourcesProvider);
+        updateComposerHintColors();
         ThemeBind.cursorColor(messageEditText, Theme.key_chat_messagePanelCursor, resourcesProvider);
         ThemeBind.editHandlesColor(messageEditText, Theme.key_chat_TextSelectionCursor, resourcesProvider);
         messageEditTextContainer.addView(messageEditText, 1, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, 52, 0, isChat ? 50 : 2, 1.5f));
@@ -16392,7 +16391,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             final boolean tintComposerIcons = !app.exteraless.appearance.AppearanceConfig.iosMode();
             setIosIconLayer(emojiButton, tintComposerIcons, iosIconLayerPaint);
             setIosIconLayer(attachButton, tintComposerIcons, iosIconLayerPaint);
-            setIosIconLayer(messageEditText, messageEditText != null && messageEditText.length() == 0, iosHintLayerPaint);
+            setIosIconLayer(messageEditText, tintComposerIcons && messageEditText != null
+                    && messageEditText.length() == 0, iosHintLayerPaint);
         } else if (iosIconVibrantOn) {
             iosIconVibrantOn = false;
             setIosIconLayer(emojiButton, false, null);
@@ -16504,10 +16504,21 @@ public class ChatActivityEnterView extends FrameLayout implements
         colors.add(Theme.key_chat_messagePanelSend);
     }
 
+    private void updateComposerHintColors() {
+        if (app.exteraless.appearance.AppearanceConfig.iosMode()) {
+            final int hint = app.freezgram.ChatComposerGlass.iosHintColor(resourcesProvider);
+            messageEditText.setHintColor(hint);
+            messageEditText.setHintTextColor(hint);
+        } else {
+            ThemeBind.editHintColor(messageEditText, Theme.key_chat_messagePanelHint, resourcesProvider);
+            ThemeBind.hintTextColor(messageEditText, Theme.key_chat_messagePanelHint, resourcesProvider);
+        }
+    }
+
     private void updateColorsExtra() {
         try {
             if (messageEditText != null) {
-                ThemeBind.editHintColor(messageEditText, Theme.key_chat_messagePanelHint, resourcesProvider);
+                updateComposerHintColors();
                 ThemeBind.cursorColor(messageEditText, Theme.key_chat_messagePanelCursor, resourcesProvider);
                 ThemeBind.editHandlesColor(messageEditText, Theme.key_chat_TextSelectionCursor, resourcesProvider);
             }
@@ -21113,7 +21124,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        final float targetTextSize = 18 + SharedConfig.chatFontSizeDelta();
+        final float targetTextSize = app.freezgram.ChatComposerGlass.textSizeDp();
         if (messageEditText != null && Math.abs(messageEditText.getTextSize() - targetTextSize * AndroidUtilities.density) > .01f) {
             messageEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, targetTextSize);
         }

@@ -61,6 +61,9 @@ import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.math.MathUtils;
 
+import app.freezgram.IosChatListColors;
+import app.freezgram.IosTypography;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.ChatObject;
@@ -192,6 +195,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private boolean iosChatListRow;
     private boolean iosChatListSurface;
     private final Paint iosSeparatorPaint = new Paint();
+    private TextPaint iosUnreadTextPaint;
+    private Paint iosUnreadFillPaint;
 
     public void useIosLayout() {
         iosChatListRow = true;
@@ -199,16 +204,25 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         heightThreeLines = 76;
         avatarStart = 16;
         messagePaddingStart = 84;
-        setPreviewTypefaces(app.freezgram.IosTypography.SEMIBOLD, app.freezgram.IosTypography.REGULAR);
-        iosNamePaint.setTextSize(dp(17));
+        setPreviewTypefaces(IosTypography.SEMIBOLD, IosTypography.REGULAR);
+        iosNamePaint.setTextSize(dp(16));
         iosMessagePaint.setTextSize(dp(15));
         profilePreviewTimePaint = new TextPaint(Theme.dialogs_timePaint);
-        profilePreviewTimePaint.setTypeface(app.freezgram.IosTypography.REGULAR);
-        profilePreviewTimePaint.setTextSize(dp(13));
+        profilePreviewTimePaint.setTypeface(IosTypography.REGULAR);
+        profilePreviewTimePaint.setTextSize(dp(14));
     }
 
     public void useIosChatListSurface() {
         iosChatListSurface = true;
+        iosUnreadFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        iosUnreadTextPaint = new TextPaint(Theme.dialogs_countTextPaint2);
+        iosUnreadTextPaint.setTypeface(IosTypography.SEMIBOLD);
+        iosUnreadTextPaint.setTextSize(dp(12));
+        iosUnreadTextPaint.setFontFeatureSettings("tnum");
+    }
+
+    private TextPaint unreadTextPaint() {
+        return iosUnreadTextPaint != null ? iosUnreadTextPaint : Theme.dialogs_countTextPaint2;
     }
 
     public boolean hasIosPinnedBackground() {
@@ -216,11 +230,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     }
 
     public void useIosProfilePreview() {
-        setPreviewTypefaces(app.freezgram.IosTypography.Profile.SEMIBOLD, app.freezgram.IosTypography.Profile.REGULAR);
+        setPreviewTypefaces(IosTypography.Profile.SEMIBOLD, IosTypography.Profile.REGULAR);
         iosNamePaint.setTextSize(dp(16));
         iosMessagePaint.setTextSize(dp(15));
         profilePreviewTimePaint = new TextPaint(Theme.dialogs_timePaint);
-        profilePreviewTimePaint.setTypeface(app.freezgram.IosTypography.Profile.REGULAR);
+        profilePreviewTimePaint.setTypeface(IosTypography.Profile.REGULAR);
     }
 
     private boolean drawIosPin() {
@@ -2763,8 +2777,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
         } else if (countString != null || mentionString != null || drawReactionMention || drawPollVotesMention) {
             if (countString != null) {
-                countWidth = Math.max(dp(BADGE_TEXT_MIN_WIDTH), (int) Math.ceil(Theme.dialogs_countTextPaint2.measureText(countString)));
-                countLayout = new StaticLayout(countString, Theme.dialogs_countTextPaint2, countWidth, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
+                countWidth = Math.max(dp(BADGE_TEXT_MIN_WIDTH), (int) Math.ceil(unreadTextPaint().measureText(countString)));
+                countLayout = new StaticLayout(countString, unreadTextPaint(), countWidth, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
                 int w = countWidth + dp(BADGE_GAP);
                 messageWidth -= w;
                 if (!LocaleController.isRTL) {
@@ -4021,10 +4035,10 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                             }
                         }
 
-                        int countOldWidth = Math.max(dp(BADGE_TEXT_MIN_WIDTH), (int) Math.ceil(Math.max(Theme.dialogs_countTextPaint2.measureText(oldStr), Theme.dialogs_countTextPaint2.measureText(newStr))));
-                        countOldLayout = new StaticLayout(oldSpannableStr, Theme.dialogs_countTextPaint2, countOldWidth, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
-                        countAnimationStableLayout = new StaticLayout(stableStr, Theme.dialogs_countTextPaint2, countOldWidth, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
-                        countAnimationInLayout = new StaticLayout(newSpannableStr, Theme.dialogs_countTextPaint2, countOldWidth, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
+                        int countOldWidth = Math.max(dp(BADGE_TEXT_MIN_WIDTH), (int) Math.ceil(Math.max(unreadTextPaint().measureText(oldStr), unreadTextPaint().measureText(newStr))));
+                        countOldLayout = new StaticLayout(oldSpannableStr, unreadTextPaint(), countOldWidth, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
+                        countAnimationStableLayout = new StaticLayout(stableStr, unreadTextPaint(), countOldWidth, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
+                        countAnimationInLayout = new StaticLayout(newSpannableStr, unreadTextPaint(), countOldWidth, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
                     } else {
                         countOldLayout = countLayout;
                     }
@@ -4403,7 +4417,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         canvas.save();
         canvas.translate(0, -rightFragmentOffset * rightFragmentOpenedProgress);
         if (!isSelected && hasIosPinnedBackground()) {
-            Theme.dialogs_pinnedPaint.setColor(app.freezgram.IosChatListColors.pinnedBackground(resourcesProvider));
+            Theme.dialogs_pinnedPaint.setColor(IosChatListColors.pinnedBackground(resourcesProvider));
             Theme.dialogs_pinnedPaint.setAlpha((int) (255 * (1f - rightFragmentOpenedProgress)));
             canvas.drawRect(-xOffset, 0, getMeasuredWidth(), getMeasuredHeight() - translateY, Theme.dialogs_pinnedPaint);
         } else if (!isSelected && iosChatListRow && !iosChatListSurface && !isDialogFolder()
@@ -4507,7 +4521,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 } else if (encryptedChat != null || customDialog != null && customDialog.type == 2) {
                     rowNamePaint().setColor(rowNamePaint().linkColor = Theme.getColor(Theme.key_chats_secretName, resourcesProvider));
                 } else {
-                    rowNamePaint().setColor(rowNamePaint().linkColor = Theme.getColor(Theme.key_chats_name, resourcesProvider));
+                    rowNamePaint().setColor(rowNamePaint().linkColor = iosChatListSurface
+                            ? IosChatListColors.text(resourcesProvider) : Theme.getColor(Theme.key_chats_name, resourcesProvider));
                 }
                 canvas.save();
                 canvas.translate(nameLeft + nameLayoutTranslateX, nameTop);
@@ -4616,7 +4631,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         rowMessagePaint().setColor(rowMessagePaint().linkColor = Theme.getColor(Theme.key_chats_messageArchived, resourcesProvider));
                     }
                 } else {
-                    rowMessagePaint().setColor(rowMessagePaint().linkColor = Theme.getColor(Theme.key_chats_message, resourcesProvider));
+                    rowMessagePaint().setColor(rowMessagePaint().linkColor = iosChatListSurface
+                            ? IosChatListColors.secondaryText(resourcesProvider) : Theme.getColor(Theme.key_chats_message, resourcesProvider));
                 }
                 float top;
                 float typingAnimationOffset = dp(14);
@@ -5226,7 +5242,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             if (rightFragmentOpenedProgress != 1) {
                 final Paint separatorPaint = iosChatListSurface ? iosSeparatorPaint : Theme.dividerPaint;
                 if (iosChatListSurface) {
-                    separatorPaint.setColor(app.freezgram.IosChatListColors.separator(resourcesProvider, hasIosPinnedBackground() && !fullSeparator));
+                    separatorPaint.setColor(IosChatListColors.separator(resourcesProvider, hasIosPinnedBackground() && !fullSeparator));
                 }
                 int alpha = separatorPaint.getAlpha();
                 if (rightFragmentOpenedProgress != 0) {
@@ -5370,7 +5386,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
     private TextPaint getTimeTextPaint() {
         if (profilePreviewTimePaint != null) {
-            profilePreviewTimePaint.setColor(Theme.getColor(Theme.key_chats_date, resourcesProvider));
+            profilePreviewTimePaint.setColor(iosChatListSurface ? IosChatListColors.secondaryText(resourcesProvider)
+                    : Theme.getColor(Theme.key_chats_date, resourcesProvider));
             return profilePreviewTimePaint;
         }
         return drawCount ? (isCounterMuted() ? Theme.dialogs_timePaintBold : Theme.dialogs_timePaintBoldAccent) : Theme.dialogs_timePaint;
@@ -5687,7 +5704,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     }
 
     private void drawCounter(Canvas canvas, boolean drawCounterMuted, int countTop, int countLeftLocal, int countLeftOld, float globalScale, boolean outline) {
-        int nativeCounterTextColor = Theme.dialogs_countTextPaint2.getColor();
+        final TextPaint textPaint = unreadTextPaint();
+        final int nativeCounterTextColor = textPaint.getColor();
+        final boolean iosBadge = iosChatListSurface && !isTopic;
         try {
         final boolean drawBubble = isForumCell() || isFolderCell();
         if (drawCount && drawCount2 || countChangeProgress != 1f) {
@@ -5717,9 +5736,14 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 paint = topicCounterPaint;
                 int color = Theme.getColor(drawCounterMuted ? Theme.key_topics_unreadCounterMuted :  Theme.key_topics_unreadCounter, resourcesProvider);
                 paint.setColor(color);
-                Theme.dialogs_countTextPaint2.setColor(color);
+                textPaint.setColor(color);
                 fillPaintAlpha = drawCounterMuted ? 30 : 40;
                 restoreCountTextPaint = true;
+            } else if (iosBadge) {
+                final boolean muted = drawCounterMuted || currentDialogFolderId != 0;
+                paint = iosUnreadFillPaint;
+                paint.setColor(IosChatListColors.unreadBackground(resourcesProvider, muted));
+                textPaint.setColor(IosChatListColors.unreadText(resourcesProvider, muted));
             } else {
                 paint = drawCounterMuted || currentDialogFolderId != 0 ? Theme.dialogs_countGrayPaint : Theme.dialogs_countPaint;
             }
@@ -5727,7 +5751,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             if (countOldLayout == null || unreadCount == 0) {
                 StaticLayout drawLayout = unreadCount == 0 ? countOldLayout : countLayout;
                 paint.setAlpha((int) ((1.0f - reorderIconProgress) * fillPaintAlpha));
-                Theme.dialogs_countTextPaint2.setAlpha((int) ((1.0f - reorderIconProgress) * 255));
+                textPaint.setAlpha((int) ((1.0f - reorderIconProgress) * 255));
 
                 int x = countLeftLocal;
                 rect.set(x, countTop, x + countWidth + dp(BADGE_TEXT_PADDING * 2), countTop + dp(BADGE_SIZE));
@@ -5753,13 +5777,13 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         BubbleCounterPath.addBubbleRect(counterPath, counterPathRect, dp(10.33f));
                     }
                     canvas.save(); canvas.clipPath(counterPath);
-                    if (!drawUnreadGlass(canvas, rect)) canvas.drawPath(counterPath, paint);
+                    if (iosBadge || !drawUnreadGlass(canvas, rect)) canvas.drawPath(counterPath, paint);
                     canvas.restore();
                     if (outline) {
                         canvas.drawPath(counterPath, counterPaintOutline);
                     }
                 } else {
-                    if (!drawUnreadGlass(canvas, rect)) canvas.drawRoundRect(rect, dp(11.5f), dp(11.5f), paint);
+                    if (iosBadge || !drawUnreadGlass(canvas, rect)) canvas.drawRoundRect(rect, dp(11.5f), dp(11.5f), paint);
                     if (outline) {
                         canvas.drawRoundRect(rect, dp(11.5f), dp(11.5f), counterPaintOutline);
                     }
@@ -5774,7 +5798,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 canvas.restoreToCount(restoreToCount);
             } else {
                 paint.setAlpha((int) ((1.0f - reorderIconProgress) * fillPaintAlpha));
-                Theme.dialogs_countTextPaint2.setAlpha((int) ((1.0f - reorderIconProgress) * 255));
+                textPaint.setAlpha((int) ((1.0f - reorderIconProgress) * 255));
 
                 float progressHalf = progressFinal * 2;
                 if (progressHalf > 1f) {
@@ -5807,13 +5831,13 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         BubbleCounterPath.addBubbleRect(counterPath, counterPathRect, dp(10.33f));
                     }
                     canvas.save(); canvas.clipPath(counterPath);
-                    if (!drawUnreadGlass(canvas, rect)) canvas.drawPath(counterPath, paint);
+                    if (iosBadge || !drawUnreadGlass(canvas, rect)) canvas.drawPath(counterPath, paint);
                     canvas.restore();
                     if (outline) {
                         canvas.drawPath(counterPath, counterPaintOutline);
                     }
                 } else {
-                    if (!drawUnreadGlass(canvas, rect)) canvas.drawRoundRect(rect, dp(11.5f), dp(11.5f), paint);
+                    if (iosBadge || !drawUnreadGlass(canvas, rect)) canvas.drawRoundRect(rect, dp(11.5f), dp(11.5f), paint);
                     if (outline) {
                         canvas.drawRoundRect(rect, dp(11.5f), dp(11.5f), counterPaintOutline);
                     }
@@ -5825,8 +5849,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     canvas.restore();
                 }
 
-                int textAlpha = Theme.dialogs_countTextPaint2.getAlpha();
-                Theme.dialogs_countTextPaint2.setAlpha((int) (textAlpha * progressHalf));
+                int textAlpha = textPaint.getAlpha();
+                textPaint.setAlpha((int) (textAlpha * progressHalf));
                 if (countAnimationInLayout != null) {
                     canvas.save();
                     canvas.translate(countLeft + dpf2(BADGE_TEXT_PADDING),  (countAnimationIncrement ? dp(BADGE_GAP) : -dp(BADGE_GAP)) * (1f - progressHalf) + countTop + dpf2(3f));
@@ -5840,20 +5864,20 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 }
 
                 if (countOldLayout != null) {
-                    Theme.dialogs_countTextPaint2.setAlpha((int) (textAlpha * (1f - progressHalf)));
+                    textPaint.setAlpha((int) (textAlpha * (1f - progressHalf)));
                     canvas.save();
                     canvas.translate(countLeft + dpf2(BADGE_TEXT_PADDING), (countAnimationIncrement ? -dp(BADGE_GAP) : dp(BADGE_GAP)) * progressHalf + countTop + dpf2(3f));
                     countOldLayout.draw(canvas);
                     canvas.restore();
                 }
-                Theme.dialogs_countTextPaint2.setAlpha(textAlpha);
+                textPaint.setAlpha(textAlpha);
                 canvas.restore();
             }
             if (restoreCountTextPaint) {
-                Theme.dialogs_countTextPaint2.setColor(Theme.getColor(Theme.key_chats_unreadCounterText));
+                textPaint.setColor(Theme.getColor(Theme.key_chats_unreadCounterText));
             }
         }
-        } finally { Theme.dialogs_countTextPaint2.setColor(nativeCounterTextColor); }
+        } finally { textPaint.setColor(nativeCounterTextColor); }
     }
 
     private void createStatusDrawableAnimator(int lastStatusDrawableParams, int currentStatus) {

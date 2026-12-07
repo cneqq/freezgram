@@ -13,7 +13,7 @@ import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProvider
 
 /** Header eligibility; optical parameters come from LiquidGlassStyle. */
 public final class IosLiquidGlassChatHeader {
-    public static final int PILL_HEIGHT_DP = 48;
+    public static final int PILL_HEIGHT_DP = 44;
     public static final int SIDE_INSET_DP = 8;
     public static final int TITLE_PADDING_DP = 16;
     private static final int MIN_TITLE_CONTENT_WIDTH_DP = 158;
@@ -26,7 +26,8 @@ public final class IosLiquidGlassChatHeader {
 
     public static int pillHeight(int rowHeight) {
         final int delta = Math.max(-4, Math.min(8, SharedConfig.chatFontSizeDelta()));
-        return Math.min(rowHeight, dp(PILL_HEIGHT_DP + delta));
+        final int baseHeight = AppearanceConfig.iosMode() ? PILL_HEIGHT_DP : 48;
+        return Math.min(rowHeight, dp(baseHeight + delta));
     }
 
     public static int getTitlePillMaxWidth(int viewportWidth, int menuWidth, int sideDiameter) {

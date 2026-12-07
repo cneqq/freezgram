@@ -157,9 +157,10 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         int chosenPass = PASS_TEXT_SIZES_DP.length - 1;
         float lastMeasuredTextSize = -1;
         for (int pass = 0; pass < PASS_TEXT_SIZES_DP.length; pass++) {
-            if (PASS_TEXT_SIZES_DP[pass] != lastMeasuredTextSize) {
-                measureTabTexts(PASS_TEXT_SIZES_DP[pass]);
-                lastMeasuredTextSize = PASS_TEXT_SIZES_DP[pass];
+            final float textSize = getTabTextSizeDp(pass);
+            if (textSize != lastMeasuredTextSize) {
+                measureTabTexts(textSize);
+                lastMeasuredTextSize = textSize;
             }
             final int padding = dp(PASS_PADDINGS_DP[pass]);
             float total = 0;
@@ -314,8 +315,12 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         visibleChildCount = index;
     }
 
+    private float getTabTextSizeDp(int pass) {
+        return iosNavigation ? 10f : PASS_TEXT_SIZES_DP[pass];
+    }
+
     private void applyPassTextSize(int pass) {
-        final float textSizeDp = PASS_TEXT_SIZES_DP[pass];
+        final float textSizeDp = getTabTextSizeDp(pass);
         for (int a = 0, N = getChildCount(); a < N; a++) {
             final View child = getChildAt(a);
             if (child instanceof MainTabsLayout.Tab) {

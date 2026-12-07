@@ -38,6 +38,16 @@ public final class ChatComposerGlass {
         return !forbidden && !menuState && AppearanceConfig.chatComposerStyle() != 1;
     }
 
+    public static int textSizeDp() {
+        final int delta = SharedConfig.chatFontSizeDelta();
+        return AppearanceConfig.iosMode() ? Math.max(14, 17 + delta) : 18 + delta;
+    }
+
+    public static int iosHintColor(Theme.ResourcesProvider provider) {
+        final boolean dark = provider != null ? provider.isDark() : Theme.isCurrentThemeDark();
+        return dark ? 0x7affffff : 0x66000000;
+    }
+
     /** The field starts at 57dp. Add the text inset inside its visible edge. */
     public static int textLeftInsetDp() {
         return 57 + (AppearanceConfig.iosMode() ? 14 : AppearanceConfig.composerContentInset());

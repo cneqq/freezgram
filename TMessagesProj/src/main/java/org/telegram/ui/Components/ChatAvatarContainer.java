@@ -915,8 +915,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         final boolean ios = usesIosHeaderGeometry();
         final int delta = ios ? org.telegram.messenger.SharedConfig.chatFontSizeDelta() : 0;
         final boolean shortBar = ios && ActionBar.getCurrentActionBarHeight() < dp(54);
-        final int titleSize = Math.max(14, Math.min(shortBar ? 20 : 24, 18 + delta));
-        final int subtitleSize = Math.max(12, Math.min(shortBar ? 14 : 17, 14 + delta));
+        final int titleSize = Math.max(14, Math.min(shortBar ? 20 : 24, (ios ? 17 : 18) + delta));
+        final int subtitleSize = Math.max(12, Math.min(shortBar ? 14 : 17, (ios ? 12 : 14) + delta));
         if (measuredChatTitleSize != titleSize || measuredChatSubtitleSize != subtitleSize) {
             measuredChatTitleSize = titleSize;
             measuredChatSubtitleSize = subtitleSize;
@@ -989,7 +989,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         titleTextLargerCopyView = new SimpleTextView(getContext());
         this.titleTextLargerCopyView.set(titleTextLargerCopyView);
         ThemeBind.textColor(titleTextLargerCopyView, Theme.key_actionBarDefaultTitle, resourcesProvider);
-        titleTextLargerCopyView.setTextSizePx(dp(glassMode ? 17.5f : 18));
+        titleTextLargerCopyView.setTextSizePx(dp(usesIosHeaderGeometry()
+                ? measuredChatTitleSize : glassMode ? 17.5f : 18));
         titleTextLargerCopyView.setGravity(isCentered() ? Gravity.CENTER_HORIZONTAL : Gravity.LEFT);
         titleTextLargerCopyView.setTypeface(app.exteraless.appearance.AppearanceConfig.iosMode()
                 ? app.freezgram.IosTypography.SEMIBOLD : AndroidUtilities.bold());
@@ -1017,7 +1018,12 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         this.subtitleTextLargerCopyView.set(subtitleTextLargerCopyView);
         ThemeBind.textColor(subtitleTextLargerCopyView, Theme.key_actionBarDefaultSubtitle, resourcesProvider);
         subtitleTextLargerCopyView.setTag(Theme.key_actionBarDefaultSubtitle);
-        subtitleTextLargerCopyView.setTextSizePx(dp(glassMode ? 13.5f : 14));
+        if (usesIosHeaderGeometry()) {
+            subtitleTextLargerCopyView.setTextSizePx(dp(measuredChatSubtitleSize));
+            subtitleTextLargerCopyView.setTypeface(app.freezgram.IosTypography.REGULAR);
+        } else {
+            subtitleTextLargerCopyView.setTextSizePx(dp(glassMode ? 13.5f : 14));
+        }
         subtitleTextLargerCopyView.setGravity(isCentered() ? Gravity.CENTER_HORIZONTAL : Gravity.LEFT);
         if (subtitleTextView != null) {
             subtitleTextLargerCopyView.setText(subtitleTextView.getText());

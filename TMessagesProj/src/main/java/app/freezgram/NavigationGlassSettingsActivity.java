@@ -304,7 +304,8 @@ public final class NavigationGlassSettingsActivity extends BaseFragment {
             attachIcon = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.msg_input_attach2).mutate();
             emojiIcon = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.input_smile).mutate();
             micIcon = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.input_mic).mutate();
-            tabs = new org.telegram.ui.MainTabsLayout(context, resourceProvider);
+            final boolean ios = AppearanceConfig.iosMode();
+            tabs = new org.telegram.ui.MainTabsLayout(context, resourceProvider, ios);
             tabs.setPadding(dp(12), dp(14), dp(12), dp(14));
             GlassTabView[] buttons = {
                     GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CHATS, R.string.MainTabsChats),
@@ -313,6 +314,9 @@ public final class NavigationGlassSettingsActivity extends BaseFragment {
             };
             for (int i = 0; i < buttons.length; i++) {
                 GlassTabView button = buttons[i];
+                if (ios) {
+                    button.applyIosMainNavigationStyle();
+                }
                 button.setSelected(i == 0, false);
                 button.setOnClickListener(v -> {
                     for (GlassTabView tab : buttons) tab.setSelected(tab == v, true);
@@ -321,6 +325,9 @@ public final class NavigationGlassSettingsActivity extends BaseFragment {
                 tabs.addTabToIgnoreClick(button); tabs.setViewVisible(button, true, false);
             }
             contactTab = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CONTACTS, R.string.MainTabsContacts);
+            if (ios) {
+                contactTab.applyIosMainNavigationStyle();
+            }
             contactTab.setOnClickListener(v -> {
                 for (GlassTabView tab : buttons) tab.setSelected(false, true);
                 contactTab.setSelected(true, true);
@@ -464,7 +471,9 @@ public final class NavigationGlassSettingsActivity extends BaseFragment {
                 float emojiX = split ? whole.right - dp(66 + ChatComposerGlass.emojiRightInsetDp()) : whole.left + dp(70);
                 icon(canvas, emojiIcon, emojiX, y);
                 float textX = whole.left + dp(split ? ChatComposerGlass.textLeftInsetDp() : 94);
-                paint.setColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText)); paint.setTextSize(dp(16));
+                final boolean ios = AppearanceConfig.iosMode();
+                paint.setColor(ios ? ChatComposerGlass.iosHintColor(resourceProvider) : getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
+                paint.setTextSize(dp(ios ? ChatComposerGlass.textSizeDp() : 16));
                 canvas.save();
                 canvas.clipRect(textX, top, split ? emojiX - dp(22) : whole.right - dp(55), whole.bottom);
                 canvas.drawText(text(R.string.TypeMessage), textX, y - (paint.ascent() + paint.descent()) / 2, paint);

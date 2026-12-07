@@ -1954,6 +1954,38 @@ public class NotificationsController extends BaseController implements Notificat
         return count;
     }
 
+    /** Count the other chats in this account using its messages/chats and muted badge preferences. */
+    public void getUnreadBadgeCountExcluding(long dialogId, Utilities.Callback<Integer> callback) {
+        final boolean countMessages = showBadgeMessages;
+        if (showBadgeMuted) {
+            // The chat list belongs to the UI thread, including the unread state for muted chats.
+            int count = 0;
+            final MessagesController messages = getMessagesController();
+            for (TLRPC.Dialog dialog : messages.getAllDialogs()) {
+                if (dialog == null || dialog.id == dialogId || dialog instanceof TLRPC.TL_dialogFolder) {
+                    continue;
+                }
+                if (DialogObject.isChatDialog(dialog.id)) {
+                    final TLRPC.Chat chat = messages.getChat(-dialog.id);
+                    if (ChatObject.isNotInChat(chat) || ChatObject.isCommunity(chat)) {
+                        continue;
+                    }
+                }
+                final int unread = messages.getDialogUnreadCount(dialog);
+                count += countMessages ? unread : (unread > 0 || dialog.unread_mark ? 1 : 0);
+            }
+            callback.run(count);
+            return;
+        }
+        notificationsQueue.postRunnable(() -> {
+            final Integer excludedUnread = pushDialogs.get(dialogId);
+            final int remaining = countMessages
+                    ? total_unread_count - (excludedUnread == null ? 0 : excludedUnread)
+                    : pushDialogs.size() - (excludedUnread == null ? 0 : 1);
+            AndroidUtilities.runOnUIThread(() -> callback.run(Math.max(0, remaining)));
+        });
+    }
+
     public void updateBadge() {
         notificationsQueue.postRunnable(() -> setBadge(getTotalAllUnreadCount()));
     }

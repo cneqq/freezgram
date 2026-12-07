@@ -30,14 +30,14 @@ public final class IosLiquidGlassChatHeader {
         return Math.min(rowHeight, dp(baseHeight + delta));
     }
 
-    public static int getTitlePillMaxWidth(int viewportWidth, int menuWidth, int sideDiameter) {
-        final int occupiedSide = sideDiameter + dp(SIDE_INSET_DP * 2) + menuWidth;
+    public static int getTitlePillMaxWidth(int viewportWidth, int menuWidth, int sideDiameter, int backPillWidth) {
+        final int occupiedSide = Math.max(sideDiameter + menuWidth, backPillWidth) + dp(SIDE_INSET_DP * 2);
         return Math.max(0, viewportWidth - 2 * occupiedSide);
     }
 
-    public static int getTitlePillWidth(int viewportWidth, int contentWidth, int menuWidth, int sideDiameter) {
+    public static int getTitlePillWidth(int viewportWidth, int contentWidth, int menuWidth, int sideDiameter, int backPillWidth) {
         final int width = Math.max(dp(MIN_TITLE_CONTENT_WIDTH_DP), contentWidth) + 2 * dp(TITLE_PADDING_DP);
-        return Math.min(width, getTitlePillMaxWidth(viewportWidth, menuWidth, sideDiameter));
+        return Math.min(width, getTitlePillMaxWidth(viewportWidth, menuWidth, sideDiameter, backPillWidth));
     }
 
     public static int opacityPercent(boolean dark) {

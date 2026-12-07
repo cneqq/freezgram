@@ -1052,7 +1052,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
             @Override
             public void setAlpha(float alpha) {
+                final boolean wasShowingBadge = showsIosBackUnreadBadge();
                 super.setAlpha(alpha);
+                if (wasShowingBadge != showsIosBackUnreadBadge()) {
+                    requestIosBackBadgeLayout();
+                }
                 ActionBar.this.invalidate();
                 if (doOnActionModeFactorChanged != null) {
                     doOnActionModeFactorChanged.run();
@@ -1145,6 +1149,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             return;
         }
         actionModeVisible = true;
+        requestIosBackBadgeLayout();
         checkMenuItemsWidth();
         if (animated) {
             ArrayList<Animator> animators = new ArrayList<>();
@@ -1501,6 +1506,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     public void onSearchFieldVisibilityChanged(boolean visible) {
         isSearchFieldVisible = visible;
+        requestIosBackBadgeLayout();
         checkMenuItemsWidth();
         if (searchVisibleAnimator != null) {
             searchVisibleAnimator.cancel();
@@ -1764,7 +1770,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         if (backButtonImageView != null && backButtonImageView.getVisibility() != GONE) {
             final int buttonWidth = iosChatHeaderGlass && AppearanceConfig.iosMode()
                     ? 2 * dp(app.freezgram.IosLiquidGlassChatHeader.SIDE_INSET_DP)
-                        + app.freezgram.IosLiquidGlassChatHeader.pillHeight(actionBarHeight) : dp(54);
+                        + getIosBackPillWidth(app.freezgram.IosLiquidGlassChatHeader.pillHeight(actionBarHeight)) : dp(54);
             backButtonImageView.measure(MeasureSpec.makeMeasureSpec(buttonWidth, MeasureSpec.EXACTLY), actionBarHeightSpec);
             textLeft = dp(AndroidUtilities.isTablet() ? 80 : 72);
         } else {
@@ -2700,7 +2706,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     public void setSearchFactor(float factor) {
         if (searchFactor != factor) {
+            final boolean wasShowingBadge = showsIosBackUnreadBadge();
             searchFactor = factor;
+            if (wasShowingBadge != showsIosBackUnreadBadge()) {
+                requestIosBackBadgeLayout();
+            }
             invalidate();
         }
     }
@@ -3041,8 +3051,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     private void drawIosHeaderBackPill(Canvas canvas, boolean hasBackButton, int centerY, int diameter) {
         if (hasBackButton && glassDrawableBack != null) {
-            final int centerX = Math.round(backButtonImageView.getX()) + backButtonImageView.getWidth() / 2;
-            drawCompactIosHeaderPill(canvas, glassDrawableBack, centerX, centerY, diameter, diameter);
+            final int width = getIosBackPillWidth(diameter);
+            final int centerX = Math.round(backButtonImageView.getX())
+                    + dp(app.freezgram.IosLiquidGlassChatHeader.SIDE_INSET_DP) + width / 2;
+            drawCompactIosHeaderPill(canvas, glassDrawableBack, centerX, centerY, width, diameter);
         }
     }
 
@@ -3122,6 +3134,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
 
         private int unreadCount = 0;
+        private String iosBadgeText;
+        private int iosBadgeWidth;
+        private TextPaint iosBadgeTextPaint;
         private int pluginUnreadBadgeDepth;
 
         public void beginPluginUnreadBadge() {
@@ -3137,15 +3152,20 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         @Override
         public void onDraw(Canvas canvas) {
             if (iosChatHeaderGlass && AppearanceConfig.iosMode()) {
-                final float scale = app.freezgram.IosLiquidGlassChatHeader.pillHeight(getCurrentActionBarHeight())
-                        / (float) dp(app.freezgram.IosLiquidGlassChatHeader.PILL_HEIGHT_DP);
+                final int diameter = app.freezgram.IosLiquidGlassChatHeader.pillHeight(getCurrentActionBarHeight());
+                final float scale = diameter / (float) dp(app.freezgram.IosLiquidGlassChatHeader.PILL_HEIGHT_DP);
+                final float inset = dp(app.freezgram.IosLiquidGlassChatHeader.SIDE_INSET_DP);
                 final int save = canvas.save();
+                canvas.translate(inset + (diameter - getWidth()) / 2f, 0);
                 canvas.scale(scale, scale, getWidth() / 2f, getHeight() / 2f);
                 super.onDraw(canvas);
                 canvas.restoreToCount(save);
-            } else {
-                super.onDraw(canvas);
+                if (showsIosBackUnreadBadge() && pluginUnreadBadgeDepth == 0) {
+                    drawIosUnreadBadge(canvas, inset + diameter - dp(14));
+                }
+                return;
             }
+            super.onDraw(canvas);
             if (countLayout == null || unreadCount == 0 || pluginUnreadBadgeDepth > 0)
                 return;
 
@@ -3164,6 +3184,49 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             canvas.restore();
         }
 
+        private void drawIosUnreadBadge(Canvas canvas, float left) {
+            final float centerY = getHeight() / 2f;
+            final float radius = dpf2(9);
+            rect.set(left, centerY - radius, left + iosBadgeWidth, centerY + radius);
+            final int fill = itemsColor | 0xff000000;
+            iosBadgeTextPaint.setColor(fill);
+            canvas.drawRoundRect(rect, radius, radius, iosBadgeTextPaint);
+            iosBadgeTextPaint.setColor(ColorUtils.calculateLuminance(fill) > .179 ? Color.BLACK : Color.WHITE);
+            final float baseline = centerY - (iosBadgeTextPaint.ascent() + iosBadgeTextPaint.descent()) / 2f;
+            canvas.drawText(iosBadgeText, rect.centerX(), baseline, iosBadgeTextPaint);
+        }
+
+        private void setIosUnread(int count) {
+            final String text = count > 0 ? Integer.toString(count) : null;
+            if (TextUtils.equals(iosBadgeText, text)) {
+                return;
+            }
+            final int previousWidth = iosBadgeWidth;
+            iosBadgeText = text;
+            iosBadgeWidth = 0;
+            if (text != null) {
+                if (iosBadgeTextPaint == null) {
+                    iosBadgeTextPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+                    iosBadgeTextPaint.setTypeface(app.freezgram.IosTypography.REGULAR);
+                    iosBadgeTextPaint.setTextSize(dpf2(13));
+                    iosBadgeTextPaint.setTextAlign(Paint.Align.CENTER);
+                }
+                iosBadgeWidth = text.length() == 1 ? dp(18)
+                        : Math.max(dp(18), (int) Math.ceil(iosBadgeTextPaint.measureText(text)) + dp(11));
+            }
+            if (iosBadgeWidth != previousWidth) {
+                requestIosBackBadgeLayout();
+            } else {
+                updateIosBadgeDescription();
+                invalidate();
+            }
+        }
+
+        private void updateIosBadgeDescription() {
+            final String back = LocaleController.getString(R.string.AccDescrGoBack);
+            setContentDescription(showsIosBackUnreadBadge() ? back + ", " + iosBadgeText : back);
+        }
+
         public void setUnread(int count) {
             if (count != unreadCount) {
                 unreadCount = count;
@@ -3175,8 +3238,40 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
     }
 
+    private boolean showsIosBackUnreadBadge() {
+        return iosChatHeaderGlass && AppearanceConfig.iosMode() && backButtonImageView != null
+                && backButtonImageView.getVisibility() == VISIBLE && backButtonImageView.iosBadgeWidth > 0
+                && !isSearchFieldVisible && searchFactor == 0f && !actionModeVisible
+                && (actionMode == null || actionMode.getVisibility() != VISIBLE || getActionModeFactor() == 0f);
+    }
+
+    public int getIosBackPillWidth(int diameter) {
+        return showsIosBackUnreadBadge() ? diameter + backButtonImageView.iosBadgeWidth - dp(3) : diameter;
+    }
+
+    public void setIosBackUnreadCount(int count) {
+        if (backButtonImageView != null) {
+            backButtonImageView.setIosUnread(count);
+        }
+    }
+
+    private void requestIosBackBadgeLayout() {
+        if (!iosChatHeaderGlass || !AppearanceConfig.iosMode() || backButtonImageView == null) {
+            return;
+        }
+        backButtonImageView.updateIosBadgeDescription();
+        backButtonImageView.requestLayout();
+        backButtonImageView.invalidate();
+        final ChatAvatarContainer avatar = findGlassAvatarContainer();
+        if (avatar != null) {
+            avatar.requestLayout();
+        }
+        invalidate();
+    }
+
     public void unreadBadgeSetCount(int count) {
-        if (backButtonImageView != null && NekoConfig.unreadBadgeOnBackButton.Bool()) {
+        if (backButtonImageView != null && !(iosChatHeaderGlass && AppearanceConfig.iosMode())
+                && NekoConfig.unreadBadgeOnBackButton.Bool()) {
             backButtonImageView.setUnread(count);
         }
     }

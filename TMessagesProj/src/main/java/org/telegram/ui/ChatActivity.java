@@ -3411,6 +3411,7 @@ public class ChatActivity extends BaseFragment implements
             .add(NotificationCenter.loadingMessagesFailed)
             .add(NotificationCenter.didUpdateConnectionState)
             .add(NotificationCenter.updateInterfaces)
+            .add(NotificationCenter.dialogsNeedReload)
             .add(NotificationCenter.updateDefaultSendAsPeer)
             .add(NotificationCenter.userIsPremiumBlockedUpadted)
             .add(NotificationCenter.didLoadSendAsPeers)
@@ -5419,6 +5420,7 @@ public class ChatActivity extends BaseFragment implements
                     : BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate),
             ChatObject.isForum(currentChat));
         actionBar.setIosChatHeaderGlass(isTitleCentered());
+        updateIosBackUnreadBadge();
         app.exteraless.appearance.ChatHeaderUiHelper.applyChatHeaderGlassStyle(actionBar);
         //actionBar.setChatAvatarContainer(avatarContainer);
         //avatarContainer.setActionBar(actionBar);
@@ -23455,8 +23457,34 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
+    private int iosBackBadgeRequest;
+
+    private void updateIosBackUnreadBadge() {
+        final ActionBar bar = actionBar;
+        if (bar == null || !AppearanceConfig.iosMode()) {
+            return;
+        }
+        final int request = ++iosBackBadgeRequest;
+        if (chatMode != MODE_DEFAULT || inPreviewMode || inBubbleMode || isInsideContainer || isThreadChat()
+                || !isTitleCentered() || arguments.getBoolean("from_news", false)) {
+            bar.setIosBackUnreadCount(0);
+            return;
+        }
+        final long dialogId = getDialogId();
+        getNotificationsController().getUnreadBadgeCountExcluding(dialogId, count -> {
+            if (!isFinished && bar == actionBar && request == iosBackBadgeRequest && dialogId == getDialogId()) {
+                bar.setIosBackUnreadCount(count);
+            }
+        });
+    }
+
     @Override
     public void didReceivedNotification(int id, int account, final Object... args) {
+        if (!paused && account == currentAccount && (id == NotificationCenter.dialogsUnreadCounterChanged
+                || id == NotificationCenter.dialogsNeedReload || id == NotificationCenter.notificationsSettingsUpdated
+                || id == NotificationCenter.updateInterfaces && ((Integer) args[0] & MessagesController.UPDATE_MASK_READ_DIALOG_MESSAGE) != 0)) {
+            updateIosBackUnreadBadge();
+        }
         if (id == NotificationCenter.pluginMenuItemsUpdated) {
             // exteraless plugins: пересобрать подменю CHAT_ACTION_MENU.
             if (pluginsMenu != null) {
@@ -33537,6 +33565,7 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onResume() {
         super.onResume();
+        updateIosBackUnreadBadge();
         if (lastChatFontSize != SharedConfig.fontSize) {
             lastChatFontSize = SharedConfig.fontSize;
             if (actionBar != null) {

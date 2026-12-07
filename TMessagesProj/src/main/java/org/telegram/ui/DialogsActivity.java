@@ -1284,7 +1284,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     int h = heightSize + dp(2);
                     if (rightSlidingDialogContainer.hasFragment()) {
                         if (canShowFilterTabsView) {
-                            h += dp(50);
+                            h += getFolderPanelHeight();
                         }
                         if (hasStories) {
                             h += dp(getStoriesHeightDp());
@@ -2182,7 +2182,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 t += getIdleSearchFieldHeight();
             }
             final float topPanelsVisibility = topPanelLayout != null ? topPanelLayout.getMetadata().getTotalVisibility() : 0f;
-            t += (int) (dp(36 + 14) * filterTabsVisibility);
+            t += (int) (getFolderPanelHeight() * filterTabsVisibility);
             if (topPanelLayout != null) {
                 t += (int) topPanelLayout.getAnimatedHeightWithPadding(lerp((float) dp(14), dp(7), filterTabsVisibility));
             }
@@ -2220,8 +2220,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             final float filterTabsVisibility = getFilterTabsVisibilityFactor(false);
             final float topPanelsVisibility = topPanelLayout != null ? topPanelLayout.getMetadata().getTotalVisibility() : 0f;
 
-            final float filterTabsHeight = dp(36 + 14) + (filterTabsView != null ? filterTabsView.getUnreadOnlyBannerHeight() : 0);
-            t += (int) (filterTabsHeight * filterTabsVisibility);
+            final float filterTabsHeight = getFolderPanelHeight()
+                    + (filterTabsView == null ? 0 : filterTabsView.getUnreadOnlyBannerHeight());
             additionalPadding += (int) (filterTabsHeight * filterTabsVisibility);
 
             if (topPanelLayout != null) {
@@ -5517,10 +5517,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 foldersGlassDrawable = filterTabsViewBackground;
                 app.freezgram.LiquidGlassStyle.configure(foldersGlassDrawable);
             }
-            filterTabsViewBackground.setRadius(dp(18));
-            filterTabsViewBackground.setPadding(dp(6.666f));
             filterTabsView.setPadding(0, dp(7), 0, dp(7));
-            filterTabsView.setBlurredBackground(filterTabsViewBackground);
+            filterTabsView.setFolderBackground(filterTabsViewBackground);
             filterTabsView.setOnUnreadOnlyBannerListeners(() -> {
                 getMessagesController().setFilterUnreadOnly(getUnreadOnlyBannerFilter(), false);
             }, () -> {
@@ -5534,7 +5532,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     fragmentView.invalidate();
                 }
             });
-            contentView.addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 4, 0, 4, 0));
+            final int folderInset = iosLayout ? 9 : 4;
+            contentView.addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
+                    Gravity.TOP, folderInset, 0, folderInset, 0));
         }
 
         searchFieldGlassSource = null;
@@ -7043,7 +7043,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (filterTabsView != null) {
             filterTabsView.setTranslationY(totalOffset - searchOffset);
             filtersTabVisibility = filterTabsView.getAlpha();
-            filtersTabHeight = (dp(36 + 7) + filterTabsView.getUnreadOnlyBannerHeight()) * filtersTabVisibility;
+            filtersTabHeight = (dp(filterTabsView.getTabRowHeightDp() + 7) + filterTabsView.getUnreadOnlyBannerHeight()) * filtersTabVisibility;
             totalOffset += filtersTabHeight;
         }
 
@@ -7059,10 +7059,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         if (topBubblesFadeView != null) {
             topBubblesFadeView.setTranslationY(fadeViewT - searchOffset);
-            final float s = lerp(dp(7), dp(50), Math.min(topPanelsVisibility, filtersTabVisibility));
+            final float s = lerp(dp(7), getFolderPanelHeight(), Math.min(topPanelsVisibility, filtersTabVisibility));
             topBubblesFadeView.setPosition(s, Math.min(dp(40), topPanelsHeight + filtersTabHeight - s));
             topBubblesFadeView.setAlpha(Math.max(filtersTabVisibility, topPanelsVisibility));
         }
+    }
+
+    private int getFolderPanelHeight() {
+        return filterTabsView == null ? 0 : dp(filterTabsView.getTabRowHeightDp() + 14);
     }
 
     private void updateFiltersView(boolean showMediaFilters, ArrayList<Object> users, ArrayList<FiltersView.DateData> dates, boolean archive, boolean animated) {

@@ -1859,6 +1859,8 @@ public class BotWebViewSheet extends Dialog implements NotificationCenter.Notifi
                 }
                 webViewContainer.reload();
             })
+            .addIf(onVerifiedAge == null && !fakeWebView, R.drawable.menu_download_round,
+                    LocaleController.getString(R.string.FreezgramMiniAppExportPage), webViewContainer::exportCurrentPage)
             .addIf(onVerifiedAge == null && userbot != null && userbot.bot_has_main_app, R.drawable.msg_home, LocaleController.getString(R.string.AddShortcut), () -> {
                 MediaDataController.getInstance(currentAccount).installShortcut(botId, MediaDataController.SHORTCUT_TYPE_ATTACHED_BOT);
             })

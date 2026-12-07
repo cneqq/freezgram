@@ -752,6 +752,16 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
         return isPageLoaded;
     }
 
+    public void exportCurrentPage() {
+        final Activity host = parentActivity != null ? parentActivity : AndroidUtilities.findActivity(getContext());
+        if (host instanceof LaunchActivity launchActivity && isPageLoaded() && getWebView() != null) {
+            MiniAppPageExport.start(launchActivity, getWebView());
+        } else {
+            BulletinFactory.of(this, resourcesProvider)
+                    .createSimpleBulletin(R.raw.error, getString(R.string.FreezgramMiniAppExportNotReady)).show();
+        }
+    }
+
     public void setParentActivity(Activity parentActivity) {
         this.parentActivity = parentActivity;
     }

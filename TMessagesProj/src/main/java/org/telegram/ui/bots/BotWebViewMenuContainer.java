@@ -265,6 +265,8 @@ public class BotWebViewMenuContainer extends FrameLayout implements Notification
             botMenuItem.setVisibility(GONE);
 
             botMenuItem.addSubItem(R.id.menu_reload_page, R.drawable.msg_retry, LocaleController.getString(R.string.BotWebViewReloadPage));
+            botMenuItem.addSubItem(R.id.menu_export_mini_app_page, R.drawable.menu_download_round,
+                    LocaleController.getString(R.string.FreezgramMiniAppExportPage));
             settingsItem = botMenuItem.addSubItem(R.id.menu_settings, R.drawable.msg_settings, LocaleController.getString(R.string.BotWebViewSettings));
             settingsItem.setVisibility(View.GONE);
             addToHomeScreenItem = botMenuItem.addSubItem(R.id.menu_add_to_home_screen_bot, R.drawable.msg_home, LocaleController.getString(R.string.AddShortcut));
@@ -699,6 +701,8 @@ public class BotWebViewMenuContainer extends FrameLayout implements Notification
                                 if (!webViewContainer.onBackPressed()) {
                                     onCheckDismissByUser();
                                 }
+                            } else if (id == R.id.menu_export_mini_app_page) {
+                                webViewContainer.exportCurrentPage();
                             } else if (id == R.id.menu_reload_page) {
                                 if (webViewContainer.getWebView() != null) {
                                     webViewContainer.getWebView().animate().cancel();

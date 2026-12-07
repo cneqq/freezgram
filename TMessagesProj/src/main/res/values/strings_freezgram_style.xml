@@ -81,4 +81,10 @@
     <string name="FreezgramGiftFloorSaleMinStars">The minimum listing price is %1$s stars.</string>
     <string name="FreezgramGiftFloorSaleMinGram">The minimum listing price is %1$s GRAM.</string>
     <string name="FreezgramProfileV2OpenPlayer">Open player</string>
+    <string name="FreezgramMiniAppExportPage">Download page source</string>
+    <string name="FreezgramMiniAppExportPreparing">Preparing page archive…</string>
+    <string name="FreezgramMiniAppExportNotReady">Wait for the page to finish loading</string>
+    <string name="FreezgramMiniAppExportFailed">Could not save the page archive</string>
+    <string name="FreezgramMiniAppExportSaved">Page archive saved</string>
+    <string name="FreezgramMiniAppExportPartial">Page archive saved. Some resources are missing.</string>
 </resources>

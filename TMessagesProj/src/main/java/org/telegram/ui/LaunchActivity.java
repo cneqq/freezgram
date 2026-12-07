@@ -7029,6 +7029,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             return;
         }
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == org.telegram.ui.web.MiniAppPageExport.REQUEST_CODE) {
+            org.telegram.ui.web.MiniAppPageExport.onActivityResult(this, resultCode, data);
+            return;
+        }
         if (GramWalletStorageAuth.onActivityResult(this, requestCode, resultCode)) return;
         if (requestCode == SCREEN_CAPTURE_REQUEST_CODE) {
             if (resultCode == Activity.RESULT_OK) {
@@ -7326,6 +7330,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     protected void onDestroy() {
+        org.telegram.ui.web.MiniAppPageExport.onActivityDestroyed(this);
         app.exteraless.icons.picker.IconPickerController.onDestroy();
         app.exteraless.plugins.PluginsController.getInstance().executeOnAppEvent(app.exteraless.plugins.PluginsConstants.EVENT_APP_STOP);
         GramWalletStorageAuth.onActivityDestroyed(this);

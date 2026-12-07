@@ -82,4 +82,10 @@
     <string name="FreezgramGiftFloorSaleMinStars">Минимальная цена в звёздах — %1$s.</string>
     <string name="FreezgramGiftFloorSaleMinGram">Минимальная цена в грамах — %1$s.</string>
     <string name="FreezgramProfileV2OpenPlayer">Открыть плеер</string>
+    <string name="FreezgramMiniAppExportPage">Скачать код страницы</string>
+    <string name="FreezgramMiniAppExportPreparing">Подготовка архива страницы…</string>
+    <string name="FreezgramMiniAppExportNotReady">Дождитесь загрузки страницы</string>
+    <string name="FreezgramMiniAppExportFailed">Не удалось сохранить архив страницы</string>
+    <string name="FreezgramMiniAppExportSaved">Архив страницы сохранён</string>
+    <string name="FreezgramMiniAppExportPartial">Архив сохранён без части ресурсов</string>
 </resources>

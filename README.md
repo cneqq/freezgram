@@ -7,7 +7,7 @@
 Telegram-клиент для Android с интерфейсом Freezgram, настройками оформления,
 Liquid Glass и поддержкой Python-плагинов.
 
-[Канал](https://t.me/freezgram) · [Исходники](https://github.com/cneqq/freezgram/tree/freezgram) · [Релизы и APK](https://github.com/cneqq/freezgram/releases/latest) · [Сборки](https://github.com/cneqq/freezgram/actions/workflows/personal-apk.yml)
+[Анонсы](https://t.me/freezgram) · [Исходники](https://github.com/cneqq/freezgram/tree/freezgram) · [Тестовые APK](https://github.com/cneqq/freezgram/actions/workflows/personal-apk.yml?query=branch%3Afreezgram) · [Старая сборка без плагинов](https://github.com/cneqq/freezgram/releases/tag/personal-115)
 
 </div>
 
@@ -35,9 +35,11 @@ Liquid Glass и поддержкой Python-плагинов.
 
 ## Скачать APK
 
-Нажмите [Релизы](https://github.com/cneqq/freezgram/releases/latest) и скачайте
-универсальный APK. Он содержит ARM64 и x86_64 и подходит устройствам на обеих
-архитектурах. Каждый push в рабочую ветку `freezgram` собирает один APK и сохраняет его в артефактах GitHub Actions.
+- **Анонсы обновлений:** [канал Freezgram](https://t.me/freezgram).
+- **Тестовые APK с поддержкой плагинов:** откройте [сборки ветки `freezgram`](https://github.com/cneqq/freezgram/actions/workflows/personal-apk.yml?query=branch%3Afreezgram), выберите последний успешный запуск и скачайте APK из раздела **Artifacts**. Для скачивания войдите в GitHub. Артефакты хранятся 3 дня.
+- **Старая сборка без плагинов:** [Freezgram №115](https://github.com/cneqq/freezgram/releases/tag/personal-115) из ветки `no-plugins`.
+
+Универсальный APK подходит для ARM64 и x86_64.
 Сборки предназначены для **Android 7.0+**. Имя пакета — **`com.freezgram.app`**;
 обновление установленного приложения требует того же ключа подписи и более высокого
 кода версии.

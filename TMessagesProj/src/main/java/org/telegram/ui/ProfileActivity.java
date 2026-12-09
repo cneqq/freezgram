@@ -18550,7 +18550,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private ValueAnimator animateIosRatingDescription(View incoming, View outgoing, boolean forward) {
-        final float distance = (forward ? 1f : -1f) * dp(24);
+        final float distance = (forward ? 1f : -1f)
+                * Math.min(dp(84), Math.max(dp(24), incoming.getWidth() * .23f));
         if (incoming.getAlpha() == 0f) {
             incoming.setTranslationX(distance);
         }
@@ -18559,8 +18560,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         final float incomingAlpha = incoming.getAlpha();
         final float outgoingAlpha = outgoing.getAlpha();
         final ValueAnimator transition = ValueAnimator.ofFloat(0f, 1f);
-        transition.setDuration(340);
-        transition.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+        transition.setDuration(LimitPreviewView.IOS_RATING_TRANSITION_MS);
+        transition.setInterpolator(LimitPreviewView.IOS_RATING_SPRING);
         transition.addUpdateListener(animator -> {
             final float progress = (float) animator.getAnimatedValue();
             incoming.setTranslationX(AndroidUtilities.lerp(incomingStart, 0f, progress));
@@ -18615,7 +18616,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             iosTitleView.setTextSize(dp(18));
             iosTitleView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
             iosTitleView.setAllowCancel(true);
-            iosTitleView.setAnimationProperties(.22f, 0, 340, CubicBezierInterpolator.EASE_OUT_QUINT);
+            iosTitleView.setAnimationProperties(.26f, 0, LimitPreviewView.IOS_RATING_TRANSITION_MS,
+                    0f, LimitPreviewView.IOS_RATING_SPRING);
             iosTitleView.setText(getString(R.string.StarRatingTitle), false);
             iosTitleView.setContentDescription(getString(R.string.StarRatingTitle));
             header.addView(iosTitleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT,
@@ -18640,12 +18642,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         {
             limitPreviewView = new LimitPreviewView(getContext(), R.drawable.filled_rating_crown, 0, 0, resourcesProvider);
             limitPreviewView.setHideNegativeValues(getDialogId() != UserConfig.getInstance(currentAccount).getClientUserId());
-            limitPreviewView.setStarRating(userFull.stars_rating);
             if (ios) {
-                limitPreviewView.setIosRatingMeter();
+                limitPreviewView.setIosRatingMeter(animate);
             } else {
                 limitPreviewView.setTranslationY(-dp(14));
             }
+            limitPreviewView.setStarRating(userFull.stars_rating);
             linearLayout.addView(limitPreviewView, LayoutHelper.createLinear(
                     LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 0, ios ? 2 : 20, 0, 10));
         }
@@ -18697,7 +18699,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     final String title = getString(preview ? R.string.FreezgramFutureRatingTitle : R.string.StarRatingTitle);
                     iosTitleView.setText(title, animate, !preview);
                     iosTitleView.setContentDescription(title);
-                    limitPreviewView.updateIosStarRating(to, animate);
+                    limitPreviewView.updateIosStarRating(from, to, animate);
                     if (previewTransition[0] != null) {
                         previewTransition[0].cancel();
                     }

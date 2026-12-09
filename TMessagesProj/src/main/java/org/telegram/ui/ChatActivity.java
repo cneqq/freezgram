@@ -5453,6 +5453,11 @@ public class ChatActivity extends BaseFragment implements
             }
 
             @Override
+            protected View getSplitComposerAttachmentButton() {
+                return chatActivityEnterView == null ? null : chatActivityEnterView.getAttachButton();
+            }
+
+            @Override
             protected float getComposerPreviewHeight() {
                 return chatActivityEnterView.getVisibleTopViewHeight();
             }

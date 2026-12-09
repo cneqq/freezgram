@@ -59,7 +59,6 @@ import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
-import android.graphics.RenderEffect;
 import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
@@ -18551,7 +18550,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private ValueAnimator animateIosRatingDescription(View incoming, View outgoing, boolean forward) {
-        final float distance = (forward ? 1f : -1f) * dp(56);
+        final float distance = (forward ? 1f : -1f) * dp(24);
         if (incoming.getAlpha() == 0f) {
             incoming.setTranslationX(distance);
         }
@@ -18559,10 +18558,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         final float outgoingStart = outgoing.getTranslationX();
         final float incomingAlpha = incoming.getAlpha();
         final float outgoingAlpha = outgoing.getAlpha();
-        final boolean blur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                && incoming.isHardwareAccelerated() && !LiteMode.isAnyPowerSaverApplied();
         final ValueAnimator transition = ValueAnimator.ofFloat(0f, 1f);
-        transition.setDuration(400);
+        transition.setDuration(340);
         transition.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
         transition.addUpdateListener(animator -> {
             final float progress = (float) animator.getAnimatedValue();
@@ -18570,22 +18567,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             outgoing.setTranslationX(AndroidUtilities.lerp(outgoingStart, -distance, progress));
             incoming.setAlpha(AndroidUtilities.lerp(incomingAlpha, 1f, progress));
             outgoing.setAlpha(AndroidUtilities.lerp(outgoingAlpha, 0f, progress));
-            if (blur) {
-                final float inRadius = dp(5) * (1f - incoming.getAlpha());
-                final float outRadius = dp(5) * (1f - outgoing.getAlpha());
-                incoming.setRenderEffect(inRadius > .1f ? RenderEffect.createBlurEffect(inRadius, inRadius, Shader.TileMode.CLAMP) : null);
-                outgoing.setRenderEffect(outRadius > .1f ? RenderEffect.createBlurEffect(outRadius, outRadius, Shader.TileMode.CLAMP) : null);
+        });
+        transition.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (transition.getAnimatedFraction() >= 1f) {
+                    outgoing.setTranslationX(0f);
+                }
             }
         });
-        if (blur) {
-            transition.addListener(new AnimatorListenerAdapter() {
-                @Override
-                public void onAnimationEnd(Animator animation) {
-                    incoming.setRenderEffect(null);
-                    outgoing.setRenderEffect(null);
-                }
-            });
-        }
         transition.start();
         return transition;
     }
@@ -18624,7 +18614,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             iosTitleView.setGravity(Gravity.CENTER);
             iosTitleView.setTextSize(dp(18));
             iosTitleView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-            iosTitleView.setAnimationProperties(.22f, 0, 360, CubicBezierInterpolator.EASE_OUT_QUINT);
+            iosTitleView.setAllowCancel(true);
+            iosTitleView.setAnimationProperties(.22f, 0, 340, CubicBezierInterpolator.EASE_OUT_QUINT);
             iosTitleView.setText(getString(R.string.StarRatingTitle), false);
             iosTitleView.setContentDescription(getString(R.string.StarRatingTitle));
             header.addView(iosTitleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT,
@@ -18661,6 +18652,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         if (userFull.stars_my_pending_rating != null) {
             final FrameLayout textLayout = new FrameLayout(context);
+            if (ios) textLayout.setClipChildren(true);
             linearLayout.addView(textLayout, LayoutHelper.createLinear(
                     LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER,
                     ios ? 24 : 40, ios ? 2 : -12, ios ? 24 : 40, ios ? 14 : 20));
@@ -18670,7 +18662,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 textView[i] = new LinkSpanDrawable.LinksTextView(context) {
                     @Override
                     public boolean dispatchTouchEvent(MotionEvent event) {
-                        if (this.getAlpha() < 0.9f)
+                        if (!isEnabled() || getAlpha() < 0.9f)
                             return false;
                         return super.dispatchTouchEvent(event);
                     }
@@ -18686,6 +18678,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         LayoutHelper.MATCH_PARENT, ios ? LayoutHelper.WRAP_CONTENT : LayoutHelper.MATCH_PARENT,
                         ios ? Gravity.CENTER : Gravity.FILL));
                 textView[i].setAlpha(i == 0 ? 1f : 0f);
+                if (ios) textView[i].setEnabled(i == 0);
                 textView[i].setImportantForAccessibility(i == 0
                         ? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO : View.IMPORTANT_FOR_ACCESSIBILITY_NO);
                 final float scale = i == 0 || ios ? 1f : 0.8f;
@@ -18710,6 +18703,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
                     final View incoming = textView[preview ? 1 : 0];
                     final View outgoing = textView[preview ? 0 : 1];
+                    incoming.setEnabled(true);
+                    outgoing.setEnabled(false);
                     incoming.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
                     outgoing.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
                     if (animate) {

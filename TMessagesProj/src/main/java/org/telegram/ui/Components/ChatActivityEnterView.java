@@ -13959,7 +13959,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
             boolean captionNearAttach = isCaptionNearAttach();
             boolean recordShown = isRecordingAudioVideo() || voiceLiveClipActive() || audioToSend != null;
-            boolean attachInInput = sideButtons != null && !attachHiddenBySend(captionNearAttach);
+            boolean attachInInput = (useIosComposerLayout() || sideButtons != null) && !attachHiddenBySend(captionNearAttach);
 
             if (color != sendButtonBackgroundColor) {
                 sendButtonBackgroundColor = color;
@@ -21176,6 +21176,15 @@ public class ChatActivityEnterView extends FrameLayout implements
             sendButton.getLayoutParams().width = paidSendWidth;
         }
         iosComposerLayout = canUseIosComposerLayout(composerWidth);
+        if (iosComposerLayout && !wasIos) {
+            if (attachButtonAnimator != null) {
+                attachButtonAnimator.cancel();
+                attachButtonAnimator = null;
+            }
+            if (sideButtons != null) {
+                sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, false, false);
+            }
+        }
         iosComposerButtonExtraDp = iosComposerLayout ? app.freezgram.ChatComposerGlass.buttonExtraDp(composerWidth) : 0;
         final boolean showGift = iosComposerLayout && canShowComposerGift()
                 && composerWidth >= dp(app.freezgram.ChatComposerGlass.textLeftInsetDp()
@@ -22443,6 +22452,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             this.sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, false, true);
         }
         this.sideButtons = sideButtons;
+        if (useIosComposerLayout()) {
+            return;
+        }
         if (attachButton == null || attachLayout == null || attachLayout.getVisibility() == VISIBLE) {
             return;
         }
@@ -22465,7 +22477,9 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private boolean isCaptionNearAttach() {
-        return messageEditText != null && (!TextUtils.isEmpty(messageEditText.getCaption()) || messageEditText.isNearRightCaption(dp(DEFAULT_HEIGHT))) || LocaleController.isRTL;
+        // The split composer reserves a separate button to the left of the text.
+        return !useIosComposerLayout() && (LocaleController.isRTL || messageEditText != null
+                && (!TextUtils.isEmpty(messageEditText.getCaption()) || messageEditText.isNearRightCaption(dp(DEFAULT_HEIGHT))));
     }
 
     public boolean isInTopViewVisibilityAnimating() {

@@ -112,6 +112,10 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         return 0;
     }
 
+    protected View getSplitComposerAttachmentButton() {
+        return null;
+    }
+
     protected float getComposerPreviewHeight() {
         return 0f;
     }
@@ -324,6 +328,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
     private final Rect tmpRect = new Rect();
     private final RectF tmpRectF = new RectF();
+    private final RectF composerAttachmentBounds = new RectF();
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
@@ -356,6 +361,13 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         }
         final int buttonExtra = split ? getSplitComposerButtonExtraDp() : 0;
         app.freezgram.ChatComposerGlass.surfaceBounds(tmpRect, composerFieldBounds, composerLeftBounds, composerRightBounds, split, buttonExtra);
+        final View attachment = split ? getSplitComposerAttachmentButton() : null;
+        if (attachment != null && attachment.getWidth() > 0
+                && ViewPositionWatcher.computeRectInParent(attachment, this, composerAttachmentBounds)) {
+            composerLeftBounds.offset(
+                    Math.round(composerAttachmentBounds.centerX() - composerLeftBounds.exactCenterX()),
+                    Math.round(composerAttachmentBounds.centerY() - composerLeftBounds.exactCenterY()));
+        }
         blurredBackgroundDrawable.setBounds(composerFieldBounds);
         if (composerLeftDrawable != null) {
             final float radius = dp((44 + buttonExtra) / 2f);

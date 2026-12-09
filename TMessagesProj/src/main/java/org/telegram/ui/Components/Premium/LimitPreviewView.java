@@ -88,6 +88,10 @@ public class LimitPreviewView extends LinearLayout implements Theme.Colorable {
     boolean animationCanPlay = true;
     FrameLayout limitsContainer;
     private boolean iosRatingMeter;
+    private boolean animateIosRating;
+    private float iosRatingFill = Float.NaN;
+    private float iosRatingTarget = Float.NaN;
+    private ValueAnimator iosRatingAnimator;
     private final Path iosMeterClip = new Path();
 
     public void setIosRatingMeter() {
@@ -254,10 +258,12 @@ public class LimitPreviewView extends LinearLayout implements Theme.Colorable {
                     paint.setAlpha((int) (wasAlpha * (float) arrowAnimator.getAnimatedValue()));
                 }
                 if (isBoostsStyle) {
+                    final float fillEnd = iosRatingMeter && !Float.isNaN(iosRatingFill)
+                            ? iosRatingFill * getMeasuredWidth() : width1;
                     if (isRatingNegative || drawFromRight) {
-                        AndroidUtilities.rectTmp.set(width1, 0, getMeasuredWidth(), getMeasuredHeight());
+                        AndroidUtilities.rectTmp.set(fillEnd, 0, getMeasuredWidth(), getMeasuredHeight());
                     } else {
-                        AndroidUtilities.rectTmp.set(0, 0, width1, getMeasuredHeight());
+                        AndroidUtilities.rectTmp.set(0, 0, fillEnd, getMeasuredHeight());
                     }
                 }
                 if (iosRatingMeter) {
@@ -433,14 +439,17 @@ public class LimitPreviewView extends LinearLayout implements Theme.Colorable {
     }
 
     private ValueAnimator arrowAnimator;
-    private boolean snapIosRating;
     private boolean animatingRotation;
     private boolean lastProgressCenter;
 
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
-        if (snapIosRating || animateIncrease || animate || (!wasAnimation && limitIcon != null && animationCanPlay && !premiumLocked)) {
+        if (iosRatingMeter && limitIcon != null) {
+            layoutIosRating();
+            return;
+        }
+        if (animateIncrease || animate || (!wasAnimation && limitIcon != null && animationCanPlay && !premiumLocked)) {
             int padding = dp(14);
             boolean animateFinal = animate || animateIncrease;
             animateIncrease = false;
@@ -469,17 +478,6 @@ public class LimitPreviewView extends LinearLayout implements Theme.Colorable {
                     toProgressCenter = 1f;
                 }
             }
-            if (snapIosRating) {
-                snapIosRating = false;
-                limitIcon.setTranslationX(toX);
-                limitIcon.setArrowCenter(toProgressCenter);
-                limitIcon.setScaleX(1f);
-                limitIcon.setScaleY(1f);
-                limitIcon.setAlpha(1f);
-                wasAnimation = true;
-                return;
-            }
-
             final boolean fadeIn = animateArrowFadeIn;
             final boolean fadeOut = animateArrowFadeOut;
             if (!fadeIn && !fadeOut) {
@@ -574,9 +572,6 @@ public class LimitPreviewView extends LinearLayout implements Theme.Colorable {
             } else if (fadeIn) {
                 arrowAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
                 arrowAnimator.setDuration(500);
-            } else if (iosRatingMeter && animateFinal) {
-                arrowAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
-                arrowAnimator.setDuration(400);
             } else {
                 arrowAnimator.setDuration(1000);
                 arrowAnimator.setStartDelay(200);
@@ -716,27 +711,23 @@ public class LimitPreviewView extends LinearLayout implements Theme.Colorable {
     }
 
     public void setStarRating(TL_stars.Tl_starsRating rating) {
-        setStarRating(rating, false);
-    }
-
-    private void setStarRating(TL_stars.Tl_starsRating rating, boolean animated) {
         isRatingNegative = false;
         setRatingPaintColorKey(Theme.key_featuredStickers_addButton);
         long k = rating.current_level_stars;
         if (rating.stars <= 0) {
             percent = 0.5f;
-            defaultText.setText("", animated);
-            premiumCount.setText(LocaleController.getString(R.string.StarRatingLevelNegative), animated);
+            defaultText.setText("");
+            premiumCount.setText(LocaleController.getString(R.string.StarRatingLevelNegative));
             setRatingPaintColorKey(Theme.key_color_red);
             isRatingNegative = true;
         } else if (rating.next_level_stars == 0) {
             percent = 1f;
-            defaultText.setText(LocaleController.formatString(R.string.StarRatingLevel, rating.level - 1), animated);
-            premiumCount.setText(LocaleController.formatString(R.string.StarRatingLevel, rating.level), animated);
+            defaultText.setText(LocaleController.formatString(R.string.StarRatingLevel, rating.level - 1));
+            premiumCount.setText(LocaleController.formatString(R.string.StarRatingLevel, rating.level));
         } else {
             percent = MathUtils.clamp((rating.stars - k) / (float) (rating.next_level_stars - k), 0, 1f);
-            defaultText.setText(LocaleController.formatString(R.string.StarRatingLevel, rating.level), animated);
-            premiumCount.setText(LocaleController.formatString(R.string.StarRatingLevel, rating.level + 1), animated);
+            defaultText.setText(LocaleController.formatString(R.string.StarRatingLevel, rating.level));
+            premiumCount.setText(LocaleController.formatString(R.string.StarRatingLevel, rating.level + 1));
         }
         ((FrameLayout.LayoutParams) premiumCount.getLayoutParams()).gravity = Gravity.RIGHT;
         setType(LimitReachedBottomSheet.TYPE_BOOSTS);
@@ -746,24 +737,65 @@ public class LimitPreviewView extends LinearLayout implements Theme.Colorable {
         setPremiumCountColor(isRatingNegative);
         setDefaultTextColor(true);
 
-        setIconValue((int) rating.stars, (int) rating.next_level_stars, true, animated);
+        setIconValue((int) rating.stars, (int) rating.next_level_stars, true, false);
         isBoostsStyle = true;
         isSimpleStyle = true;
         isRatingStyle = true;
     }
 
     public void updateIosStarRating(TL_stars.Tl_starsRating rating, boolean animated) {
-        if (arrowAnimator != null) {
-            arrowAnimator.cancel();
-        }
-        animateIncreaseWidth = width1;
-        animate = animated;
-        snapIosRating = !animated;
-        setStarRating(rating, animated);
+        animateIosRating = animated;
+        // The rolling digits use positions from the previous text layout.
+        // Replace the complete badge before measuring its new width.
+        setStarRating(rating);
         limitsContainer.requestLayout();
         requestLayout();
     }
 
+    private void layoutIosRating() {
+        final int width = limitsContainer.getWidth();
+        if (width <= 0) return;
+        final float target = Utilities.clamp01(width1 / (float) width);
+        final boolean animating = iosRatingAnimator != null && iosRatingAnimator.isRunning();
+        if (target != iosRatingTarget || (!animateIosRating && animating)) {
+            iosRatingTarget = target;
+            if (animating) iosRatingAnimator.cancel();
+            if (animateIosRating && !Float.isNaN(iosRatingFill) && iosRatingFill != target) {
+                iosRatingAnimator = ValueAnimator.ofFloat(iosRatingFill, target);
+                iosRatingAnimator.setDuration(340);
+                iosRatingAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+                iosRatingAnimator.addUpdateListener(animator -> {
+                    iosRatingFill = (float) animator.getAnimatedValue();
+                    updateIosRatingBadge();
+                });
+                iosRatingAnimator.start();
+            } else {
+                iosRatingFill = target;
+            }
+        }
+        updateIosRatingBadge();
+    }
+
+    private void updateIosRatingBadge() {
+        if (limitIcon.getWidth() <= 0) return;
+        final float boundary = limitsContainer.getLeft() + limitsContainer.getWidth() * iosRatingFill;
+        final int badgeWidth = limitIcon.getWidth();
+        final float left = Math.max(limitsContainer.getLeft(), Math.min(boundary - badgeWidth / 2f,
+                limitsContainer.getRight() - badgeWidth));
+        limitIcon.setTranslationX(left - limitIcon.getLeft());
+        limitIcon.setArrowCenter(Utilities.clamp01((boundary - left) / badgeWidth));
+        limitsContainer.invalidate();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        if (iosRatingAnimator != null) {
+            iosRatingAnimator.cancel();
+            iosRatingAnimator = null;
+            iosRatingFill = iosRatingTarget;
+        }
+        super.onDetachedFromWindow();
+    }
     private Runnable animateStarRatingRunnable;
     public void animateStarRating(TL_stars.Tl_starsRating from, TL_stars.Tl_starsRating to) {
         AndroidUtilities.cancelRunOnUIThread(animateStarRatingRunnable);

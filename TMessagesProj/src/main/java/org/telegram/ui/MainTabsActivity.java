@@ -132,14 +132,14 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
         final boolean calls = MainTabsHelper.isCallsTabShown(currentAccount);
         final boolean news = isNewsTabEnabled();
-        final int[] order = new int[TABS_COUNT];
+        final int[] order = new int[TABS_COUNT + 1];
         int count = 0;
         if (!news && !MainTabsHelper.isContactsTabHidden()) order[count++] = INDEX_CONTACTS;
         if (calls) order[count++] = INDEX_CALLS;
         if (news) order[count++] = INDEX_NEWS;
         order[count++] = INDEX_CHATS;
-        // The iOS settings screen already exposes My Profile.
         order[count++] = INDEX_SETTINGS;
+        if (!MainTabsHelper.isProfileTabHidden()) order[count++] = INDEX_PROFILE;
         return java.util.Arrays.copyOf(order, count);
     }
 
@@ -1551,7 +1551,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (tabsView != null) {
             tabsView.setViewVisible(tabs[INDEX_SETTINGS], iosTabs != null || !callTabsVisible, animated);
             tabsView.setViewVisible(tabs[INDEX_CALLS], callTabsVisible, animated);
-            tabsView.setViewVisible(tabs[INDEX_PROFILE], iosTabs == null && !MainTabsHelper.isProfileTabHidden(), animated);
+            tabsView.setViewVisible(tabs[INDEX_PROFILE], !MainTabsHelper.isProfileTabHidden(), animated);
         }
     }
 

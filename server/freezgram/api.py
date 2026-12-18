@@ -12,6 +12,8 @@ from pathlib import Path
 STATE = Path("/var/lib/freezgram-api")
 MAX_ID = (1 << 52) - 1
 DAY = 86400
+STATS_CACHE_SECONDS = 60
+STATS_ERROR_CACHE_SECONDS = 5
 
 
 @contextmanager
@@ -48,10 +50,17 @@ class Api(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        if body:
+        if body and self.command != "HEAD":
             self.wfile.write(body)
 
+    def do_HEAD(self):
+        if self.path == "/stats/":
+            return self.reply(*self.server.public_stats())
+        self.send_error(501, "Unsupported method ('HEAD')")
+
     def do_GET(self):
+        if self.path == "/stats/":
+            return self.reply(*self.server.public_stats())
         if self.path != "/badges":
             return self.reply(404)
         try:
@@ -92,6 +101,23 @@ class Api(BaseHTTPRequestHandler):
 
 class Server(HTTPServer):
     next_cleanup = 0
+    stats_cache = None
+
+    def public_stats(self):
+        # HTTPServer processes one request at a time; cache independently of the ingest path.
+        if self.stats_cache is not None:
+            expires, response = self.stats_cache
+            if time.monotonic() < expires:
+                return response
+        try:
+            counts = aggregate_counts()
+            response = (200, {"1d": counts["1d"], "30d": counts["30d"]})
+            ttl = STATS_CACHE_SECONDS
+        except sqlite3.Error:
+            response = (503, {"error": "stats_unavailable"})
+            ttl = STATS_ERROR_CACHE_SECONDS
+        self.stats_cache = (time.monotonic() + ttl, response)
+        return response
 
     def service_actions(self):
         now = int(time.time())

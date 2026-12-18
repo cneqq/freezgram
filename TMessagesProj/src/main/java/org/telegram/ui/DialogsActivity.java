@@ -555,6 +555,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private ActionBarMenuItem speedItem;
     private ActionBarMenuItem iosComposeItem;
     private ActionBarMenuItem iosStoryItem;
+    private Button iosEditButton, iosDoneButton, iosReadButton, iosArchiveButton, iosDeleteButton;
+    private LinearLayout iosBatchBar;
+    private boolean iosExplicitEdit;
+    private static final int IOS_BATCH_BAR_HEIGHT = 50;
     public static boolean switchingTheme;
     private ActionBarMenuItem doneItem;
     private ProxyDrawable proxyDrawable;
@@ -1258,6 +1262,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
             setMeasuredDimension(widthSize, heightSize);
 
+            if (iosEditButton != null) {
+                LayoutParams lp = (LayoutParams) iosEditButton.getLayoutParams();
+                lp.topMargin = actionBar.getOccupyStatusBar() ? (statusBarHeight > 0 ? statusBarHeight : AndroidUtilities.statusBarHeight) : 0;
+                lp.height = ActionBar.getCurrentActionBarHeight();
+            }
             if (doneItem != null) {
                 LayoutParams layoutParams = (LayoutParams) doneItem.getLayoutParams();
                 layoutParams.topMargin = actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0;
@@ -1420,6 +1429,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     if (child == fragmentSearchField) {
                         childTop += dp(2);
                     }
+                } else if (child == iosBatchBar) {
+                    childTop -= iosBatchBottomInset();
                 } else if (child == searchViewPager) {
                     childTop = -dp(ADDITIONAL_LIST_HEIGHT_DP);
                 } else if (child instanceof DatabaseMigrationHint) {
@@ -3478,6 +3489,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         ActionBar actionBar = new ActionBar(context, resourceProvider) {
 
             @Override
+            protected void onLayout(boolean changed, int l, int t, int r, int b) {
+                super.onLayout(changed, l, t, r, b);
+                updateIosEditButton();
+            }
+
+            @Override
             protected boolean canSetTitleRightDrawable() {
                 return usesIosRootChatList() || super.canSetTitleRightDrawable();
             }
@@ -3617,6 +3634,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         boolean iosLayout = usesIosListLayout();
         iosComposeItem = null;
         iosStoryItem = null;
+        iosEditButton = iosDoneButton = iosReadButton = iosArchiveButton = iosDeleteButton = null;
+        iosBatchBar = null;
+        iosExplicitEdit = false;
         searchItem = menu.addItem(0, iosLayout ? R.drawable.freezgram_ios_search : R.drawable.outline_header_search).setIsSearchField(true, false);
         searchItem.setOnClickListener(v -> {
             showSearch(true, false, true);
@@ -3681,6 +3701,17 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         if (usesIosRootChatList()) {
+            if (!inPreviewMode) {
+                iosEditButton = createIosBatchButton(context, R.string.Edit, false);
+                iosEditButton.setVisibility(View.INVISIBLE);
+                iosEditButton.setOnClickListener(v -> {
+                    if (isIosBatchPage() && !startedTracking && !tabsAnimationInProgress && !actionBar.isActionModeShowed() && actionBarColorAnimator == null) {
+                        iosExplicitEdit = true;
+                        showOrUpdateActionMode(0, null);
+                    }
+                });
+                actionBar.addView(iosEditButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT));
+            }
             iosStoryItem = menu.addItemWithWidth(-48, R.drawable.freezgram_ios_story, dp(54), getString(R.string.StoryPrivacyButtonPost));
             iosStoryItem.setOnClickListener(v -> floatingButtonStories.performClick());
             iosComposeItem = menu.addItemWithWidth(-49, R.drawable.freezgram_ios_compose, dp(54), getString(R.string.NewMessageTitle));
@@ -5958,6 +5989,17 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
 
+        if (iosEditButton != null) {
+            iosBatchBar = new LinearLayout(context);
+            iosBatchBar.setGravity(Gravity.CENTER_VERTICAL);
+            iosBatchBar.setClickable(true); // Do not pass touches between actions through to the list.
+            ThemeBind.backgroundColor(iosBatchBar, Theme.key_windowBackgroundWhite, getResourceProvider());
+            iosReadButton = addIosBatchAction(context, R.string.SwipeMarkAsRead, read);
+            iosArchiveButton = addIosBatchAction(context, R.string.Archive, archive);
+            iosDeleteButton = addIosBatchAction(context, R.string.Delete, delete);
+            iosBatchBar.setVisibility(View.GONE);
+            contentView.addView(iosBatchBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, IOS_BATCH_BAR_HEIGHT, Gravity.BOTTOM));
+        }
         undoViewIndex = contentView.getChildCount();
         undoView[0] = null;
         undoView[1] = null;
@@ -7362,6 +7404,78 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         animatorSpeedButtonVisible.setValue(visible, true);
     }
 
+    private Button createIosBatchButton(Context context, int label, boolean destructive) {
+        Button button = new Button(context, null, 0);
+        button.setAllCaps(false);
+        button.setSingleLine(true);
+        button.setEllipsize(TextUtils.TruncateAt.END);
+        button.setGravity(Gravity.CENTER);
+        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        button.setMinWidth(dp(48));
+        button.setMinHeight(0);
+        button.setPadding(dp(8), 0, dp(8), 0);
+        button.setText(getString(label));
+        button.setContentDescription(getString(label));
+        ThemeBind.textColor(button, destructive ? Theme.key_text_RedRegular : Theme.key_windowBackgroundWhiteBlueText4, getResourceProvider());
+        ThemeBind.selectorBackground(button, Theme.createRadSelectorDrawable(getThemedColor(Theme.key_listSelector), 0, 0), null, ThemeBind.of(Theme.key_listSelector), getResourceProvider());
+        return button;
+    }
+
+    private Button addIosBatchAction(Context context, int label, int action) {
+        Button button = createIosBatchButton(context, label, action == delete);
+        iosBatchBar.addView(button, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f));
+        button.setOnClickListener(v -> {
+            if (!isIosBatchPage() || !actionBar.isActionModeShowed(null) || selectedDialogs.isEmpty()) return;
+            CharSequence shownAction = button.getText();
+            updateCounters(false); // Do not turn a displayed Read into Unread if peer state changed.
+            if (button.isEnabled() && TextUtils.equals(shownAction, button.getText())) {
+                performSelectedDialogsAction(selectedDialogs, action, true, false);
+            }
+        });
+        return button;
+    }
+
+    private boolean isIosBatchPage() {
+        return iosBatchBar != null && usesIosRootChatList() && !inPreviewMode && !searchIsShowed && !searching
+                && viewPages != null && viewPages[0] != null && viewPages[0].dialogsType == DIALOGS_TYPE_DEFAULT
+                && (filterTabsView == null || !filterTabsView.isEditing())
+                && (rightSlidingDialogContainer == null || !rightSlidingDialogContainer.hasFragment());
+    }
+
+    private void updateIosEditButton() {
+        if (iosEditButton == null || actionBar == null) return;
+        // A custom title, an open folder, a narrow screen or extra menu buttons must not lose their tap targets.
+        SimpleTextView title = actionBar.getTitleTextView();
+        int right = iosEditButton.getRight() + dp(4);
+        boolean fits = right > dp(4) && title != null && right <= title.getLeft()
+                && actionBar.menu != null && right <= actionBar.menu.getX();
+        boolean visible = fits && isIosBatchPage() && !actionBar.isActionModeShowed() && progressToActionMode == 0f
+                && getRightSlidingProgress() == 0f && !animatorSearchVisible.getValue() && !animatorDoneButtonVisible.getValue();
+        iosEditButton.setVisibility(visible ? View.VISIBLE : View.INVISIBLE);
+        if (visible) iosEditButton.setAlpha(1f);
+    }
+
+    private boolean isIosBatchBarShowing() {
+        return iosBatchBar != null && iosBatchBar.getVisibility() == View.VISIBLE;
+    }
+
+    private int iosBatchBottomInset() {
+        return Math.max(navigationBarHeight + miniPlayerPadding, imeInsetHeight);
+    }
+
+    private void setIosBatchBarVisible(boolean visible) {
+        if (iosBatchBar == null || visible == isIosBatchBarShowing()) return;
+        iosBatchBar.setVisibility(visible ? View.VISIBLE : View.GONE);
+        checkUi_mainTabsVisible();
+        checkUi_chatListViewPaddingsBottom();
+        checkUi_itemBackButtonVisibility();
+    }
+
+    private static void setIosBatchActionEnabled(Button button, boolean enabled) {
+        button.setEnabled(enabled);
+        button.setAlpha(enabled ? 1f : .4f);
+    }
+
     private void createActionMode(String tag) {
         if (actionBar.actionModeIsExist(tag)) {
             return;
@@ -7372,6 +7486,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         // При своей шторке слева уже есть бургер/стрелка.
         actionModeCloseView = null;
+        iosDoneButton = null;
+        if (iosBatchBar != null && tag == null) {
+            iosDoneButton = createIosBatchButton(actionMode.getContext(), R.string.Done, false);
+            iosDoneButton.setVisibility(View.GONE);
+            iosDoneButton.setOnClickListener(v -> hideActionMode(true));
+            actionMode.addView(iosDoneButton, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT));
+        }
         if (hasMainTabs && !AppearanceConfig.navigationDrawer()) {
             actionModeCloseView = new ImageView(getContext());
             actionModeCloseView.setScaleType(ImageView.ScaleType.CENTER);
@@ -9894,6 +10015,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private void hideActionMode(boolean animateCheck) {
         actionBar.hideActionMode();
         selectedDialogs.clear();
+        iosExplicitEdit = false;
+        setIosBatchBarVisible(false);
         if (backDrawable != null) {
             backDrawable.setRotation(0, true);
         }
@@ -11023,6 +11146,37 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 pin2Item.setText(LocaleController.getString(R.string.DialogUnpin));
             }
         }
+
+        updateIosEditButton();
+        if (iosBatchBar != null) {
+            boolean active = isIosBatchPage() && actionBar.isActionModeShowed(null) && iosDoneButton != null;
+            setIosBatchBarVisible(active);
+            if (iosDoneButton != null) {
+                iosDoneButton.setVisibility(active ? View.VISIBLE : View.GONE);
+                if (actionModeCloseView != null) actionModeCloseView.setVisibility(active ? View.GONE : View.VISIBLE);
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) selectedDialogsCountTextView.getLayoutParams();
+                int left = dp(active ? 4 : actionModeCloseView != null ? 18 : 72);
+                if (lp.leftMargin != left) {
+                    lp.leftMargin = left;
+                    selectedDialogsCountTextView.setLayoutParams(lp);
+                }
+            }
+            if (active) {
+                boolean reading = count == 0 || canReadCount != 0;
+                iosReadButton.setText(getString(reading ? R.string.SwipeMarkAsRead : R.string.SwipeMarkAsUnread));
+                iosReadButton.setContentDescription(getString(reading ? R.string.MarkAsRead : R.string.MarkAsUnread));
+                iosArchiveButton.setText(getString(canUnarchiveCount != 0 ? R.string.Unarchive : R.string.Archive));
+                iosArchiveButton.setContentDescription(iosArchiveButton.getText());
+                setIosBatchActionEnabled(iosReadButton, count > 0 && readItem.getVisibility() == View.VISIBLE);
+                setIosBatchActionEnabled(iosArchiveButton, count > 0 && communitiesCount == 0
+                        && (canArchiveCount == count || canUnarchiveCount == count));
+                setIosBatchActionEnabled(iosDeleteButton, count > 0 && deleteItem.getVisibility() == View.VISIBLE);
+                readItem.setVisibility(View.GONE);
+                archiveItem.setVisibility(View.GONE);
+                archive2Item.setVisibility(View.GONE);
+                deleteItem.setVisibility(View.GONE);
+            }
+        }
     }
 
     private boolean validateSlowModeDialog(long dialogId) {
@@ -11051,7 +11205,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         boolean updateAnimated = false;
         if (actionBar.isActionModeShowed()) {
-            if (selectedDialogs.isEmpty()) {
+            if (selectedDialogs.isEmpty() && !(iosExplicitEdit && isIosBatchPage())) {
                 hideActionMode(true);
                 return;
             }
@@ -14501,6 +14655,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public boolean canParentTabsSlide(MotionEvent ev, boolean forward) {
+        if (isIosBatchBarShowing()) return false;
         if (searchIsShowed || rightSlidingDialogContainer != null && rightSlidingDialogContainer.hasFragment()) {
             return false;
         }
@@ -14963,7 +15118,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void checkUi_mainTabsVisible() {
-        final boolean mainTabsVisible = !searching && !mainTabsHiddenByScroll && MainTabsLayout.isBottomNavigationVisible()
+        final boolean mainTabsVisible = !isIosBatchBarShowing() && !searching && !mainTabsHiddenByScroll && MainTabsLayout.isBottomNavigationVisible()
                 && (blurredView == null || blurredView.getBackground() == null || blurredView.getAlpha() < 0.01f || blurredView.getVisibility() == View.GONE);
         if (mainTabsActivityController != null) {
             mainTabsActivityController.setTabsVisible(mainTabsVisible);
@@ -15119,7 +15274,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final float factor1 = 1f - animatorSearchVisible.getFloatValue();
         final float factor2 = 1f - getRightSlidingProgress();
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
-        final float factor = usesIosRootChatList() ? (actionModeCloseView == null ? progressToActionMode : 0f)
+        updateIosEditButton();
+        final float factor = usesIosRootChatList() ? (actionModeCloseView == null && !isIosBatchBarShowing() ? progressToActionMode : 0f)
                 : Math.max(progressToActionMode, factor1 * factor2 * factor3);
         FragmentFloatingButton.setAnimatedVisibility(actionBar.getBackButton(), factor);
     }
@@ -15330,6 +15486,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private int calculateListViewPaddingBottom() {
+        if (isIosBatchBarShowing()) return iosBatchBottomInset() + dp(IOS_BATCH_BAR_HEIGHT);
         if (commentView != null) {
             return (int) (windowInsetsStateHolder.getAnimatedMaxBottomInset() + dp(9) + chatInputViewsContainer.getInputBubbleHeight() + dp(7) + dp(2));
         } else if (communityId != 0) {
@@ -15592,7 +15749,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         DialogsAdapter adapter = viewPages[0].dialogsAdapter;
         for (int i = 0; i < adapter.getItemCount(); i++) {
             Object item = adapter.getItem(i);
-            if (item instanceof TLRPC.Dialog dialog && !selectedDialogs.contains(dialog.id)) {
+            if (item instanceof TLRPC.Dialog dialog && !selectedDialogs.contains(dialog.id)
+                    && !(isIosBatchBarShowing() && dialog instanceof TLRPC.TL_dialogFolder)) {
                 View view = null;
                 RecyclerView.ViewHolder holder = viewPages[0].listView.findViewHolderForAdapterPosition(i);
                 if (holder != null) {

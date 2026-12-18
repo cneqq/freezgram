@@ -765,6 +765,7 @@ public class ChatActivity extends BaseFragment implements
     private ChecksHintView checksHintView;
     private View emojiButtonRed;
     private FrameLayout pinnedMessageView;
+    private PinnedPanelGeometry pinnedPanelGeometry;
     private BluredView blurredView;
     private PinnedLineView pinnedLineView;
     private boolean setPinnedTextTranslationX;
@@ -5447,6 +5448,11 @@ public class ChatActivity extends BaseFragment implements
                         && bottomViewsVisibilityController.getCurrentPriorityContainerId() == MESSAGE_INPUT_CONTAINER
                         && bottomViewsVisibilityController.getVisibility(MESSAGE_INPUT_CONTAINER) >= .999f;
             }
+            @Override
+            protected boolean hasInlineComposerSend() {
+                return chatActivityEnterView != null && chatActivityEnterView.hasInlineIosComposerSend();
+            }
+
             @Override
             protected int getSplitComposerButtonExtraDp() {
                 return chatActivityEnterView.getIosComposerButtonExtraDp();
@@ -13233,10 +13239,38 @@ public class ChatActivity extends BaseFragment implements
         contentView.addView(topUndoView, 17, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT, 8, 8, 8, 0));
     }
 
+    // Distances are in dp from the inside of the panel. The top-panel stack owns the outer
+    // inset, including shifts for tablet / topic sidebars.
+    private enum PinnedPanelGeometry {
+        ANDROID(48, 13, 22, 32, 23, 60),
+        IOS(50, 18, 28, 36, 28, 72);
+
+        final int height, guideLeft, thumbLeft, thumbSize, textLeft, textWithThumbLeft;
+
+        PinnedPanelGeometry(int height, int guideLeft, int thumbLeft, int thumbSize, int textLeft, int textWithThumbLeft) {
+            this.height = height;
+            this.guideLeft = guideLeft;
+            this.thumbLeft = thumbLeft;
+            this.thumbSize = thumbSize;
+            this.textLeft = textLeft;
+            this.textWithThumbLeft = textWithThumbLeft;
+        }
+
+        static PinnedPanelGeometry current() {
+            return AppearanceConfig.iosMode() ? IOS : ANDROID;
+        }
+    }
+
+    private int getPinnedPanelHeightDp() {
+        return (pinnedMessageView == null ? PinnedPanelGeometry.current() : pinnedPanelGeometry).height;
+    }
+
     private void createPinnedMessageView() {
         if (currentEncryptedChat != null || pinnedMessageView != null || getContext() == null) {
             return;
         }
+        final PinnedPanelGeometry geometry = pinnedPanelGeometry = PinnedPanelGeometry.current();
+        final int extraTop = (geometry.height - 48) / 2;
         final int possibleLeftMarginDp = 0; // isSideMenued() ? SIDE_MENU_WIDTH : 0;
         pinnedMessageView = new FrameLayout(getContext()) {
 
@@ -13286,7 +13320,7 @@ public class ChatActivity extends BaseFragment implements
             protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
                 if (child == pinnedLineView) {
                     canvas.save();
-                    canvas.clipRect(0, 0, getMeasuredWidth(), AndroidUtilities.dp(48));
+                    canvas.clipRect(0, 0, getMeasuredWidth(), getMeasuredHeight());
                 }
                 boolean result;
                 if (child == pinnedMessageTextView[0] || child == pinnedMessageTextView[1]) {
@@ -13305,7 +13339,7 @@ public class ChatActivity extends BaseFragment implements
             }
         };
         pinnedMessageView.setTag(1);
-        topPanelLayout.addView(pinnedMessageView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+        topPanelLayout.addView(pinnedMessageView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, geometry.height));
         topPanelLayout.setPriority(pinnedMessageView, 1);
         topPanelLayout.setDebugName(pinnedMessageView, "pinned message view");
         pinnedMessageView.setOnClickListener(v -> {
@@ -13337,7 +13371,7 @@ public class ChatActivity extends BaseFragment implements
         pinnedMessageView.setBackground(Theme.getSelectorDrawable(false));
 
         pinnedLineView = new PinnedLineView(getContext(), themeDelegate);
-        pinnedMessageView.addView(pinnedLineView, LayoutHelper.createFrame(3, 48, Gravity.LEFT | Gravity.TOP, 13, 0, 0, 0));
+        pinnedMessageView.addView(pinnedLineView, LayoutHelper.createFrame(3, geometry.height, Gravity.LEFT | Gravity.TOP, geometry.guideLeft, 0, 0, 0));
         pinnedMessageView.setClipChildren(false);
 
         pinnedCounterTextView = new NumberTextView(getContext());
@@ -13345,14 +13379,14 @@ public class ChatActivity extends BaseFragment implements
         pinnedCounterTextView.setTextSize(14);
         pinnedCounterTextView.setTextColor(getThemedColor(Theme.key_chat_topPanelTitle));
         pinnedCounterTextView.setTypeface(AndroidUtilities.bold());
-        pinnedMessageView.addView(pinnedCounterTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 18, Gravity.TOP | Gravity.LEFT, 23, 7, 44 + possibleLeftMarginDp, 0));
+        pinnedMessageView.addView(pinnedCounterTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 18, Gravity.TOP | Gravity.LEFT, geometry.textLeft, 7 + extraTop, 44 + possibleLeftMarginDp, 0));
 
         for (int a = 0; a < 2; a++) {
             pinnedNameTextView[a] = new TrackingWidthSimpleTextView(getContext());
             pinnedNameTextView[a].setTextSize(14);
             ThemeBind.textColor(pinnedNameTextView[a], Theme.key_chat_topPanelTitle, getResourceProvider());
             pinnedNameTextView[a].setTypeface(AndroidUtilities.bold());
-            pinnedMessageView.addView(pinnedNameTextView[a], LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 18, Gravity.TOP | Gravity.LEFT, 23, 7.3f, 44 + possibleLeftMarginDp, 0));
+            pinnedMessageView.addView(pinnedNameTextView[a], LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 18, Gravity.TOP | Gravity.LEFT, geometry.textLeft, 7.3f + extraTop, 44 + possibleLeftMarginDp, 0));
 
             pinnedMessageTextView[a] = new SimpleTextView(getContext()) {
                 @Override
@@ -13369,10 +13403,10 @@ public class ChatActivity extends BaseFragment implements
             };
             pinnedMessageTextView[a].setTextSize(14);
             ThemeBind.textColor(pinnedMessageTextView[a], Theme.key_chat_topPanelMessage, getResourceProvider());
-            pinnedMessageView.addView(pinnedMessageTextView[a], LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 18, Gravity.TOP | Gravity.LEFT, 23, 25.3f, 44 + possibleLeftMarginDp, 0));
+            pinnedMessageView.addView(pinnedMessageTextView[a], LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 18, Gravity.TOP | Gravity.LEFT, geometry.textLeft, 25.3f + extraTop, 44 + possibleLeftMarginDp, 0));
 
             pinnedMessageButton[a] = new PinnedMessageButton(getContext());
-            pinnedMessageView.addView(pinnedMessageButton[a], LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 28, Gravity.TOP | Gravity.RIGHT, 0, 10, 14, 0));
+            pinnedMessageView.addView(pinnedMessageButton[a], LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 28, Gravity.TOP | Gravity.RIGHT, 0, 10 + extraTop, 14, 0));
 
             pinnedMessageImageView[a] = new BackupImageView(getContext()) {
                 private SpoilerEffect spoilerEffect = new SpoilerEffect();
@@ -13409,7 +13443,7 @@ public class ChatActivity extends BaseFragment implements
             };
             pinnedMessageImageView[a].setBlurAllowed(true);
             pinnedMessageImageView[a].setRoundRadius(AndroidUtilities.dp(2));
-            pinnedMessageView.addView(pinnedMessageImageView[a], LayoutHelper.createFrame(32, 32, Gravity.TOP | Gravity.LEFT, 22, 8, 0, 0));
+            pinnedMessageView.addView(pinnedMessageImageView[a], LayoutHelper.createFrame(geometry.thumbSize, geometry.thumbSize, Gravity.TOP | Gravity.LEFT, geometry.thumbLeft, (geometry.height - geometry.thumbSize) / 2, 0, 0));
             if (a == 1) {
                 pinnedNameTextView[a].setVisibility(View.INVISIBLE);
                 pinnedMessageButton[a].setVisibility(View.INVISIBLE);
@@ -13428,7 +13462,7 @@ public class ChatActivity extends BaseFragment implements
         pinnedListButton.setScaleX(0.4f);
         pinnedListButton.setScaleY(0.4f);
         ThemeBind.selectorBackground(pinnedListButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_inappPlayerClose) & 0x19ffffff), null, ThemeBind.alpha(Theme.key_inappPlayerClose, 0x19), getResourceProvider());
-        pinnedMessageView.addView(pinnedListButton, LayoutHelper.createFrame(36, 48, Gravity.RIGHT | Gravity.TOP, 0, 0, 7, 0));
+        pinnedMessageView.addView(pinnedListButton, LayoutHelper.createFrame(36, geometry.height, Gravity.RIGHT | Gravity.TOP, 0, 0, 7, 0));
         pinnedListButton.setOnClickListener(v -> openPinnedMessagesList(false));
 
         closePinned = new ImageView(getContext());
@@ -13443,10 +13477,10 @@ public class ChatActivity extends BaseFragment implements
         pinnedProgress.setSize(AndroidUtilities.dp(16));
         pinnedProgress.setStrokeWidth(2f);
         pinnedProgress.setProgressColor(getThemedColor(Theme.key_chat_topPanelLine));
-        pinnedMessageView.addView(pinnedProgress, LayoutHelper.createFrame(36, 48, Gravity.RIGHT | Gravity.TOP, 0, 0, 2, 0));
+        pinnedMessageView.addView(pinnedProgress, LayoutHelper.createFrame(36, geometry.height, Gravity.RIGHT | Gravity.TOP, 0, 0, 2, 0));
 
         ThemeBind.selectorBackground(closePinned, Theme.createSelectorDrawable(getThemedColor(Theme.key_inappPlayerClose) & 0x19ffffff, 1, AndroidUtilities.dp(14)), null, ThemeBind.alpha(Theme.key_inappPlayerClose, 0x19), getResourceProvider());
-        pinnedMessageView.addView(closePinned, LayoutHelper.createFrame(36, 48, Gravity.RIGHT | Gravity.TOP, 0, 0, 2, 0));
+        pinnedMessageView.addView(closePinned, LayoutHelper.createFrame(36, geometry.height, Gravity.RIGHT | Gravity.TOP, 0, 0, 2, 0));
         closePinned.setOnClickListener(v -> {
             if (getParentActivity() == null) {
                 return;
@@ -13872,7 +13906,7 @@ public class ChatActivity extends BaseFragment implements
         if (!invalidateChatListViewTopPadding || chatListView == null || (fixedKeyboardHeight > 0 && searchExpandProgress == 0)) {
             return;
         }
-        float pinnedViewH = Math.max(finalTopPanelHeight(getTopPanelHeightWithPadding(dp(7))), newsReservePinned ? dp(48 + 7) : 0)
+        float pinnedViewH = Math.max(finalTopPanelHeight(getTopPanelHeightWithPadding(dp(7))), newsReservePinned ? dp(getPinnedPanelHeightDp() + 7) : 0)
             + (actionBarSearchTags != null ? dp((28 + 7) * actionBarSearchTags.shownT) : 0)
             + (dp(36 + 7) * getHashtagTabsShownT());
 
@@ -29661,7 +29695,7 @@ public class ChatActivity extends BaseFragment implements
     // space above the opened post for pinned message + translate panels that appear after opening
     private int getNewsTopPanelsReserve() {
         // The pinned bar's room is already in the padding when the channel is known to have a pin (newsReservePinned).
-        return newsReservePinned ? dp(36 + 7 + 4) : dp(48 + 36 + 7 + 7 + 4);
+        return newsReservePinned ? dp(36 + 7 + 4) : dp(getPinnedPanelHeightDp() + 36 + 7 + 7 + 4);
     }
 
     private void releaseNewsAnchor() {
@@ -32248,10 +32282,10 @@ public class ChatActivity extends BaseFragment implements
                         pinnedMessageImageView[0].setImageBitmap(null);
                         pinnedMessageImageView[0].setVisibility(View.INVISIBLE);
                     }
-                    layoutParams1.leftMargin = layoutParams2.leftMargin = layoutParams3.leftMargin = layoutParams4.leftMargin = layoutParams5.leftMargin = dp(23);
+                    layoutParams1.leftMargin = layoutParams2.leftMargin = layoutParams3.leftMargin = layoutParams4.leftMargin = layoutParams5.leftMargin = dp(pinnedPanelGeometry.textLeft);
                 } else {
                     if (pinnedMessageObject.isRoundVideo()) {
-                        pinnedMessageImageView[1].setRoundRadius(AndroidUtilities.dp(16));
+                        pinnedMessageImageView[1].setRoundRadius(AndroidUtilities.dp(pinnedPanelGeometry.thumbSize / 2));
                     } else {
                         pinnedMessageImageView[1].setRoundRadius(AndroidUtilities.dp(2));
                     }
@@ -32267,7 +32301,7 @@ public class ChatActivity extends BaseFragment implements
                     if (animateToNext != 0) {
                         pinnedMessageImageView[1].setAlpha(0.0f);
                     }
-                    layoutParams1.leftMargin = layoutParams2.leftMargin = layoutParams3.leftMargin = layoutParams4.leftMargin = layoutParams5.leftMargin = dp(60);
+                    layoutParams1.leftMargin = layoutParams2.leftMargin = layoutParams3.leftMargin = layoutParams4.leftMargin = layoutParams5.leftMargin = dp(pinnedPanelGeometry.textWithThumbLeft);
                 }
                 pinnedNameTextView[0].setLayoutParams(layoutParams1);
                 pinnedNameTextView[1].setLayoutParams(layoutParams2);

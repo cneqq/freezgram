@@ -367,6 +367,10 @@ public class ReactionsLayoutInBubble {
         int lineHeight = 0;
         final boolean iosMedia = parentView instanceof ChatMessageCell
                 && ((ChatMessageCell) parentView).usesIosMediaReactionCapsule();
+        final boolean iosText = parentView instanceof ChatMessageCell && messageObject != null
+                && messageObject.type == MessageObject.TYPE_TEXT && messageObject.isMediaEmpty(false)
+                && !messageObject.isSponsored() && !((ChatMessageCell) parentView).isCompactMode()
+                && app.exteraless.appearance.AppearanceConfig.iosMode();
         if (iosMedia) {
             availableWidth = Math.max(availableWidth, dp(92 * reactionScale));
         }
@@ -374,6 +378,7 @@ public class ReactionsLayoutInBubble {
         for (int i = 0; i < reactionButtons.size(); i++) {
             ReactionButton button = reactionButtons.get(i);
             button.setReactionScale(reactionScale);
+            button.iosTextMetrics = iosText && !button.isSmall && !button.isTag && !button.paid;
             if (button.isSmall) {
                 button.width = button.reactionDp(14);
                 button.height = button.reactionDp(14);
@@ -399,6 +404,7 @@ public class ReactionsLayoutInBubble {
                     button.width += (int) Math.ceil(button.counterDrawable.getCurrentWidth() * reactionScale) + button.reactionDp(2);
                 }
             } else {
+                button.height = button.reactionDp(button.iosTextMetrics ? 30 : 26);
                 button.width = button.reactionDp(8) + button.reactionDp(20)
                         + button.reactionDp(button.animatedEmojiDrawable != null ? 6 : 4);
                 if (button.avatarsDrawable != null && !button.users.isEmpty()) {
@@ -407,7 +413,7 @@ public class ReactionsLayoutInBubble {
                     button.width += button.reactionDp(3) + avatarSize + overlappingAvatars * avatarSize * .8f;
                     button.avatarsDrawable.setSize(button.reactionDp(20));
                     button.avatarsDrawable.setStepFactor(.8f);
-                    button.avatarsDrawable.height = button.reactionDp(26);
+                    button.avatarsDrawable.height = button.height;
                 } else if (button.hasName) {
                     button.width += button.textDrawable.getAnimateToWidth() * reactionScale + button.reactionDp(8);
                 } else if (button.counterDrawable.getCurrentWidth() > 0) {
@@ -415,15 +421,20 @@ public class ReactionsLayoutInBubble {
                 } else {
                     button.width -= button.reactionDp(1);
                 }
-                button.height = button.reactionDp(26);
             }
 
-            if (currentX > 0 && currentX + button.width > availableWidth) {
+            // currentX includes the existing 4 dp trailing inset used by the bubble and timestamp.
+            // Expand only the gap between ordinary text reactions, not the end of a line.
+            final int extraGap = i > 0 && button.iosTextMetrics && reactionButtons.get(i - 1).iosTextMetrics
+                    ? button.reactionDp(6) - button.reactionDp(4) : 0;
+            if (currentX > 0 && currentX + extraGap + button.width > availableWidth) {
                 reactionLineWidths.add(currentX);
                 currentX = 0;
-                currentY += lineHeight + button.reactionDp(4);
+                currentY += lineHeight + button.reactionDp(button.iosTextMetrics ? 6 : 4);
                 lineHeight = 0;
                 lineOffset++;
+            } else {
+                currentX += extraGap;
             }
             button.x = currentX;
             button.y = currentY;
@@ -1006,6 +1017,7 @@ public class ReactionsLayoutInBubble {
             counterDrawable.gravity = Gravity.LEFT;
         }
 
+        private boolean iosTextMetrics;
         private float reactionScale = 1f;
         private final RectF bounds = new RectF(), rect2 = new RectF();
         private final RectF unscaledTag = new RectF();
@@ -1295,7 +1307,7 @@ public class ReactionsLayoutInBubble {
                 canvas.restore();
             } else if (counterDrawable != null && drawCounter()) {
                 canvas.save();
-                canvas.translate(x + counterOffsetX + tx + (paid ? -reactionDp(1) : 0), y + (iosMedia ? reactionDp(2) : 0));
+                canvas.translate(x + counterOffsetX + tx + (paid ? -reactionDp(1) : 0), y + (iosMedia || iosTextMetrics ? reactionDp(2) : 0));
                 canvas.scale(reactionScale, reactionScale);
                 counterDrawable.draw(canvas);
                 canvas.restore();

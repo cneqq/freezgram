@@ -4462,7 +4462,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                         continue;
                     }
                     final float right = child.getX() + child.getWidth();
-                    final float left = child == sendButton ? right - sendButton.width() : child.getX();
+                    final float left = child == sendButton ? right - sendButton.touchWidth() : child.getX();
                     if (x >= left && x < right && y >= child.getY() && y < child.getY() + child.getHeight()) {
                         return true;
                     }
@@ -5102,6 +5102,11 @@ public class ChatActivityEnterView extends FrameLayout implements
             @Override
             public boolean isInScheduleMode() {
                 return ChatActivityEnterView.this.isInScheduleMode();
+            }
+
+            @Override
+            protected boolean isInlineComposerSend() {
+                return hasInlineIosComposerSend();
             }
 
             @Override
@@ -13748,6 +13753,20 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         updateSendButtonPaid();
         final CharSequence message = messageEditText == null ? "" : AndroidUtilities.getTrimmedString(messageEditText.getTextToUse());
+        // Use the same trimmed draft as the native send/mic decision. Forced sends
+        // (e.g. forwards), inline bot cancel, media and other trailing controls keep their islands.
+        final boolean plainSend = message.length() > 0 && messageEditText.getCaption() == null
+                && !forceShowSendButton && !richDraftActive && audioToSend == null && videoToSendMessageObject == null
+                && (slowModeTimer <= 0 || isSlowModeIgnored()) && !animatorIsBlockedByStreaming.getValue();
+        if (iosPlainSend != plainSend) {
+            iosPlainSend = plainSend;
+            if (iosComposerLayout && app.exteraless.appearance.AppearanceConfig.iosMode()) {
+                requestLayout();
+                final org.telegram.ui.Components.chat.ChatInputViewsContainer input = findInputViewsContainer();
+                if (input != null) input.invalidate();
+                sendButton.invalidate();
+            }
+        }
         boolean shownSendButton = false;
         if (slowModeTimer > 0 && slowModeTimer != Integer.MAX_VALUE && !isSlowModeIgnored()) {
             if (slowModeButton.getVisibility() != VISIBLE) {
@@ -21097,8 +21116,14 @@ public class ChatActivityEnterView extends FrameLayout implements
         return recordCircle;
     }
 
-    private boolean iosComposerLayout;
+    private boolean iosComposerLayout, iosPlainSend, wasInlineIosSendMeasured;
     private int iosComposerButtonExtraDp;
+
+    public boolean hasInlineIosComposerSend() {
+        return iosComposerLayout && iosPlainSend && app.exteraless.appearance.AppearanceConfig.iosMode()
+                && editingMessageObject == null && !recordingAudioVideo && !isInScheduleMode()
+                && !dictTypingIntoField() && getSendButtonInternal() == sendButton;
+    }
 
     public int getIosComposerButtonExtraDp() {
         return iosComposerButtonExtraDp;
@@ -21190,13 +21215,6 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         boolean wasIos = iosComposerLayout;
         final int composerWidth = MeasureSpec.getSize(widthMeasureSpec);
-        if (app.exteraless.appearance.AppearanceConfig.iosMode()) {
-            final int paidSendWidth = paidMessagesPrice > 0
-                    ? Math.min(Math.max(dp(100), sendButton.width()), Math.max(dp(100), composerWidth / 2))
-                    : dp(100);
-            sendButtonContainer.getLayoutParams().width = paidSendWidth;
-            sendButton.getLayoutParams().width = paidSendWidth;
-        }
         iosComposerLayout = canUseIosComposerLayout(composerWidth);
         if (iosComposerLayout && !wasIos) {
             if (attachButtonAnimator != null) {
@@ -21208,6 +21226,18 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
         }
         iosComposerButtonExtraDp = iosComposerLayout ? app.freezgram.ChatComposerGlass.buttonExtraDp(composerWidth) : 0;
+        final boolean inlineSend = hasInlineIosComposerSend();
+        if (app.exteraless.appearance.AppearanceConfig.iosMode() || wasInlineIosSendMeasured) {
+            // The accessibility node and touch target occupy exactly the reserved trailing slot.
+            // Keep the 100dp host for media, scheduled and paid actions as before.
+            final int sendWidth = inlineSend ? dp(DEFAULT_HEIGHT + iosComposerButtonExtraDp)
+                    : paidMessagesPrice > 0 && app.exteraless.appearance.AppearanceConfig.iosMode()
+                    ? Math.min(Math.max(dp(100), sendButton.width()), Math.max(dp(100), composerWidth / 2))
+                    : dp(100);
+            sendButtonContainer.getLayoutParams().width = sendWidth;
+            sendButton.getLayoutParams().width = sendWidth;
+        }
+        wasInlineIosSendMeasured = inlineSend;
         final boolean showGift = iosComposerLayout && editingMessageObject == null && canShowComposerGift()
                 && composerWidth >= dp(app.freezgram.ChatComposerGlass.textLeftInsetDp()
                 + app.freezgram.ChatComposerGlass.textRightInsetDp(DEFAULT_HEIGHT)
@@ -22250,8 +22280,13 @@ public class ChatActivityEnterView extends FrameLayout implements
             invalidate();
         }
 
+        protected boolean isInlineComposerSend() {
+            return false;
+        }
+
         private boolean useComposerGlass() {
-            return composerGlassButton && blurredBackgroundDrawable != null
+            // The parent already draws the glass field behind the inset accent button.
+            return !isInlineComposerSend() && composerGlassButton && blurredBackgroundDrawable != null
                     && app.exteraless.appearance.AppearanceConfig.chatComposerStyle() == 1
                     && app.freezgram.ChatComposerGlass.isEnabled();
         }
@@ -22296,12 +22331,16 @@ public class ChatActivityEnterView extends FrameLayout implements
             return (int) lerp(circlePadY + getCircleHeight() + circlePadY, dp(32), priceProgress);
         }
 
+        private int touchWidth() {
+            return isInlineComposerSend() ? getMeasuredHeight() : width();
+        }
+
         @Override
         public boolean onTouchEvent(MotionEvent event) {
             if (getAlpha() <= 0f) { // for accessibility
                 return false;
             }
-            if (event.getAction() == MotionEvent.ACTION_DOWN && (event.getX() < getWidth() - width() || event.getY() < getHeight() - height())) {
+            if (event.getAction() == MotionEvent.ACTION_DOWN && (event.getX() < getWidth() - touchWidth() || event.getY() < getHeight() - (isInlineComposerSend() ? getMeasuredHeight() : height()))) {
                 return false;
             }
             return super.onTouchEvent(event);
@@ -22387,6 +22426,13 @@ public class ChatActivityEnterView extends FrameLayout implements
         private static final int RADIUS = 19;
 
         private void checkBackgroundRect() {
+            if (isInlineComposerSend()) {
+                final float center = getMeasuredHeight() / 2f;
+                final float radius = dpf2(15);
+                backgroundRect.set(getMeasuredWidth() - center - radius, getMeasuredHeight() - center - radius,
+                        getMeasuredWidth() - center + radius, getMeasuredHeight() - center + radius);
+                return;
+            }
             final float margin = dpf2(3);
             final float height = dpf2(38);
             final float width = lerp(

@@ -108,6 +108,10 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         return false;
     }
 
+    protected boolean hasInlineComposerSend() {
+        return false;
+    }
+
     protected int getSplitComposerButtonExtraDp() {
         return 0;
     }
@@ -360,7 +364,8 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             tmpRect.top += previewHeight;
         }
         final int buttonExtra = split ? getSplitComposerButtonExtraDp() : 0;
-        app.freezgram.ChatComposerGlass.surfaceBounds(tmpRect, composerFieldBounds, composerLeftBounds, composerRightBounds, split, buttonExtra);
+        final boolean inlineSend = split && hasInlineComposerSend();
+        app.freezgram.ChatComposerGlass.surfaceBounds(tmpRect, composerFieldBounds, composerLeftBounds, composerRightBounds, split, inlineSend, buttonExtra);
         final View attachment = split ? getSplitComposerAttachmentButton() : null;
         if (attachment != null && attachment.getWidth() > 0
                 && ViewPositionWatcher.computeRectInParent(attachment, this, composerAttachmentBounds)) {
@@ -397,7 +402,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             blurredBackgroundDrawable.draw(canvas);
             if (split) {
                 composerLeftDrawable.draw(canvas);
-                composerRightDrawable.draw(canvas);
+                if (!inlineSend) composerRightDrawable.draw(canvas);
             }
         }
         if (dictationDrawer != null && drawInputBackground) { // [DICTATION] glow above the island's glass, under its content

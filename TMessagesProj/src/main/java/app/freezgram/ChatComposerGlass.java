@@ -67,6 +67,10 @@ public final class ChatComposerGlass {
 
     /** Drawable bounds include the existing 7dp transparent padding on each side. */
     public static void surfaceBounds(Rect whole, Rect field, Rect left, Rect right, boolean split, int buttonExtraDp) {
+        surfaceBounds(whole, field, left, right, split, false, buttonExtraDp);
+    }
+
+    public static void surfaceBounds(Rect whole, Rect field, Rect left, Rect right, boolean split, boolean inlineSend, int buttonExtraDp) {
         field.set(whole);
         left.setEmpty();
         right.setEmpty();
@@ -74,9 +78,11 @@ public final class ChatComposerGlass {
         int button = AndroidUtilities.dp(58 + buttonExtraDp);
         int inset = AndroidUtilities.dp(50 + buttonExtraDp);
         left.set(whole.left, whole.bottom - button, whole.left + button, whole.bottom);
-        right.set(whole.right - button, whole.bottom - button, whole.right, whole.bottom);
         field.left += inset;
-        field.right -= inset;
+        if (!inlineSend) {
+            right.set(whole.right - button, whole.bottom - button, whole.right, whole.bottom);
+            field.right -= inset;
+        }
     }
 
     public static BlurredBackgroundProvider colors(Theme.ResourcesProvider resourcesProvider) {

@@ -2141,13 +2141,205 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             poller.checkList( this);
         }
 
-        @Override
-        public boolean dispatchTouchEvent(MotionEvent ev) {
-            if (ev.getAction() == MotionEvent.ACTION_DOWN && ev.getY() < (getPaddingTop() + scrollYOffset)) {
+        // A leading-edge tray is not an ItemTouchHelper swipe: completing a drag must
+        // never archive or mutate the chat. The existing left-swipe controller stays intact.
+        private DialogCell iosTrayRow;
+        private long iosTrayId;
+        private float iosTrayOffset, iosDownX, iosDownY, iosDownOffset;
+        private boolean iosTrayDragging, iosTrayOwnsTouch, iosWasUnread, iosWasPinned;
+        private ValueAnimator iosTrayAnimator;
+        private final TextPaint iosActionText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        private final Drawable[] iosActionIcons = new Drawable[2];
+        private final String[] iosActionLabels = new String[2];
+
+        private int iosActionWidth() {
+            return Math.min(dp(96), getWidth() / 3);
+        }
+
+        private boolean canRevealIosActions(DialogCell row) {
+            if (!usesIosRootChatList() || parentPage != viewPages[0] || parentPage.dialogsType != DIALOGS_TYPE_DEFAULT
+                    || searching || actionBar.isActionModeShowed() || slidingView != null || rightSlidingDialogContainer.hasFragment()
+                    || rightFragmentTransitionInProgress || waitingForScrollFinished || fastScrollAnimationRunning
+                    || waitingForDialogsAnimationEnd(parentPage) || parentLayout != null && parentLayout.isInPreviewMode()
+                    || getScrollState() != RecyclerView.SCROLL_STATE_IDLE || !parentPage.itemTouchhelper.isIdle()
+                    || AndroidUtilities.isAccessibilityScreenReaderEnabled()
+                    || (filterTabsView != null && filterTabsView.getVisibility() == VISIBLE
+                        && SharedConfig.getChatSwipeAction(currentAccount) == SwipeGestureSettingsView.SWIPE_GESTURE_FOLDERS)) {
                 return false;
             }
+            final long id = row.getDialogId();
+            return getChildAdapterPosition(row) != RecyclerView.NO_POSITION && id != 0 && !DialogObject.isFolderDialogId(id)
+                    && !ChatObject.isCommunity(currentAccount, id) && !getMessagesController().isPromoDialog(id, false)
+                    && getMessagesController().dialogs_dict.get(id) != null;
+        }
 
+        private void clearIosTray() {
+            if (iosTrayAnimator != null) {
+                iosTrayAnimator.removeAllListeners();
+                iosTrayAnimator.cancel();
+                iosTrayAnimator = null;
+            }
+            iosTrayRow = null;
+            iosTrayOffset = 0;
+            iosTrayDragging = false;
+            invalidate();
+        }
+
+        private void settleIosTray(boolean open) {
+            float target = open ? 2 * iosActionWidth() : 0;
+            if (target == iosTrayOffset) {
+                if (!open) clearIosTray();
+                return;
+            }
+            iosTrayAnimator = ValueAnimator.ofFloat(iosTrayOffset, target);
+            iosTrayAnimator.setDuration(150);
+            iosTrayAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+            iosTrayAnimator.addUpdateListener(a -> {
+                iosTrayOffset = (float) a.getAnimatedValue();
+                invalidate();
+            });
+            iosTrayAnimator.addListener(new AnimatorListenerAdapter() {
+                @Override public void onAnimationEnd(Animator a) {
+                    iosTrayAnimator = null;
+                    if (!open) clearIosTray();
+                }
+            });
+            iosTrayAnimator.start();
+        }
+
+        private void prepareIosActions(TLRPC.Dialog dialog) {
+            iosWasUnread = dialog.unread_count > 0 || dialog.unread_mark;
+            iosWasPinned = isDialogPinned(dialog);
+            iosActionText.setTypeface(app.freezgram.IosTypography.SEMIBOLD);
+            iosActionText.setTextSize(dp(12));
+            iosActionText.setTextAlign(Paint.Align.CENTER);
+            iosActionText.setColor(Color.WHITE);
+            for (int i = 0; i < 2; i++) {
+                int label = i == 0 ? (iosWasUnread ? R.string.SwipeMarkAsRead : R.string.SwipeMarkAsUnread)
+                        : (iosWasPinned ? R.string.SwipeUnpin : R.string.SwipePin);
+                int icon = i == 0 ? (iosWasUnread ? R.drawable.msg_markread : R.drawable.msg_markunread)
+                        : (iosWasPinned ? R.drawable.msg_unpin : R.drawable.msg_pin);
+                iosActionLabels[i] = TextUtils.ellipsize(LocaleController.getString(label), iosActionText,
+                        Math.max(1, iosActionWidth() - dp(6)), TextUtils.TruncateAt.END).toString();
+                iosActionIcons[i] = getContext().getDrawable(icon).mutate();
+                iosActionIcons[i].setTint(Color.WHITE);
+            }
+        }
+
+        private void tapIosAction(int index) {
+            if (iosTrayRow == null || iosTrayId != iosTrayRow.getDialogId() || !canRevealIosActions(iosTrayRow)) return;
+            TLRPC.Dialog dialog = getMessagesController().dialogs_dict.get(iosTrayId);
+            boolean unread = dialog.unread_count > 0 || dialog.unread_mark;
+            boolean pinned = isDialogPinned(dialog);
+            if ((index == 0 && unread != iosWasUnread) || (index == 1 && pinned != iosWasPinned)) return;
+            ArrayList<Long> ids = new ArrayList<>();
+            ids.add(iosTrayId);
+            clearIosTray();
+            if (index == 0) {
+                canReadCount = unread ? 1 : 0;
+                performSelectedDialogsAction(ids, read, true, false);
+            } else {
+                canPinCount = pinned ? 0 : 1;
+                performSelectedDialogsAction(ids, pin, true, false);
+            }
+        }
+
+        @Override
+        public boolean dispatchTouchEvent(MotionEvent ev) {
+            final int action = ev.getActionMasked();
+            final float x = ev.getX(), y = ev.getY();
+            if (action == MotionEvent.ACTION_DOWN) {
+                iosTrayOwnsTouch = false;
+                if (y < getPaddingTop() + scrollYOffset) {
+                    if (iosTrayRow != null) clearIosTray();
+                    return false;
+                }
+                View child = findChildViewUnder(x, y);
+                if (iosTrayAnimator != null) iosTrayAnimator.end();
+                if (iosTrayRow != null && (iosTrayRow != child || iosTrayId != iosTrayRow.getDialogId()
+                        || !canRevealIosActions(iosTrayRow))) clearIosTray();
+                iosDownX = x;
+                iosDownY = y;
+                iosDownOffset = iosTrayOffset;
+                // Reserve the screen edge for Android back/navigation.
+                if (iosTrayOffset == 0 && x > dp(24) && child instanceof DialogCell && canRevealIosActions((DialogCell) child)) {
+                    iosTrayRow = (DialogCell) child;
+                    iosTrayId = iosTrayRow.getDialogId();
+                } else if (iosTrayOffset > 0) {
+                    // Tapping the displaced content closes the tray instead of opening the conversation.
+                    iosTrayOwnsTouch = true;
+                }
+            } else if (iosTrayRow != null) {
+                if (iosTrayRow.getDialogId() != iosTrayId || !canRevealIosActions(iosTrayRow)
+                        || action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_POINTER_DOWN) {
+                    clearIosTray();
+                } else {
+                    final float dx = x - iosDownX, dy = y - iosDownY;
+                    final int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+                    if (action == MotionEvent.ACTION_MOVE) {
+                        if (!iosTrayDragging && (Math.abs(dy) > slop && Math.abs(dy) >= Math.abs(dx)
+                                || dx < -slop && iosDownOffset == 0)) {
+                            clearIosTray(); // normal vertical scroll or configured left swipe
+                        } else if (!iosTrayDragging && Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) * 1.4f) {
+                            if (!iosTrayOwnsTouch) {
+                                MotionEvent cancel = MotionEvent.obtain(ev);
+                                cancel.setAction(MotionEvent.ACTION_CANCEL);
+                                super.dispatchTouchEvent(cancel);
+                                cancel.recycle();
+                                prepareIosActions(getMessagesController().dialogs_dict.get(iosTrayId));
+                            }
+                            iosTrayDragging = iosTrayOwnsTouch = true;
+                            getParent().requestDisallowInterceptTouchEvent(true);
+                        }
+                        if (iosTrayDragging) {
+                            iosTrayOffset = Math.min(iosActionWidth() * 2, Math.max(0, iosDownOffset + dx));
+                            invalidate();
+                        }
+                    } else if (action == MotionEvent.ACTION_UP) {
+                        if (iosTrayDragging) {
+                            iosTrayDragging = false;
+                            settleIosTray(iosTrayOffset >= iosActionWidth() * (iosDownOffset > 0 ? 1.5f : .65f));
+                        } else if (iosTrayOwnsTouch) {
+                            if (Math.abs(dx) <= slop && Math.abs(dy) <= slop && x >= 0 && x < iosTrayOffset
+                                    && (int) (x / iosActionWidth()) == (int) (iosDownX / iosActionWidth())) {
+                                tapIosAction((int) (x / iosActionWidth()));
+                            }
+                            clearIosTray();
+                        } else {
+                            clearIosTray();
+                        }
+                    }
+                }
+            }
+            if (iosTrayOwnsTouch) {
+                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) iosTrayOwnsTouch = false;
+                return true;
+            }
             return super.dispatchTouchEvent(ev);
+        }
+
+        private void drawIosActions(Canvas canvas) {
+            final int width = iosActionWidth();
+            final int midY = Math.round(iosTrayRow.getY() + iosTrayRow.getHeight() * .5f);
+            canvas.save();
+            canvas.clipRect(0, iosTrayRow.getY(), iosTrayOffset, iosTrayRow.getY() + iosTrayRow.getHeight());
+            for (int i = 0; i < 2; i++) {
+                int center = (int) (iosTrayOffset - width * (1.5f - i));
+                paint.setColor(getThemedColor(i == 0 ? Theme.key_chats_archiveBackground : Theme.key_chats_archivePinBackground));
+                canvas.drawRect(center - width * .5f, iosTrayRow.getY(), center + width * .5f,
+                        iosTrayRow.getY() + iosTrayRow.getHeight(), paint);
+                Drawable icon = iosActionIcons[i];
+                icon.setBounds(center - dp(12), midY - dp(19), center + dp(12), midY + dp(5));
+                icon.draw(canvas);
+                canvas.drawText(iosActionLabels[i], center, midY + dp(20), iosActionText);
+            }
+            canvas.restore();
+        }
+
+        @Override
+        public void onChildDetachedFromWindow(View child) {
+            if (child == iosTrayRow) clearIosTray();
+            super.onChildDetachedFromWindow(child);
         }
 
         private boolean drawMovingViewsOverlayed() {
@@ -2159,11 +2351,24 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (drawMovingViewsOverlayed() && child instanceof DialogCell && ((DialogCell) child).isMoving()) {
                 return true;
             }
+            if (child == iosTrayRow && iosTrayOffset > 0) {
+                if (iosTrayId != iosTrayRow.getDialogId() || !canRevealIosActions(iosTrayRow)) {
+                    clearIosTray();
+                } else {
+                    drawIosActions(canvas);
+                    int restore = canvas.save();
+                    canvas.translate(iosTrayOffset, 0);
+                    boolean result = super.drawChild(canvas, child, drawingTime);
+                    canvas.restoreToCount(restore);
+                    return result;
+                }
+            }
             return super.drawChild(canvas, child, drawingTime);
         }
 
         @Override
         protected void onDetachedFromWindow() {
+            clearIosTray();
             super.onDetachedFromWindow();
         }
 

@@ -5,7 +5,7 @@ import secrets
 import sqlite3
 import sys
 import time
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -24,6 +24,17 @@ def database():
             yield db
     finally:
         db.close()
+
+
+def aggregate_counts():
+    now = int(time.time())
+    path = (STATE / "activity.sqlite3").as_uri()
+    with closing(sqlite3.connect(path + "?mode=ro", uri=True)) as db:
+        last_day, last_month = db.execute(
+            "SELECT count(CASE WHEN seen >= ? THEN 1 END), count(*) FROM active WHERE seen >= ?",
+            (now - DAY, now - 30 * DAY),
+        ).fetchone()
+    return {"1d": last_day, "30d": last_month}
 
 
 class Api(BaseHTTPRequestHandler):
@@ -92,11 +103,7 @@ class Server(HTTPServer):
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["stats"]:
-        now = int(time.time())
-        with database() as db:
-            print(json.dumps({f"{days}d": db.execute(
-                "SELECT count(*) FROM active WHERE seen >= ?", (now - days * DAY,)
-            ).fetchone()[0] for days in (1, 30)}))
+        print(json.dumps(aggregate_counts()))
     else:
         BADGES = Path("/etc/freezgram-api/badges.json")
         key_path = STATE / "hmac.key"

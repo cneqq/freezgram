@@ -205,11 +205,23 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         avatarStart = 16;
         messagePaddingStart = 84;
         setPreviewTypefaces(IosTypography.SEMIBOLD, IosTypography.REGULAR);
-        iosNamePaint.setTextSize(dp(16));
-        iosMessagePaint.setTextSize(dp(15));
         profilePreviewTimePaint = new TextPaint(Theme.dialogs_timePaint);
         profilePreviewTimePaint.setTypeface(IosTypography.REGULAR);
-        profilePreviewTimePaint.setTextSize(dp(14));
+        applyIosListTypeSize();
+    }
+
+    private int iosListTypeDelta;
+    private void applyIosListTypeSize() {
+        iosListTypeDelta = SharedConfig.chatFontSizeDelta();
+        final float scale = Math.max(.625f, (16f + iosListTypeDelta) / 16f);
+        iosNamePaint.setTextSize(AndroidUtilities.dpf2(16 * scale));
+        iosMessagePaint.setTextSize(AndroidUtilities.dpf2(15 * scale));
+        profilePreviewTimePaint.setTextSize(AndroidUtilities.dpf2(14 * scale));
+        if (iosUnreadTextPaint != null) {
+            iosUnreadTextPaint.setTextSize(AndroidUtilities.dpf2(12 * scale));
+        }
+        // Keep a minimum avatar-sized row; leave room for two scaled preview lines.
+        heightThreeLines = 76 + 4 * Math.max(0, iosListTypeDelta);
     }
 
     public void useIosChatListSurface() {
@@ -217,8 +229,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         iosUnreadFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         iosUnreadTextPaint = new TextPaint(Theme.dialogs_countTextPaint2);
         iosUnreadTextPaint.setTypeface(IosTypography.SEMIBOLD);
-        iosUnreadTextPaint.setTextSize(dp(12));
         iosUnreadTextPaint.setFontFeatureSettings("tnum");
+        applyIosListTypeSize();
     }
 
     private TextPaint unreadTextPaint() {
@@ -1219,6 +1231,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (iosChatListRow && iosListTypeDelta != SharedConfig.chatFontSizeDelta()) {
+            applyIosListTypeSize();
+            invalidateLastDrawnState();
+            updateLayout = true;
+        }
         if (emojiStatusView != null) {
             emojiStatusView.measure(
                 MeasureSpec.makeMeasureSpec(dp(22), MeasureSpec.EXACTLY),
@@ -1250,7 +1267,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private int computeHeight() {
         int height;
         if (isForumCell() && !isTransitionSupport && !collapsed) {
-            height = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 86 : 91);
+            height = dp((useForceThreeLines || SharedConfig.useThreeLinesLayout ? 86 : 91) + (iosChatListRow ? heightThreeLines - 76 : 0));
             if (useSeparator) {
                 height += 1;
             }
@@ -3003,6 +3020,16 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
         }
 
+        if (iosChatListRow && iosListTypeDelta > 0) {
+            final int extraLineHeight = dp(iosListTypeDelta * 1.4f);
+            messageNameTop += extraLineHeight;
+            messageTop += extraLineHeight;
+            buttonTop += extraLineHeight * 2;
+            countTop += extraLineHeight;
+            for (int i = 0; i < thumbImage.length; i++) {
+                thumbImage[i].setImageY(thumbImage[i].getImageY() + extraLineHeight);
+            }
+        }
         if (twoLinesForName) {
             messageTop += dp(20);
         }
@@ -5707,6 +5734,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         final TextPaint textPaint = unreadTextPaint();
         final int nativeCounterTextColor = textPaint.getColor();
         final boolean iosBadge = iosChatListSurface && !isTopic;
+        final float badgeExtra = iosBadge ? Math.max(0, iosListTypeDelta) : 0;
+        final float textInset = iosBadge ? (dp(BADGE_SIZE + badgeExtra) - (textPaint.descent() - textPaint.ascent())) * .5f : dpf2(3f);
         try {
         final boolean drawBubble = isForumCell() || isFolderCell();
         if (drawCount && drawCount2 || countChangeProgress != 1f) {
@@ -5754,7 +5783,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 textPaint.setAlpha((int) ((1.0f - reorderIconProgress) * 255));
 
                 int x = countLeftLocal;
-                rect.set(x, countTop, x + countWidth + dp(BADGE_TEXT_PADDING * 2), countTop + dp(BADGE_SIZE));
+                rect.set(x, countTop, x + countWidth + dp(BADGE_TEXT_PADDING * 2), countTop + dp(BADGE_SIZE + badgeExtra));
 
                 int restoreToCount = canvas.save();
                 if (globalScale != 1f) {
@@ -5790,7 +5819,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 }
                 if (drawLayout != null) {
                     canvas.save();
-                    canvas.translate(countLeftLocal + dp(BADGE_TEXT_PADDING), countTop + dpf2(3));
+                    canvas.translate(countLeftLocal + dp(BADGE_TEXT_PADDING), countTop + textInset);
                     drawLayout.draw(canvas);
                     canvas.restore();
                 }
@@ -5807,7 +5836,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
                 float countLeft = countLeftLocal * progressHalf + countLeftOld * (1f - progressHalf);
                 float x = countLeft;
-                rect.set(x, countTop, x + (countWidth * progressHalf) + (countWidthOld * (1f - progressHalf)) + dp(BADGE_TEXT_PADDING * 2), countTop + dp(BADGE_SIZE));
+                rect.set(x, countTop, x + (countWidth * progressHalf) + (countWidthOld * (1f - progressHalf)) + dp(BADGE_TEXT_PADDING * 2), countTop + dp(BADGE_SIZE + badgeExtra));
 
                 float scale = 1f;
                 if (progressFinal <= 0.5f) {
@@ -5844,7 +5873,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 }
                 if (countAnimationStableLayout != null) {
                     canvas.save();
-                    canvas.translate(countLeft + dpf2(BADGE_TEXT_PADDING),  countTop + dpf2(3f));
+                    canvas.translate(countLeft + dpf2(BADGE_TEXT_PADDING),  countTop + textInset);
                     countAnimationStableLayout.draw(canvas);
                     canvas.restore();
                 }
@@ -5853,12 +5882,12 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 textPaint.setAlpha((int) (textAlpha * progressHalf));
                 if (countAnimationInLayout != null) {
                     canvas.save();
-                    canvas.translate(countLeft + dpf2(BADGE_TEXT_PADDING),  (countAnimationIncrement ? dp(BADGE_GAP) : -dp(BADGE_GAP)) * (1f - progressHalf) + countTop + dpf2(3f));
+                    canvas.translate(countLeft + dpf2(BADGE_TEXT_PADDING),  (countAnimationIncrement ? dp(BADGE_GAP) : -dp(BADGE_GAP)) * (1f - progressHalf) + countTop + textInset);
                     countAnimationInLayout.draw(canvas);
                     canvas.restore();
                 } else if (countLayout != null) {
                     canvas.save();
-                    canvas.translate(countLeft + dpf2(BADGE_TEXT_PADDING),  (countAnimationIncrement ? dp(BADGE_GAP) : -dp(BADGE_GAP)) * (1f - progressHalf) + countTop + dpf2(3f));
+                    canvas.translate(countLeft + dpf2(BADGE_TEXT_PADDING),  (countAnimationIncrement ? dp(BADGE_GAP) : -dp(BADGE_GAP)) * (1f - progressHalf) + countTop + textInset);
                     countLayout.draw(canvas);
                     canvas.restore();
                 }
@@ -5866,7 +5895,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 if (countOldLayout != null) {
                     textPaint.setAlpha((int) (textAlpha * (1f - progressHalf)));
                     canvas.save();
-                    canvas.translate(countLeft + dpf2(BADGE_TEXT_PADDING), (countAnimationIncrement ? -dp(BADGE_GAP) : dp(BADGE_GAP)) * progressHalf + countTop + dpf2(3f));
+                    canvas.translate(countLeft + dpf2(BADGE_TEXT_PADDING), (countAnimationIncrement ? -dp(BADGE_GAP) : dp(BADGE_GAP)) * progressHalf + countTop + textInset);
                     countOldLayout.draw(canvas);
                     canvas.restore();
                 }

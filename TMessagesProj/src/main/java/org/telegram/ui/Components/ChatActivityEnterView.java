@@ -4318,7 +4318,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             attachButton = new ImageView(context) {
                 @Override
                 public void setAlpha(float alpha) {
-                    super.setAlpha(useIosComposerLayout() ? 1f : alpha);
+                    // A text edit has no attachment action. Keep its place without exposing the picker.
+                    super.setAlpha(useIosComposerLayout() ? (editingMessageObject == null ? 1f : .4f) : alpha);
                 }
 
                 @Override
@@ -4334,6 +4335,12 @@ public class ChatActivityEnterView extends FrameLayout implements
                 @Override
                 public void setTranslationX(float translation) {
                     super.setTranslationX(useIosComposerLayout() ? 0 : translation);
+                }
+
+                @Override
+                public boolean performClick() {
+                    if (useIosComposerLayout() && editingMessageObject != null) return false;
+                    return super.performClick();
                 }
 
                 @Override
@@ -14633,10 +14640,18 @@ public class ChatActivityEnterView extends FrameLayout implements
     private int lastAttachVisible;
     private void updateFieldRight(int attachVisible) {
         lastAttachVisible = attachVisible;
-        if (messageEditText == null || (editingMessageObject != null && !editingMessageObject.needResendWhenEdit())) {
+        if (messageEditText == null) return;
+        FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) messageEditText.getLayoutParams();
+        if (editingMessageObject != null && !editingMessageObject.needResendWhenEdit()) {
+            // The emoji button sits inside the field on the right only in the split layout.
+            final int right = dp(useIosComposerLayout() && isIosPlainTextEdit()
+                    ? app.freezgram.ChatComposerGlass.textRightInsetDp(DEFAULT_HEIGHT) : 4);
+            if (layoutParams.rightMargin != right) {
+                layoutParams.rightMargin = right;
+                messageEditText.setLayoutParams(layoutParams);
+            }
             return;
         }
-        FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) messageEditText.getLayoutParams();
         int oldRightMargin = layoutParams.rightMargin;
         if (isStories && isLiveComment) {
             layoutParams.rightMargin = dp(suggestButtonVisible ? 50 : 2) + Math.max(0, sendButton.width() - dp(DEFAULT_HEIGHT));
@@ -21093,10 +21108,17 @@ public class ChatActivityEnterView extends FrameLayout implements
         return view != null && view.getVisibility() == VISIBLE;
     }
 
+    private boolean isIosPlainTextEdit() {
+        return app.exteraless.appearance.AppearanceConfig.iosMode() && editingMessageObject != null
+                && !editingCaption && !editingMessageObject.needResendWhenEdit()
+                && (editingMessageObject.type == MessageObject.TYPE_TEXT || editingMessageObject.type == MessageObject.TYPE_EMOJIS);
+    }
+
     private boolean canUseIosComposerLayout(int widthPx) {
-        boolean complex = isStories || isLiveComment || paidMessagesPrice > 0 || editingMessageObject != null || recordingAudioVideo
+        final boolean textEdit = isIosPlainTextEdit();
+        boolean complex = isStories || isLiveComment || paidMessagesPrice > 0 || (editingMessageObject != null && !textEdit) || recordingAudioVideo
                 || composerControlVisible(recordedAudioPanel) || composerControlVisible(recordPanel)
-                || composerControlVisible(topView) && (replyingMessageObject == null || !app.exteraless.appearance.AppearanceConfig.iosMode())
+                || composerControlVisible(topView) && !textEdit && (replyingMessageObject == null || !app.exteraless.appearance.AppearanceConfig.iosMode())
                 || composerControlVisible(senderSelectView)
                 || (botCommandsMenuButton != null && botCommandsMenuButton.getTag() != null)
                 || composerControlVisible(botWebViewButton) || composerControlVisible(botButton)
@@ -21186,7 +21208,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
         }
         iosComposerButtonExtraDp = iosComposerLayout ? app.freezgram.ChatComposerGlass.buttonExtraDp(composerWidth) : 0;
-        final boolean showGift = iosComposerLayout && canShowComposerGift()
+        final boolean showGift = iosComposerLayout && editingMessageObject == null && canShowComposerGift()
                 && composerWidth >= dp(app.freezgram.ChatComposerGlass.textLeftInsetDp()
                 + app.freezgram.ChatComposerGlass.textRightInsetDp(DEFAULT_HEIGHT)
                 + DEFAULT_HEIGHT + IOS_GIFT_BUTTON_WIDTH + 2 * iosComposerButtonExtraDp + (composerControlVisible(scheduledButton) ? DEFAULT_HEIGHT : 0) + 24);
@@ -21209,6 +21231,12 @@ public class ChatActivityEnterView extends FrameLayout implements
             attachmentParams.leftMargin = 0;
             final int buttonSize = dp(DEFAULT_HEIGHT + iosComposerButtonExtraDp);
             attachmentParams.width = attachmentParams.height = buttonSize;
+            final boolean splitTextEdit = iosComposerLayout && editingMessageObject != null;
+            attachButton.setEnabled(!splitTextEdit);
+            if (doneButton != null) {
+                final int doneSize = splitTextEdit ? buttonSize : dp(DEFAULT_HEIGHT);
+                doneButton.getLayoutParams().width = doneButton.getLayoutParams().height = doneSize;
+            }
             ((FrameLayout.LayoutParams) messageEditTextContainer.getLayoutParams()).rightMargin = buttonSize;
             sendButtonContainer.getLayoutParams().height = buttonSize;
             sendButton.getLayoutParams().height = buttonSize;

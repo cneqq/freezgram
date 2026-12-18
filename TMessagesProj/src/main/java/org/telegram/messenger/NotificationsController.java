@@ -1979,9 +1979,17 @@ public class NotificationsController extends BaseController implements Notificat
         }
         notificationsQueue.postRunnable(() -> {
             final Integer excludedUnread = pushDialogs.get(dialogId);
-            final int remaining = countMessages
-                    ? total_unread_count - (excludedUnread == null ? 0 : excludedUnread)
-                    : pushDialogs.size() - (excludedUnread == null ? 0 : 1);
+            int excludedCount = 0;
+            if (excludedUnread != null) {
+                if (!countMessages) {
+                    excludedCount = 1;
+                } else if (!getMessagesController().isCommunity(dialogId)) {
+                    // A forum contributes one unread entry to the total, not its raw topic count.
+                    excludedCount = getMessagesController().isForum(dialogId)
+                            ? (excludedUnread > 0 ? 1 : 0) : excludedUnread;
+                }
+            }
+            final int remaining = (countMessages ? total_unread_count : pushDialogs.size()) - excludedCount;
             AndroidUtilities.runOnUIThread(() -> callback.run(Math.max(0, remaining)));
         });
     }

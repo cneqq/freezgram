@@ -131,16 +131,14 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             return null;
         }
         final boolean calls = MainTabsHelper.isCallsTabShown(currentAccount);
-        final int[] order = new int[TABS_COUNT + 1];
+        final boolean news = isNewsTabEnabled();
+        final int[] order = new int[TABS_COUNT];
         int count = 0;
-        if (isNewsTabEnabled()) {
-            order[count++] = INDEX_NEWS;
-        } else if (!MainTabsHelper.isContactsTabHidden()) {
-            order[count++] = INDEX_CONTACTS;
-        }
+        if (!news && !MainTabsHelper.isContactsTabHidden()) order[count++] = INDEX_CONTACTS;
         if (calls) order[count++] = INDEX_CALLS;
+        if (news) order[count++] = INDEX_NEWS;
         order[count++] = INDEX_CHATS;
-        if (!MainTabsHelper.isProfileTabHidden()) order[count++] = INDEX_PROFILE;
+        // The iOS settings screen already exposes My Profile.
         order[count++] = INDEX_SETTINGS;
         return java.util.Arrays.copyOf(order, count);
     }
@@ -469,7 +467,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsView.addTabToIgnoreClick(tabs[INDEX_NEWS]);
 
         final int[] displayOrder = iosTabs != null
-                ? new int[]{INDEX_CALLS, INDEX_NEWS, INDEX_CONTACTS, INDEX_CHATS, INDEX_PROFILE, INDEX_SETTINGS}
+                ? new int[]{INDEX_CONTACTS, INDEX_CALLS, INDEX_NEWS, INDEX_CHATS, INDEX_SETTINGS, INDEX_PROFILE}
                 : new int[]{INDEX_CHATS, INDEX_NEWS, INDEX_CONTACTS, INDEX_SETTINGS, INDEX_CALLS, INDEX_PROFILE};
         for (int index : displayOrder) {
             final GlassTabView view = tabs[index];
@@ -597,11 +595,15 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
 
         final int unreadCount = MessagesStorage.getInstance(currentAccount).getMainUnreadCount();
-        if (unreadCount > 0) {
-            final String unreadCountFmt = LocaleController.formatNumber(unreadCount, ',');
-            tabs[INDEX_CHATS].setCounter(unreadCountFmt, false, animated);
-        } else {
-            tabs[INDEX_CHATS].setCounter(null, false, animated);
+        final GlassTabView chats = tabs[INDEX_CHATS];
+        final boolean ios = iosTabs != null;
+        final String badge = unreadCount <= 0 ? null : ios
+                ? LocaleController.formatShortNumber(unreadCount, null)
+                : LocaleController.formatNumber(unreadCount, ',');
+        chats.setCounter(badge, false, animated);
+        if (ios) {
+            ViewCompat.setStateDescription(chats, unreadCount > 0
+                    ? LocaleController.formatPluralString("NewMessages", unreadCount) : null);
         }
         checkOtherAccountsUnreadCount(animated);
     }
@@ -620,10 +622,14 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 }
             }
         }
-        final GlassTabView profileTab = tabs[INDEX_PROFILE];
-        profileTab.setCounter(unread > 0 ? LocaleController.formatShortNumber(unread, null) : null, false, animated);
-        ViewCompat.setStateDescription(profileTab,
+        final GlassTabView accountTab = getAccountTab();
+        accountTab.setCounter(unread > 0 ? LocaleController.formatShortNumber(unread, null) : null, false, animated);
+        ViewCompat.setStateDescription(accountTab,
                 unread > 0 ? LocaleController.formatPluralString("NewMessages", unread) : null);
+    }
+
+    private GlassTabView getAccountTab() {
+        return tabs[iosTabs != null ? INDEX_SETTINGS : INDEX_PROFILE];
     }
 
     public boolean openContactsSelector(View anchor) {
@@ -836,9 +842,16 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     public boolean openAccountSelector(View button) {
-        final ArrayList<Integer> accountNumbers = new ArrayList<>();
+        final ItemOptions o = ItemOptions.makeOptions(this, button);
+        addAccountSelectorItems(o, button);
+        setupPopupMenuStyle(o);
+        o.show();
+        HintsController.Hint.AccountSwitchHint.doNotShowAgain();
+        return true;
+    }
 
-        accountNumbers.clear();
+    private void addAccountSelectorItems(ItemOptions o, View button) {
+        final ArrayList<Integer> accountNumbers = new ArrayList<>();
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             if (PasscodeHelper.isAccountHidden(a)) continue;
             if (UserConfig.getInstance(a).isClientActivated()) {
@@ -856,7 +869,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             return 0;
         });
 
-        ItemOptions o = ItemOptions.makeOptions(this, button);
         if (UserConfig.getActivatedAccountsCount() < UserConfig.MAX_ACCOUNT_COUNT) {
             o.add(R.drawable.msg_addbot, getString(R.string.AddAccount), () -> {
                 int freeAccounts = 0;
@@ -902,16 +914,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 o.addView(btn, LayoutHelper.createLinear(230, 48));
             }
         }
-
-        o.setBlur(true);
-        o.translate(0, -dp(4));
-        final android.graphics.drawable.Drawable bg = MainTabsUiHelper.createMainTabsScrimBackground(resourceProvider, false);
-        o.setScrimViewBackground(bg);
-        o.show();
-
-        HintsController.Hint.AccountSwitchHint.doNotShowAgain();
-
-        return true;
     }
 
     public LinearLayout accountView(int account, boolean selected) {
@@ -1102,8 +1104,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             lastHideContacts = hideContacts;
             lastHideCalls = hideCalls;
             lastHideProfile = hideProfile;
-        } else if (hideContacts != lastHideContacts || hideCalls != lastHideCalls
-                || hideProfile != lastHideProfile) {
+        } else if (iosTabs == null && (hideContacts != lastHideContacts || hideCalls != lastHideCalls
+                || hideProfile != lastHideProfile)) {
             if (viewPager != null) {
                 // Ensure ViewPagerFixed is not left with an out-of-range position on rebuild.
                 viewPager.setPosition(getStartPosition());
@@ -1532,7 +1534,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (tabsView != null) {
             tabsView.setViewVisible(tabs[INDEX_SETTINGS], iosTabs != null || !callTabsVisible, animated);
             tabsView.setViewVisible(tabs[INDEX_CALLS], callTabsVisible, animated);
-            tabsView.setViewVisible(tabs[INDEX_PROFILE], !MainTabsHelper.isProfileTabHidden(), animated);
+            tabsView.setViewVisible(tabs[INDEX_PROFILE], iosTabs == null && !MainTabsHelper.isProfileTabHidden(), animated);
         }
     }
 
@@ -1570,6 +1572,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     private void rebuildContactsSlot() {
+        if (iosTabs != null) {
+            rebuildIosTabs();
+            return;
+        }
         checkUi_contactsOrNewsTabVisible(true);
         checkUnreadCount(false);
         if (viewPager == null) {
@@ -1670,7 +1676,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             AndroidUtilities.runOnUIThread(() -> {
                 if (getContext() == null || tabs == null) return;
 
-                final View v = tabs[INDEX_PROFILE];
+                final View v = getAccountTab();
                 final float translate = (contentView.getWidth() - ((tabsView.getX() + v.getX()) + v.getWidth()) + v.getWidth() / 2f) / AndroidUtilities.density;
 
                 accountSwitchHint = new HintView2(getContext(), HintView2.DIRECTION_BOTTOM);
@@ -1879,6 +1885,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
         if (index == INDEX_SETTINGS) {
             ItemOptions o = ItemOptions.makeOptions(this, button);
+            if (iosTabs != null) {
+                addAccountSelectorItems(o, button);
+                if (o.getItemsCount() > 0) o.addGap();
+                HintsController.Hint.AccountSwitchHint.doNotShowAgain();
+            }
             if (AppearanceConfig.hideNewsTab() && getMessagesController().newsFeedAllowed()) {
                 o.add(R.drawable.tabs_news_24, getString(R.string.FreezgramShowNewsTab), () -> {
                     AppearanceConfig.hideNewsTab.setConfigBool(false);

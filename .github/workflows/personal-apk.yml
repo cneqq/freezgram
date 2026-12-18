@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - freezgram
+      - trial/telegram-13.4.6
   workflow_dispatch:
 
 permissions:

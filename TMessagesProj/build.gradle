@@ -34,6 +34,9 @@ idea {
         excludeDirs += [
             file('jni/third_party'),
             file('jni/ffmpeg'),
+            file('jni/twidget/twidget'),
+            file('jni/twidget/widget-sandbox'),
+            file('jni/twidget/nova-safe'),
             file('jni/tlottie'),
             file('jni/boringssl'),
             file('jni/sqlite')

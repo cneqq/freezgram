@@ -56,14 +56,22 @@ public class ProfileChannelCell extends FrameLayout implements Theme.Colorable {
     public final DialogCell dialogCell;
 
     public ProfileChannelCell(BaseFragment fragment) {
-        this(fragment, false);
+        this(fragment, fragment.getResourceProvider(), false);
     }
 
     public ProfileChannelCell(BaseFragment fragment, boolean captionAboveCard) {
+        this(fragment, fragment.getResourceProvider(), captionAboveCard);
+    }
+
+    public ProfileChannelCell(BaseFragment fragment, Theme.ResourcesProvider resourcesProvider) {
+        this(fragment, resourcesProvider, false);
+    }
+
+    public ProfileChannelCell(BaseFragment fragment, Theme.ResourcesProvider resourcesProvider, boolean captionAboveCard) {
         super(contextOf(fragment));
         this.captionAboveCard = captionAboveCard;
         final Context context = getContext();
-        this.resourcesProvider = fragment.getResourceProvider();
+        this.resourcesProvider = resourcesProvider;
 
         LinearLayout cardGroup = null;
         if (captionAboveCard) {

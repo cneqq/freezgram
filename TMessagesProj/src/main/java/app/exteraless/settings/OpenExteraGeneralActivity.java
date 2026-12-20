@@ -4,6 +4,7 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -25,6 +26,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.NotificationsService;
 import org.telegram.messenger.PushListenerController;
 import org.telegram.messenger.GooglePushListenerServiceProvider;
 import org.telegram.messenger.SharedConfig;
@@ -223,8 +225,9 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
         int pushServiceType = NaConfig.INSTANCE.getPushServiceType().Int();
         pushGatewayRow = pushServiceType == PUSH_SERVICE_UNIFIED
                 ? addRow("pushServiceTypeUnifiedGateway", "PushServiceTypeUnifiedGateway") : -1;
-        residentNotificationRow = pushServiceType == PUSH_SERVICE_IN_APP
-                ? addRow("pushServiceTypeInAppDialog", "PushServiceTypeInAppDialog") : -1;
+        residentNotificationRow = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && (pushServiceType == PUSH_SERVICE_IN_APP || !PushListenerController.getProvider().hasServices())
+                ? addRow("pushServiceNotification", "OEGeneralPushServiceNotification") : -1;
         notificationBubblesRow = addRow("disableNotificationBubbles");
         pushStatusRow = addRow("pushStatus");
         batteryOptimizationRow = addRow("batteryOptimization");
@@ -364,6 +367,19 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
             return;
         }
 
+        if (position == residentNotificationRow) {
+            final Activity activity = getParentActivity();
+            if (activity != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                try {
+                    activity.startActivity(NotificationsService.getChannelSettingsIntent(activity));
+                } catch (ActivityNotFoundException e) {
+                    BulletinFactory.of(this).createSimpleBulletin(R.raw.error,
+                            getString(R.string.OEGeneralPushServiceNotificationSettingsUnavailable)).show();
+                }
+            }
+            return;
+        }
+
         if (position == mapProviderRow) {
             showMapProviderSelector();
             return;
@@ -449,8 +465,6 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
             item = NaConfig.INSTANCE.getSaveToChatSubfolder();
         } else if (position == sortByUnreadRow) {
             item = NaConfig.INSTANCE.getSortByUnread();
-        } else if (position == residentNotificationRow) {
-            item = NaConfig.INSTANCE.getPushServiceTypeInAppDialog();
         } else if (position == notificationBubblesRow) {
             item = NekoConfig.disableNotificationBubbles;
         } else if (position == translateInSheetRow) {
@@ -497,9 +511,6 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
         if (position == sortByUnreadRow) {
             getMessagesController().sortDialogs(null);
             getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload, true);
-        }
-        if (position == residentNotificationRow) {
-            showRestartHint();
         }
         if (position == hideArchiveRow) {
             // Папка архива пересобирается сразу.
@@ -1029,9 +1040,6 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
                     } else if (position == sortByUnreadRow) {
                         cell.setTextAndCheck(getString(R.string.SortByUnread),
                                 NaConfig.INSTANCE.getSortByUnread().Bool(), true);
-                    } else if (position == residentNotificationRow) {
-                        cell.setTextAndCheck(getString(R.string.PushServiceTypeInAppDialog),
-                                NaConfig.INSTANCE.getPushServiceTypeInAppDialog().Bool(), true);
                     } else if (position == notificationBubblesRow) {
                         cell.setTextAndCheck(getString(R.string.disableNotificationBubbles),
                                 NekoConfig.disableNotificationBubbles.Bool(), true);
@@ -1044,6 +1052,8 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
                         cell.setText(getString(R.string.TranslatorSettings), true);
                     } else if (position == glyphRow) {
                         cell.setText(getString(R.string.OEGlyphTitle), false);
+                    } else if (position == residentNotificationRow) {
+                        cell.setText(getString(R.string.OEGeneralPushServiceNotification), true);
                     } else if (position == pushStatusRow) {
                         cell.setTextAndValue(getString(R.string.OEGeneralPushStatus),
                                 formatPushStatus(), true);
@@ -1145,7 +1155,7 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
             } else if (position == downloadSpeedRow) {
                 return TYPE_SLIDE;
             } else if (position == botPrivacyAccountRow || position == dnsTypeRow || position == customDoHRow
-                    || position == pushServiceTypeRow || position == pushGatewayRow) {
+                    || position == pushServiceTypeRow || position == pushGatewayRow || position == residentNotificationRow) {
                 return TYPE_SETTINGS;
             } else if (position == mapProviderRow || position == mapPreviewRow
                     || position == pushStatusRow || position == batteryOptimizationRow

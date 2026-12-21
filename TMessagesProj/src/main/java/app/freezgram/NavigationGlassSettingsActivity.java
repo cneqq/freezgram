@@ -167,7 +167,7 @@ public final class NavigationGlassSettingsActivity extends BaseFragment {
                 contacts.setChecked(!hidden); geometryChanged = true; preview.updateGeometry();
             });
             LinearLayout optionalTabs = StyleEditorUi.section(content, 0, resourceProvider);
-            final boolean newsAllowed = getMessagesController().newsFeedAllowed();
+            final boolean newsAllowed = getMessagesController().newsFeedAvailable();
             optionalTabs.addView(contacts);
             if (newsAllowed) {
                 org.telegram.ui.Cells.TextCheckCell news = new org.telegram.ui.Cells.TextCheckCell(context, resourceProvider);

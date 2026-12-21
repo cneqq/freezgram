@@ -22760,8 +22760,13 @@ public class MessagesController extends BaseController implements NotificationCe
         }
     }
 
-    /** The news_feed app config: the News main tab offered to this user (else Contacts, and the optional Calls tab, as before it). */
+    /** Effective News feature gate, shared by navigation and channel membership actions. */
     public boolean newsFeedAllowed() {
+        return !app.exteraless.appearance.AppearanceConfig.hideNewsTab() && newsFeedAvailable();
+    }
+
+    /** Server eligibility only: the setting to turn News back on must not depend on its current value. */
+    public boolean newsFeedAvailable() {
         final String v = config.newsFeed.get();
         if (v == null) return false;
         switch (v) {

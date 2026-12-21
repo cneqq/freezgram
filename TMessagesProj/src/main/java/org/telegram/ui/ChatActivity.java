@@ -3361,6 +3361,9 @@ public class ChatActivity extends BaseFragment implements
         }
 
         observersGroup = getNotificationCenter().createObserversGroup(this);
+        if (chatMode == MODE_DEFAULT && ChatObject.isChannelAndNotMegaGroup(currentChat)) {
+            observersGroup.add(NotificationCenter.feedTabVisibleToggled);
+        }
 
         getNotificationCenter().addPostponeNotificationsCallback(postponeNotificationsWhileLoadingCallback);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.closeChats);
@@ -23563,6 +23566,14 @@ public class ChatActivity extends BaseFragment implements
                 || id == NotificationCenter.dialogsNeedReload || id == NotificationCenter.notificationsSettingsUpdated
                 || id == NotificationCenter.updateInterfaces && ((Integer) args[0] & MessagesController.UPDATE_MASK_READ_DIALOG_MESSAGE) != 0)) {
             updateIosBackUnreadBadge();
+        }
+        if (id == NotificationCenter.feedTabVisibleToggled) {
+            if (!isNewsChannel()) {
+                endAddToChatsOffer();
+                if (channelMembershipMenu != null) channelMembershipMenu.dismissImmediately();
+            }
+            updateBottomOverlay();
+            return;
         }
         if (id == NotificationCenter.pluginMenuItemsUpdated) {
             // exteraless plugins: пересобрать подменю CHAT_ACTION_MENU.

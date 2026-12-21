@@ -1907,7 +1907,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 if (o.getItemsCount() > 0) o.addGap();
                 HintsController.Hint.AccountSwitchHint.doNotShowAgain();
             }
-            if (AppearanceConfig.hideNewsTab() && getMessagesController().newsFeedAllowed()) {
+            if (AppearanceConfig.hideNewsTab() && getMessagesController().newsFeedAvailable()) {
                 o.add(R.drawable.tabs_news_24, getString(R.string.FreezgramShowNewsTab), () -> {
                     AppearanceConfig.hideNewsTab.setConfigBool(false);
                     NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.feedTabVisibleToggled);

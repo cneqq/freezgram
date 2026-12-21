@@ -7,6 +7,7 @@ uniform float4 radius;
 uniform float thickness;
 uniform float refract_index;
 uniform float refract_intensity;
+uniform float refract_mode;
 uniform float4 foreground_color_premultiplied;
 // the arrow: its height, the radius of its tip, of the fillets at the edge, the half width of the stripe it changes
 uniform float4 arrow;
@@ -70,6 +71,39 @@ half4 srcOver(half4 src, half4 dst) {
     return half4(outRGB, outA);
 }
 
+// Alternative profiles only bend the captured backdrop near the rim. They
+// leave the contour, tint, touch geometry, and number of image samples unchanged.
+float2 materialOffset(float d, float2 gradient) {
+  bool water = refract_mode == 1.0;
+  float band = thickness * (water ? 1.35 : 0.72);
+  float edge = clamp(1.0 + d / band, 0.0, 1.0);
+  if (edge <= 0.0 || refract_intensity <= 0.0) return float2(0.0);
+
+  float2 direction = gradient;
+  float slope;
+  if (water) {
+    // Smooth round shoulder, with a gentler bend spread across a wider rim.
+    slope = edge * (1.7 - 0.7 * edge);
+  } else {
+    // Eight fixed corner headings and three bevel inclinations form facets.
+    float2 g = abs(gradient);
+    float2 signXY = step(float2(0.0), gradient) * 2.0 - 1.0;
+    if (min(g.x, g.y) > max(g.x, g.y) * 0.41421356) {
+      direction = signXY * 0.70710678;
+    } else {
+      direction = g.x > g.y ? float2(signXY.x, 0.0) : float2(0.0, signXY.y);
+    }
+    slope = 0.30 * smoothstep(0.0, 0.17, edge)
+         + 0.30 * smoothstep(0.34, 0.40, edge)
+         + 0.35 * smoothstep(0.66, 0.72, edge);
+  }
+
+  float3 n = normalize(float3(direction * slope, sqrt(max(0.0, 1.0 - slope * slope))));
+  float3 ray = refract(float3(0.0, 0.0, -1.0), n, water ? (1.0 / 1.333) : (1.0 / 2.417));
+  float reach = thickness * (water ? 7.0 : 3.1);
+  return ray.xy * (reach * refract_intensity / max(0.25, -ray.z));
+}
+
 half4 main(in float2 fragCoord) {
   float2 p = fragCoord - center;
   half sdRaw = sdShape(p);
@@ -79,16 +113,20 @@ half4 main(in float2 fragCoord) {
   half sdX = sdShape(p + float2(1.0, 0.0));
   half sdY = sdShape(p + float2(0.0, 1.0));
 
-  half n_cos = max(thickness + sd, 0.0) / thickness;
-  half n_cos2 = n_cos * n_cos;
-  half n_sin = sqrt(1.0 - n_cos2);
-  half3 normal = normalize(half3((sdX - sdRaw) * n_cos, (sdY - sdRaw) * n_cos, n_sin));
+  if (refract_mode == 0.0) {
+    half n_cos = max(thickness + sd, 0.0) / thickness;
+    half n_cos2 = n_cos * n_cos;
+    half n_sin = sqrt(1.0 - n_cos2);
+    half3 normal = normalize(half3((sdX - sdRaw) * n_cos, (sdY - sdRaw) * n_cos, n_sin));
 
-  half3 refract_vec = refract(half3(0.0, 0.0, -1.0), normal, 1.0 / refract_index);
-  half h = sd < -thickness ? thickness : sqrt(sd * (-2.0 * thickness - sd));
-  half refract_length = (h + 8.0 * thickness) / -refract_vec.z;
+    half3 refract_vec = refract(half3(0.0, 0.0, -1.0), normal, 1.0 / refract_index);
+    half h = sd < -thickness ? thickness : sqrt(sd * (-2.0 * thickness - sd));
+    half refract_length = (h + 8.0 * thickness) / -refract_vec.z;
 
-  uv += refract_vec.xy * refract_length * refract_intensity;
+    uv += refract_vec.xy * refract_length * refract_intensity;
+  } else {
+    uv += materialOffset(float(sd), float2(sdX - sdRaw, sdY - sdRaw));
+  }
   // on a small shape the edge samples past the far side: stay within the shape, whatever the grid of a downsampled node
   // and the arrow
   float2 tip = arrow_axis.zw * arrow.x;

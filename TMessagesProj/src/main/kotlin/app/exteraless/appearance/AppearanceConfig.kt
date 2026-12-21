@@ -695,6 +695,16 @@ object AppearanceConfig {
     @JvmField val iosGlassEnhanceColors = addConfig("FreezgramIosGlassEnhanceColors", ConfigItem.configTypeBool, false)
     @JvmField val iosGlassWallpaperDim = addConfig("FreezgramIosGlassWallpaperDim", ConfigItem.configTypeBool, false)
 
+    // Shared by the iOS and regular glass editors; 0 preserves the original lens.
+    @JvmField val glassRefractionMode = addConfig("FreezgramGlassRefractionMode", ConfigItem.configTypeInt, 0)
+    @JvmStatic fun glassRefractionMode(): Int {
+        ensureLoaded()
+        return when (val mode = glassRefractionMode.Int()) {
+            1, 2 -> mode
+            else -> 0
+        }
+    }
+
     @JvmStatic fun iosGlassBlur(): Int { ensureLoaded(); return iosGlassBlur.Int().coerceIn(0, 30) }
     @JvmStatic fun iosGlassIntensity(): Int { ensureLoaded(); return iosGlassIntensity.Int().coerceIn(0, 100) }
     @JvmStatic fun iosGlassTransparency(): Int { ensureLoaded(); return iosGlassTransparency.Int().coerceIn(-1, 100) }

@@ -39,6 +39,10 @@ public final class NavigationGlassSettingsActivity extends BaseFragment {
         if (mode == COMPOSER) return ChatComposerGlass.isRequested();
         return true;
     }
+    private static final int[] REFRACTION_NAMES = {
+            R.string.FreezgramRefractionStandard, R.string.FreezgramRefractionWater, R.string.FreezgramRefractionDiamond
+    };
+    private org.telegram.ui.Cells.TextSettingsCell refractionModeCell;
     private GlassPreview preview;
     private AvatarCornersSeekBar blur, intensity, transparency, headerOpacity, edge, width, lift, composerLift, composerSide, composerContent;
     private boolean geometryChanged;
@@ -83,6 +87,22 @@ public final class NavigationGlassSettingsActivity extends BaseFragment {
         content.addView(info);
         if (mode == SHARED) {
             LinearLayout optics = StyleEditorUi.section(content, R.string.FreezgramStyleAppearance, resourceProvider);
+            refractionModeCell = new org.telegram.ui.Cells.TextSettingsCell(context, resourceProvider);
+            updateRefractionModeCell();
+            refractionModeCell.setBackground(Theme.getSelectorDrawable(false));
+            refractionModeCell.setOnClickListener(v -> {
+                String[] choices = new String[REFRACTION_NAMES.length];
+                for (int i = 0; i < choices.length; i++) choices[i] = text(REFRACTION_NAMES[i]);
+                showDialog(new org.telegram.ui.ActionBar.AlertDialog.Builder(context)
+                        .setTitle(text(R.string.FreezgramRefractionMode)).setItems(choices, (dialog, which) -> {
+                            if (which == AppearanceConfig.glassRefractionMode()) return;
+                            AppearanceConfig.glassRefractionMode.setConfigInt(which);
+                            updateRefractionModeCell();
+                            geometryChanged = true;
+                            preview.invalidate();
+                        }).create());
+            });
+            optics.addView(refractionModeCell);
             LinearLayout switches = StyleEditorUi.section(content, 0, resourceProvider);
             enhanceColors = new org.telegram.ui.Cells.TextCheckCell(context);
             enhanceColors.setTextAndCheck(text(R.string.FreezgramGlassEnhanceColors), LiquidGlassStyle.enhanceColors(), false);
@@ -222,6 +242,8 @@ public final class NavigationGlassSettingsActivity extends BaseFragment {
         }
         StyleEditorUi.reset(content, resourceProvider, () -> {
             if (mode == SHARED) {
+                AppearanceConfig.glassRefractionMode.setConfigInt(0);
+                updateRefractionModeCell();
                 wallpaperSetting.setConfigBool(!ios);
                 wallpaperDim.setChecked(!ios);
                 saturationSetting.setConfigBool(!ios);
@@ -261,6 +283,11 @@ public final class NavigationGlassSettingsActivity extends BaseFragment {
         if (geometryChanged && activity instanceof org.telegram.ui.LaunchActivity) {
             AndroidUtilities.runOnUIThread(() -> ((org.telegram.ui.LaunchActivity) activity).rebuildAllFragments(false));
         }
+    }
+
+    private void updateRefractionModeCell() {
+        refractionModeCell.setTextAndValue(text(R.string.FreezgramRefractionMode),
+                text(REFRACTION_NAMES[AppearanceConfig.glassRefractionMode()]), false);
     }
 
     private int effectiveTransparency() {

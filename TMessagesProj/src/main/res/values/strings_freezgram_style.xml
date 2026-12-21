@@ -29,6 +29,10 @@
     <string name="FreezgramStyleMenus">Menus, buttons and attachments</string>
     <string name="FreezgramStyleGlass">Glass</string>
     <string name="FreezgramStyleAppearance">Appearance</string>
+    <string name="FreezgramRefractionMode">Refraction mode</string>
+    <string name="FreezgramRefractionStandard">Standard</string>
+    <string name="FreezgramRefractionWater">Water</string>
+    <string name="FreezgramRefractionDiamond">Diamond</string>
     <string name="FreezgramStyleAdvanced">Advanced</string>
     <string name="FreezgramStyleExpand">Show</string>
     <string name="FreezgramStyleCollapse">Hide</string>

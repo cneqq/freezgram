@@ -690,6 +690,17 @@ public class ChatActivity extends BaseFragment implements
     private ImageView searchGoToBeginningButtonArrow;
 
     private ViewPagerFixed searchViewPager;
+    // Search pages are full fragments, not just views: each registers account/global observers.
+    private final SparseArray<ChatActivityContainer> searchChatContainers = new SparseArray<>();
+
+    private void destroySearchChatContainers() {
+        while (searchChatContainers.size() > 0) {
+            int last = searchChatContainers.size() - 1;
+            ChatActivityContainer container = searchChatContainers.valueAt(last);
+            searchChatContainers.removeAt(last);
+            container.destroy();
+        }
+    }
     private int defaultSearchPage;
     private boolean requestClearSearchPages;
     private HashtagHistoryView hashtagHistoryView;
@@ -3886,6 +3897,7 @@ public class ChatActivity extends BaseFragment implements
         TranscribeButton.stopLocal(dialog_id); // [DICTATION] on-device transcriptions of this chat's voice messages
         getMessagesController().setSkipPeerDialogOnLoad(classGuid, false);
         super.onFragmentDestroy();
+        destroySearchChatContainers();
         if (commentsMessagesObserver != null) {
             getNotificationCenter().removeObserver(commentsMessagesObserver, NotificationCenter.messagesDidLoad);
             commentsMessagesObserver = null;
@@ -3986,9 +3998,13 @@ public class ChatActivity extends BaseFragment implements
 
         INavigationLayout parentLayout = getParentLayout();
         if (parentLayout != null && parentLayout.getFragmentStack() != null) {
-            BackButtonMenu.clearPulledDialogs(this, parentLayout.getFragmentStack().indexOf(this) - (replacingChatActivity ? 0 : 1));
+            int index = parentLayout.getFragmentStack().indexOf(this);
+            // Embedded chats are not navigation entries; -1 would clear unrelated history.
+            if (index >= 0) {
+                BackButtonMenu.clearPulledDialogs(this, index - (replacingChatActivity ? 0 : 1));
+                replacingChatActivity = false;
+            }
         }
-        replacingChatActivity = false;
 
         if (progressDialogCurrent != null) {
             progressDialogCurrent.cancel();
@@ -4182,6 +4198,8 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public View createView(Context context) {
+        searchViewPager = null;
+        destroySearchChatContainers();
         Timer t = Timer.create("ChatActivity.createView");
         ChatsHelper chatsHelper = ChatsHelper.getInstance(currentAccount);
 
@@ -8706,6 +8724,19 @@ public class ChatActivity extends BaseFragment implements
         if (parentThemeDelegate == null && !isInsideContainer) {
             searchViewPager = new ViewPagerFixed(context, resourceProvider) {
                 @Override
+                public void clearViews() {
+                    super.clearViews();
+                    if (searchViewPager != this) return;
+                    for (int i = searchChatContainers.size() - 1; i >= 0; --i) {
+                        ChatActivityContainer container = searchChatContainers.valueAt(i);
+                        if (container != viewPages[0] && container != viewPages[1]) {
+                            searchChatContainers.removeAt(i);
+                            container.destroy();
+                        }
+                    }
+                }
+
+                @Override
                 public boolean onTouchEvent(MotionEvent ev) {
                     return false;
                 }
@@ -8724,12 +8755,13 @@ public class ChatActivity extends BaseFragment implements
                 @Override
                 protected void onTabScrollEnd(int position) {
                     super.onTabScrollEnd(position);
-                    if (position == 0 && requestClearSearchPages) {
+                    if (this == searchViewPager && position == 0 && requestClearSearchPages) {
                         requestClearSearchPages = false;
-                        searchViewPager.clearViews();
+                        clearViews();
                     }
                 }
             };
+            final ViewPagerFixed ownerPager = searchViewPager;
             searchViewPager.setAdapter(new ViewPagerFixed.Adapter() {
                 @Override
                 public int getItemCount() {
@@ -8750,17 +8782,13 @@ public class ChatActivity extends BaseFragment implements
                         args.putInt("chatMode", ChatActivity.MODE_SEARCH);
                         args.putInt("searchType", viewType);
                         args.putString("searchHashtag", searchingHashtag);
-                        ChatActivityContainer container = new ChatActivityContainer(context, getParentLayout(), args) {
-                            boolean activityCreated = false;
-
-                            @Override
-                            protected void initChatActivity() {
-                                if (!activityCreated) {
-                                    activityCreated = true;
-                                    super.initChatActivity();
-                                }
-                            }
-                        };
+                        if (isFinished || ownerPager != searchViewPager) return new FrameLayout(context);
+                        // Positions and types are one-to-one. A cache miss for the same type
+                        // means the previous page was discarded rather than reused.
+                        ChatActivityContainer previous = searchChatContainers.get(viewType);
+                        if (previous != null) previous.destroy();
+                        ChatActivityContainer container = new ChatActivityContainer(context, getParentLayout(), args);
+                        searchChatContainers.put(viewType, container);
                         container.chatActivity.navbarContentSourceWallpaper.setSource(navbarContentSourceWallpaper);
                         container.chatActivity.parentThemeDelegate = themeDelegate;
                         container.chatActivity.parentChatActivity = ChatActivity.this;
@@ -23562,8 +23590,11 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void didReceivedNotification(int id, int account, final Object... args) {
+        // Observer removal can be deferred until an in-progress broadcast finishes.
+        if (isFinished) return;
         if (!paused && account == currentAccount && (id == NotificationCenter.dialogsUnreadCounterChanged
                 || id == NotificationCenter.dialogsNeedReload || id == NotificationCenter.notificationsSettingsUpdated
+                || id == NotificationCenter.topicsDidLoaded
                 || id == NotificationCenter.updateInterfaces && ((Integer) args[0] & MessagesController.UPDATE_MASK_READ_DIALOG_MESSAGE) != 0)) {
             updateIosBackUnreadBadge();
         }
@@ -34972,6 +35003,9 @@ public class ChatActivity extends BaseFragment implements
                 selectedObject = message;
                 selectedObjectGroup = groupedMessages;
                 fillMessageMenu(primaryMessage, icons, items, options);
+                if (single && !longpress && !suggestEdit && !onDoubleTapped && v instanceof ChatMessageCell) {
+                    addIosTapTranslateItem(icons, items, options);
+                }
             }
 
             if (selectedObject != null && selectedObject.isHiddenSensitive() && !selectedObject.isMediaSpoilersRevealed) {
@@ -52970,6 +53004,44 @@ public class ChatActivity extends BaseFragment implements
             return false;
         }
         return parentFragment.getChatMode() != ChatActivity.MODE_SEARCH && parentFragment.getChatMode() != ChatActivity.MODE_SAVED;
+    }
+
+    // iOS tap menus have a Translate action independently of the optional Neko menu entry.
+    // Keep the same translation handler/provider and do not do any detection or translation on open.
+    private void addIosTapTranslateItem(ArrayList<Integer> icons, ArrayList<CharSequence> items, ArrayList<Integer> options) {
+        if (!AppearanceConfig.iosMode() || currentEncryptedChat != null || isFeedSearch()
+                || chatMode == MODE_SCHEDULED || isQuickRepliesOrWelcomeMessagesMode()
+                || selectedObject == null || selectedObject.isEphemeral() || selectedObject.isSecretMedia()
+                || selectedObject.isAyuDeleted() || selectedObject.isHiddenSensitive() && !selectedObject.isMediaSpoilersRevealed
+                || options.contains(nkbtn_translate) || options.contains(nkbtn_translate_llm)
+                || options.contains(nkbtn_translateVoice) || options.contains(OPTION_TRANSLATE)
+                || !getMessagesController().getTranslateController().isContextTranslateEnabled()) {
+            return;
+        }
+        final MessageObject msg = getMessageForTranslate();
+        if (msg == null || !msg.isSent() || msg.isAyuDeleted() || msg.isEphemeral()
+                || msg.isSponsored() || msg.isRestrictedMessage || msg.isAnimatedEmoji() || msg.isDice()
+                || msg.isSecretMedia() || msg.needDrawBluredPreview() || msg.type == MessageObject.TYPE_PAID_MEDIA
+                || msg.isHiddenSensitive() && !msg.isMediaSpoilersRevealed
+                || msg.messageOwner.action != null && !(msg.messageOwner.action instanceof TLRPC.TL_messageActionEmpty)
+                || MessageObject.getMedia(msg) instanceof TLRPC.TL_messageMediaWidget
+                || !msg.isOutOwner() && isTranslatingDialog(msg)) {
+            return;
+        }
+        final String fromLang = msg.messageOwner.originalLanguage;
+        if (fromLang != null && RestrictedLanguagesSelectActivity.getRestrictedLanguages().contains(fromLang)) {
+            return;
+        }
+        final boolean summarizedOpen = msg.messageOwner.summarizedOpen;
+        final boolean canUndoTranslate = (msg.isTranslated() && !summarizedOpen || msg.isTranslatedSummary() && summarizedOpen);
+        int index = options.indexOf(OPTION_COPY);
+        if (index < 0) {
+            index = options.indexOf(OPTION_REPLY);
+        }
+        index++;
+        items.add(index, getString(canUndoTranslate ? R.string.UndoTranslate : R.string.Translate));
+        options.add(index, nkbtn_translate);
+        icons.add(index, LlmConfig.llmIsDefaultProvider() && !msg.isRich() ? R.drawable.magic_stick_solar : R.drawable.msg_translate);
     }
 
     public MessageObject getMessageForTranslate() {

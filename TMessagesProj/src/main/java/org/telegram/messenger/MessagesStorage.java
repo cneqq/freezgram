@@ -1290,6 +1290,8 @@ public class MessagesStorage extends BaseController {
     }
 
     public void clearDatabaseValues() {
+        storageQueue.cancelRunnable(unreadCounterRecount);
+        unreadCounterRecountScheduled = false;
         lastDateValue = 0;
         lastSeqValue = 0;
         lastPtsValue = 0;
@@ -3565,6 +3567,34 @@ public class MessagesStorage extends BaseController {
     private LongSparseArray<Integer> dialogsWithMentions = new LongSparseArray<>();
     private LongSparseArray<Integer> dialogsWithUnread = new LongSparseArray<>();
 
+    // Incremental folder counters are fast, but different read/mention notifications for the
+    // same peer can leave them out of sync. Reconcile from storage once per burst of reads.
+    private boolean unreadCounterRecountScheduled;
+    private final Runnable unreadCounterRecount = () -> {
+        unreadCounterRecountScheduled = false;
+        if (database != null) {
+            resetAllUnreadCounters(false);
+        }
+    };
+
+    private static boolean containsReadCounter(LongSparseIntArray counts) {
+        if (counts == null) {
+            return false;
+        }
+        for (int i = 0; i < counts.size(); i++) {
+            if (counts.valueAt(i) == 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void scheduleUnreadCounterRecount() {
+        if (!unreadCounterRecountScheduled) {
+            unreadCounterRecountScheduled = storageQueue.postRunnable(unreadCounterRecount, 350);
+        }
+    }
+
     private void calcUnreadCounters(boolean apply) {
         SQLiteCursor cursor = null;
         try {
@@ -3604,24 +3634,26 @@ public class MessagesStorage extends BaseController {
             }
             cursor.dispose();
 */
-            cursor = database.queryFinalized("SELECT did, folder_id, unread_count, unread_count_i FROM dialogs WHERE unread_count > 0 OR flags > 0 UNION ALL " +
-                    "SELECT did, folder_id, unread_count, unread_count_i FROM dialogs WHERE unread_count_i > 0");
+            // Only bit 1 is the manual unread mark; other flags describe unrelated UI state.
+            cursor = database.queryFinalized("SELECT did, folder_id, unread_count, unread_count_i, flags FROM dialogs WHERE unread_count > 0 OR (flags & 1) != 0 OR unread_count_i > 0 OR did IN " +
+                    "(SELECT DISTINCT did FROM topics WHERE unread_count > 0 OR unread_mentions > 0)");
             while (cursor.next()) {
                 int folderId = cursor.intValue(1);
                 long did = cursor.longValue(0);
+                final boolean markedUnread = (cursor.intValue(4) & 1) != 0;
                 int unread;
                 int mentions = 0;
                 if (isForum(did, FORUM_TYPE_CHAT | FORUM_TYPE_BOT | FORUM_TYPE_DIRECT)) {
                     unread = forumUnreadCount.get(did, 0);
-                    if (unread == 0) {
-                        continue;
-                    }
                 } else {
                     unread = cursor.intValue(2);
                     mentions = cursor.intValue(3);
                 }
-                if (unread > 0) {
-                    dialogsWithUnread.put(did, unread);
+                if (unread <= 0 && mentions <= 0 && !markedUnread) {
+                    continue;
+                }
+                if (unread > 0 || markedUnread) {
+                    dialogsWithUnread.put(did, Math.max(unread, 1));
                 }
                 if (mentions > 0) {
                     dialogsWithMentions.put(did, mentions);
@@ -3719,7 +3751,8 @@ public class MessagesStorage extends BaseController {
                     if (!chatsToLoad.contains(chat.id)) {
                         continue;
                     }
-                    if (chat.migrated_to instanceof TLRPC.TL_inputChannel || ChatObject.isNotInChat(chat) || ChatObject.isCommunity(chat)) {
+                    if (chat.migrated_to instanceof TLRPC.TL_inputChannel || ChatObject.isNotInChat(chat) || ChatObject.isCommunity(chat)
+                            || ChatObject.isChannelAndNotMegaGroup(chat) && chat.in_news) {
                         dialogsWithUnread.remove(-chat.id);
                         dialogsWithMentions.remove(-chat.id);
                         continue;
@@ -7085,6 +7118,9 @@ public class MessagesStorage extends BaseController {
         if ((dialogsToUpdate == null || dialogsToUpdate.size() == 0) && (dialogsToUpdateMentions == null || dialogsToUpdateMentions.size() == 0)) {
             return;
         }
+        if (read && (containsReadCounter(dialogsToUpdate) || containsReadCounter(dialogsToUpdateMentions))) {
+            scheduleUnreadCounterRecount();
+        }
         for (int a = 0; a < 2; a++) {
             for (int b = 0; b < 2; b++) {
                 contacts[a][b] = nonContacts[a][b] = bots[a][b] = channels[a][b] = groups[a][b] = communities[a][b] = 0;
@@ -7244,7 +7280,10 @@ public class MessagesStorage extends BaseController {
                     continue;
                 }
 
-                if (chat.migrated_to instanceof TLRPC.TL_inputChannel || ChatObject.isNotInChat(chat) || ChatObject.isCommunity(chat)) {
+                if (chat.migrated_to instanceof TLRPC.TL_inputChannel || ChatObject.isNotInChat(chat) || ChatObject.isCommunity(chat)
+                        || ChatObject.isChannelAndNotMegaGroup(chat) && chat.in_news) {
+                    dialogsWithUnread.remove(-chat.id);
+                    dialogsWithMentions.remove(-chat.id);
                     continue;
                 }
                 boolean muted = getMessagesController().isDialogMuted(-chat.id, 0, chat);
@@ -12853,7 +12892,7 @@ public class MessagesStorage extends BaseController {
     private void resetForumBadgeIfNeed(long dialogId) {
         SQLiteCursor cursor = null;
         try {
-            cursor = database.queryFinalized(String.format(Locale.ENGLISH, "SELECT topic_id FROM topics WHERE did = %d AND unread_count > 0", dialogId));
+            cursor = database.queryFinalized(String.format(Locale.ENGLISH, "SELECT topic_id FROM topics WHERE did = %d AND (unread_count > 0 OR unread_mentions > 0) LIMIT 1", dialogId));
 
             LongSparseIntArray dialogsToUpdate = null;
             if (!cursor.next()) {
@@ -12866,8 +12905,8 @@ public class MessagesStorage extends BaseController {
             if (dialogsToUpdate != null) {
                 database.executeFast(String.format(Locale.ENGLISH, "UPDATE dialogs SET unread_count = 0, unread_count_i = 0 WHERE did = %d", dialogId)).stepThis().dispose();
             }
-            updateFiltersReadCounter(dialogsToUpdate, null, true);
-            getMessagesController().processDialogsUpdateRead(dialogsToUpdate, null);
+            updateFiltersReadCounter(dialogsToUpdate, dialogsToUpdate, true);
+            getMessagesController().processDialogsUpdateRead(dialogsToUpdate, dialogsToUpdate);
         } catch (Throwable e) {
             checkSQLException(e);
         } finally {
@@ -19362,6 +19401,10 @@ public class MessagesStorage extends BaseController {
     }
 
     public void resetAllUnreadCounters(boolean muted) {
+        if (!muted && unreadCounterRecountScheduled) {
+            storageQueue.cancelRunnable(unreadCounterRecount);
+            unreadCounterRecountScheduled = false;
+        }
         for (int a = 0, N = dialogFilters.size(); a < N; a++) {
             MessagesController.DialogFilter filter = dialogFilters.get(a);
             if (muted) {

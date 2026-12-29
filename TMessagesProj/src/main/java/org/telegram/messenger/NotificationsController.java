@@ -1962,36 +1962,90 @@ public class NotificationsController extends BaseController implements Notificat
             int count = 0;
             final MessagesController messages = getMessagesController();
             for (TLRPC.Dialog dialog : messages.getAllDialogs()) {
-                if (dialog == null || dialog.id == dialogId || dialog instanceof TLRPC.TL_dialogFolder) {
+                if (dialog == null || dialog.id == dialogId || dialog instanceof TLRPC.TL_dialogFolder
+                        || messages.isNewsOnlyDialog(dialog.id)) {
                     continue;
                 }
                 if (DialogObject.isChatDialog(dialog.id)) {
                     final TLRPC.Chat chat = messages.getChat(-dialog.id);
-                    if (ChatObject.isNotInChat(chat) || ChatObject.isCommunity(chat)) {
+                    if (chat != null && !chat.min && (ChatObject.isNotInChat(chat) || ChatObject.isCommunity(chat))) {
                         continue;
                     }
                 }
-                final int unread = messages.getDialogUnreadCount(dialog);
+                final boolean usesTopics = messages.isForum(dialog.id) || messages.isMonoForum(dialog.id);
+                final int unread;
+                if (usesTopics) {
+                    int topicCount = messages.getTopicsController().getForumUnreadCount(-dialog.id)[0];
+                    unread = messages.getTopicsController().endIsReached(-dialog.id)
+                            ? topicCount : Math.max(topicCount, dialog.unread_count);
+                } else {
+                    unread = Math.max(0, dialog.unread_count);
+                }
                 count += countMessages ? unread : (unread > 0 || dialog.unread_mark ? 1 : 0);
             }
             callback.run(count);
             return;
         }
         notificationsQueue.postRunnable(() -> {
-            final Integer excludedUnread = pushDialogs.get(dialogId);
-            int excludedCount = 0;
-            if (excludedUnread != null) {
-                if (!countMessages) {
-                    excludedCount = 1;
-                } else if (!getMessagesController().isCommunity(dialogId)) {
-                    // A forum contributes one unread entry to the total, not its raw topic count.
-                    excludedCount = getMessagesController().isForum(dialogId)
-                            ? (excludedUnread > 0 ? 1 : 0) : excludedUnread;
+            // The aggregate notification count can drift from its entries (e.g. after reading a
+            // forum). Copy only positive notification entries; consult loaded dialogs on the UI
+            // thread, so a stale push entry for an already-read chat cannot produce a badge.
+            final LongSparseIntArray candidates = new LongSparseIntArray(pushDialogs.size());
+            for (int i = 0; i < pushDialogs.size(); i++) {
+                long did = pushDialogs.keyAt(i);
+                int unread = pushDialogs.valueAt(i);
+                if (did != dialogId && unread > 0) {
+                    candidates.put(did, unread);
                 }
             }
-            final int remaining = (countMessages ? total_unread_count : pushDialogs.size()) - excludedCount;
-            AndroidUtilities.runOnUIThread(() -> callback.run(Math.max(0, remaining)));
+            AndroidUtilities.runOnUIThread(() -> {
+                int count = 0;
+                for (int i = 0; i < candidates.size(); i++) {
+                    count += getUnreadPushBadgeContribution(candidates.keyAt(i), candidates.valueAt(i), countMessages);
+                }
+                callback.run(count);
+            });
         });
+    }
+
+    private int getUnreadPushBadgeContribution(long did, int cachedUnread, boolean countMessages) {
+        final MessagesController messages = getMessagesController();
+        final TLRPC.Dialog dialog = messages.dialogs_dict.get(did);
+        if (cachedUnread <= 0 || dialog instanceof TLRPC.TL_dialogFolder || messages.isNewsOnlyDialog(did)
+                || countMessages && messages.isCommunity(did)) {
+            return 0;
+        }
+        if (DialogObject.isChatDialog(did)) {
+            final TLRPC.Chat chat = messages.getChat(-did);
+            if (chat != null && !chat.min && ChatObject.isNotInChat(chat)) {
+                return 0;
+            }
+        }
+        final boolean forum = messages.isForum(did);
+        if (dialog != null) {
+            if (forum || messages.isMonoForum(did)) {
+                // Incomplete or unloaded topics must not turn a genuine notification into zero.
+                if (messages.getTopicsController().endIsReached(-did)) {
+                    final int[] counts = messages.getTopicsController().getForumUnreadCount(-did);
+                    if (counts[0] == 0 && counts[1] == 0) {
+                        return !countMessages && dialog.unread_mark ? 1 : 0;
+                    }
+                }
+            } else {
+                // Mentions remain eligible even in muted chats. A manual unread mark is
+                // a chat, not a notification message. Keep the existing muted preference.
+                int unread = Math.max(dialog.unread_count, dialog.unread_mentions_count);
+                if (messages.isDialogMuted(did, 0) && dialog.unread_mentions_count <= 0) {
+                    return 0;
+                }
+                if (!countMessages) {
+                    return unread > 0 || dialog.unread_mark ? 1 : 0;
+                }
+                return Math.max(0, Math.min(cachedUnread, unread));
+            }
+        }
+        // A forum contributes one, and notifications for unloaded peers remain eligible.
+        return countMessages && !forum ? cachedUnread : 1;
     }
 
     public void updateBadge() {

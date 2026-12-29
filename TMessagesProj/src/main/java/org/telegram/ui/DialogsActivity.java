@@ -7632,8 +7632,22 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         BulletinFactory.of(this).createSimpleBulletin(R.raw.contact_check, text).show();
     }
 
+    // Filter notifications belong to the fragment, but the widgets belong to its current view.
+    // After clearViews() old tabs/pages can still be referenced until createView() rebuilds them.
+    private boolean hasDialogListView() {
+        if (isFinished || fragmentView == null || actionBar == null || viewPages == null) {
+            return false;
+        }
+        for (ViewPage page : viewPages) {
+            if (page == null || page.dialogsAdapter == null) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private void updateFilterTabs(boolean force, boolean animated) {
-        if (filterTabsView == null || inPreviewMode || searchIsShowed || (rightSlidingDialogContainer != null && rightSlidingDialogContainer.hasFragment())) {
+        if (!hasDialogListView() || filterTabsView == null || inPreviewMode || searchIsShowed || (rightSlidingDialogContainer != null && rightSlidingDialogContainer.hasFragment())) {
             return;
         }
         if (filterOptions != null) {
@@ -7904,6 +7918,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     viewPages[a].dialogsAdapter.notifyDataSetChanged();
                 }
             }
+        }
+        if (hasDialogListView() && filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE) {
+            filterTabsView.checkTabsCounter();
         }
         updateUnreadOnlyBanner(false);
         if (commentView != null) {
@@ -10151,7 +10168,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     /** selectedType: the page being switched to, -1 for the current one */
     private void updateUnreadOnlyBanner(int selectedType, boolean animated) {
-        if (filterTabsView == null || initialDialogsType != DIALOGS_TYPE_DEFAULT || onlySelect) {
+        if (!hasDialogListView() || filterTabsView == null || initialDialogsType != DIALOGS_TYPE_DEFAULT || onlySelect) {
             return;
         }
         bannerSelectedType = selectedType;
@@ -10910,7 +10927,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         canClearCacheCount = 0;
         int cantBlockCount = 0;
         canReportSpamCount = 0;
-        if (hide) {
+        if (hide || !hasDialogListView()) {
             return;
         }
         int count = selectedDialogs.size();

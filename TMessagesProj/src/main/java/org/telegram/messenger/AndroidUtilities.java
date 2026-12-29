@@ -22,6 +22,7 @@ import android.app.Dialog;
 import android.app.KeyguardManager;
 import android.app.PictureInPictureParams;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.content.Context;
@@ -4393,7 +4394,7 @@ public class AndroidUtilities {
                 }
             } else {
                 try {
-                    openFileWithChooser(activity, createOpenFileIntent(f, fileName, document.mime_type, activity),
+                    launchOpenFileIntent(activity, createOpenFileIntent(f, fileName, document.mime_type, activity),
                             parentFragment != null ? parentFragment.getResourceProvider() : null);
                 } catch (Exception e) {
                     AlertDialog.Builder builder = new AlertDialog.Builder(activity);
@@ -4450,14 +4451,24 @@ public class AndroidUtilities {
         return intent;
     }
 
-    private static void openFileWithChooser(Activity activity, Intent intent, Theme.ResourcesProvider resourcesProvider) {
-        Intent chooser = Intent.createChooser(intent, getString(R.string.OpenInExternalApp));
-        chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    private static void launchOpenFileIntent(Activity activity, Intent intent, Theme.ResourcesProvider resourcesProvider) {
+        final boolean apk = APK_MIME_TYPE.equals(intent.getType());
         try {
-            activity.startActivityForResult(chooser, 500);
-        } catch (ActivityNotFoundException e) {
+            if (apk) {
+                // Keep Freezgram as the initiating source. Package Installer owns the
+                // per-source Settings round trip on Android O+ and the install confirmation.
+                intent.setClipData(ClipData.newRawUri("APK", intent.getData()));
+                activity.startActivityForResult(intent, 500);
+            } else {
+                Intent chooser = Intent.createChooser(intent, getString(R.string.OpenInExternalApp));
+                chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                activity.startActivityForResult(chooser, 500);
+            }
+        } catch (ActivityNotFoundException | SecurityException e) {
+            FileLog.e(e);
             new AlertDialog.Builder(activity, resourcesProvider)
-                    .setMessage(LocaleController.formatString(R.string.NoHandleAppInstalled, intent.getType()))
+                    .setMessage(apk && e instanceof SecurityException ? getString(R.string.ApkRestricted) :
+                            LocaleController.formatString(R.string.NoHandleAppInstalled, intent.getType()))
                     .setPositiveButton(getString(R.string.OK), null)
                     .show();
         }
@@ -4479,7 +4490,7 @@ public class AndroidUtilities {
                     return true;
                 }
             }
-            openFileWithChooser(activity, createOpenFileIntent(f, fileName, mimeType, activity), resourcesProvider);
+            launchOpenFileIntent(activity, createOpenFileIntent(f, fileName, mimeType, activity), resourcesProvider);
             return true;
         }
         return false;
@@ -4611,7 +4622,7 @@ public class AndroidUtilities {
                 TLRPC.Document document = (TLRPC.Document) media;
                 documentMimeType = document.mime_type;
             }
-            openFileWithChooser(activity, createOpenFileIntent(f, fileName, documentMimeType, activity), null);
+            launchOpenFileIntent(activity, createOpenFileIntent(f, fileName, documentMimeType, activity), null);
             return true;
         } else {
             return false;

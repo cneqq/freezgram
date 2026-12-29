@@ -4961,8 +4961,17 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         return false;
     }
 
+    private boolean destroyed;
+
     public void onDestroy() {
+        if (destroyed) {
+            return;
+        }
+        destroyed = true;
         observersGroup.removeAllObservers();
+        if (savedMessagesContainer != null) {
+            savedMessagesContainer.destroy();
+        }
 
         if (storiesAdapter != null && storiesAdapter.storiesList != null) {
             storiesAdapter.destroy();
@@ -6073,6 +6082,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
+        if (destroyed) return;
         if (id == NotificationCenter.mediaDidLoad) {
             long uid = (Long) args[0];
             int guid = (Integer) args[3];

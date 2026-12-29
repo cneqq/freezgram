@@ -142,10 +142,12 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
         }
         sharedMediaPreloader.onDestroy(this);
         sharedMediaPreloader.removeDelegate(this);
+        destroyMediaLayout();
     }
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
+        if (isFinished) return;
         if (id == NotificationCenter.userInfoDidLoad) {
             long uid = (long) args[0];
             if (uid == dialogId) {
@@ -166,8 +168,16 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
         return type == TYPE_STORIES || type == TYPE_ARCHIVED_CHANNEL_STORIES;
     }
 
+    private void destroyMediaLayout() {
+        // The layout can still be queried or drawn by the outgoing navigation transition.
+        if (sharedMediaLayout != null) {
+            sharedMediaLayout.onDestroy();
+        }
+    }
+
     @Override
     public View createView(Context context) {
+        destroyMediaLayout();
         setHasOwnBackground(true);
         simpleActionBar.setBackButtonDrawable(new BackDrawable(false));
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
@@ -224,7 +234,8 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
         frameLayout.addView(navigationBarFadeView, storiesTabsView != null ? frameLayout.indexOfChild(storiesTabsView) : frameLayout.getChildCount(), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.BOTTOM));
 
         glass.setViews(frameLayout, simpleActionBar, getResourceProvider());
-        glass.setCapture((canvas, position) -> sharedMediaLayout.capturePages(canvas, position, frameLayout));
+        final SharedMediaLayout captureLayout = sharedMediaLayout;
+        glass.setCapture((canvas, position) -> captureLayout.capturePages(canvas, position, frameLayout));
         sharedMediaLayout.setPagesGlassEngine(glassEngine);
         simpleActionBar.setBackground(null);
 

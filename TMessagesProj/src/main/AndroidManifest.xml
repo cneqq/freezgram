@@ -3,9 +3,8 @@
           xmlns:tools="http://schemas.android.com/tools"
     android:installLocation="auto">
 
-    <!-- Prevent dependencies from restoring permission to install APKs. -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"
-        tools:node="remove" />
+    <!-- Only for a user-opened APK attachment. The system installer owns consent. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <supports-screens android:anyDensity="true"
                       android:largeScreens="true"

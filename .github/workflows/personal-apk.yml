@@ -297,8 +297,13 @@ jobs:
               for expected in expected_abis:
                   if f'lib/{expected}/libtmessages.49.so' not in names:
                       raise SystemExit('Native Telegram/wallet library is missing for ' + expected)
-                  if f'lib/{expected}/libhardwareBufferJNI.so' not in names:
-                      raise SystemExit('Media3 hardware-buffer library is missing for ' + expected)
+                  # Media3 effect-ndk is only an androidTest dependency at the pinned revision.
+                  # The production widget engine, however, requires its own isolated native library.
+                  if f'lib/{expected}/libtwidget.so' not in names:
+                      raise SystemExit('Native Telegram widget engine is missing for ' + expected)
+                  # If the optional Media3 NDK module is packaged, require it for every target ABI.
+                  if any(name.endswith('/libhardwareBufferJNI.so') for name in names) and f'lib/{expected}/libhardwareBufferJNI.so' not in names:
+                      raise SystemExit('Media3 hardware-buffer library has incomplete ABI coverage: ' + expected)
               packaged_abis = {name.split('/')[1] for name in names if name.startswith('lib/') and name.endswith('.so')}
               if packaged_abis != expected_abis:
                   raise SystemExit('Unexpected native ABI set: ' + repr(packaged_abis))

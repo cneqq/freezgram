@@ -126,6 +126,22 @@ public class MessagePreviewView extends FrameLayout {
         FrameLayout changeSizeBtnContainer;
         ToggleButton changeSizeBtn;
         ToggleButton videoChangeSizeBtn;
+        ActionBarMenuSubItem sendWebpageMediaView;
+
+        private void updateWebpageMediaAction() {
+            if (sendWebpageMediaView == null) {
+                return;
+            }
+            final TLGen_WebPage webpage = messagePreviewParams.webpage;
+            final boolean hasDocument = webpage != null && webpage.document instanceof TLRPC.TL_document;
+            final boolean hasPhoto = webpage != null && webpage.photo instanceof TLRPC.TL_photo;
+            sendWebpageMediaView.setVisibility(hasDocument || hasPhoto ? View.VISIBLE : View.GONE);
+            if (hasDocument || hasPhoto) {
+                sendWebpageMediaView.setTextAndIcon(LocaleController.getString(hasDocument
+                        ? messagePreviewParams.isVideo ? R.string.PreviewSendVideo : R.string.PreviewSendFile
+                        : R.string.PreviewSendPhoto), R.drawable.msg_send);
+            }
+        }
         boolean shownBackMenu;
         int menuBack;
         ChatMessageSharedResources sharedResources;
@@ -1155,17 +1171,32 @@ public class MessagePreviewView extends FrameLayout {
                 applyChanges.setOnClickListener(v -> dismiss(true));
                 menu.addView(applyChanges, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
 
-                ActionBarMenuSubItem sendMessagesView = new ActionBarMenuSubItem(context, false, false, resourcesProvider);
-                sendMessagesView.setTextAndIcon(LocaleController.getString(messagePreviewParams.webpage.document != null ? messagePreviewParams.isVideo ? R.string.PreviewSendVideo : R.string.PreviewSendFile : R.string.PreviewSendPhoto), R.drawable.msg_send);
-                if (messagePreviewParams.webpage.document != null || messagePreviewParams.webpage.photo != null) {
-                    menu.addView(sendMessagesView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
-                }
-                sendMessagesView.setOnClickListener(v -> {
+                sendWebpageMediaView = new ActionBarMenuSubItem(context, false, false, resourcesProvider);
+                menu.addView(sendWebpageMediaView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+                updateWebpageMediaAction();
+                sendWebpageMediaView.setOnClickListener(v -> {
+                    final TLGen_WebPage selectedWebpage = messagePreviewParams.webpage;
+                    if (selectedWebpage == null || !(selectedWebpage.document instanceof TLRPC.TL_document
+                            || selectedWebpage.photo instanceof TLRPC.TL_photo)) {
+                        return;
+                    }
+                    final Object selectedMedia = selectedWebpage.document instanceof TLRPC.TL_document
+                            ? selectedWebpage.document : selectedWebpage.photo;
                     if (chatActivity.isInScheduleMode()) {
+                        if (chatActivity.getParentActivity() == null) {
+                            return;
+                        }
                         AlertsCreator.createScheduleDatePickerDialog(
                                 chatActivity.getParentActivity(),
                                 chatActivity.getDialogId(),
-                                (notify, scheduleDate, scheduleRepeatPeriod) -> MessagePreviewView.this.sendWebpageMedia(notify, scheduleDate));
+                                (notify, scheduleDate, scheduleRepeatPeriod) -> {
+                                    // Changing the preview while the date picker is open must not send a different attachment.
+                                    if (messagePreviewParams.webpage == selectedWebpage
+                                            && selectedMedia == (selectedWebpage.document instanceof TLRPC.TL_document
+                                                    ? selectedWebpage.document : selectedWebpage.photo)) {
+                                        MessagePreviewView.this.sendWebpageMedia(notify, scheduleDate);
+                                    }
+                                });
                     } else {
                         sendWebpageMedia(true, 0);
                     }
@@ -2380,6 +2411,7 @@ public class MessagePreviewView extends FrameLayout {
                 page.changeSizeBtn.setState(messagePreviewParams.webpageSmall, true);
                 page.videoChangeSizeBtn.setState(messagePreviewParams.webpageSmall, true);
                 page.changePositionBtn.setState(!messagePreviewParams.webpageTop, true);
+                page.updateWebpageMediaAction();
                 page.updateMessages();
             }
         }

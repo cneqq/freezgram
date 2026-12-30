@@ -9,10 +9,16 @@ import org.telegram.tgnet.TLObject;
 public class ErrorDatabase {
 
     public static String getMethodName(TLObject method) {
-        var name = method.toString();
-        var start = name.indexOf("$") + 4;
-        var end = name.indexOf("@");
-        return name.substring(start, end).replace("_", ".");
+        // Since layer 239 TLMethod exposes its canonical schema name directly.
+        // Object.toString() no longer contains a nested Java class name.
+        if (method == null) {
+            return "unknown RPC";
+        }
+        String name = method.getName();
+        if (name.startsWith("TL_")) {
+            return name.substring(3).replace('_', '.');
+        }
+        return name;
     }
 
     public static void showErrorToast(TLObject method, String text) {

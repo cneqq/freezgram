@@ -961,7 +961,7 @@ class ChatMessageLinkPreview {
                                 if (cell.drawPhotoImage && cell.photoImage.isInsideImage(x, y)) {
                                     cell.delegate.didPressImage(cell, cell.lastTouchX, cell.lastTouchY, false);
                                 } else {
-                                    if (webPage.type.equals("document") && !TextUtils.isEmpty(MessageHelper.getPathToMessage(cell.currentMessageObject))) {
+                                    if ("document".equals(webPage.type) && !TextUtils.isEmpty(MessageHelper.getPathToMessage(cell.currentMessageObject))) {
                                         cell.delegate.didPressImage(cell, cell.lastTouchX, cell.lastTouchY, false); // Open the locally downloaded document instead of opening the browser to download it again
                                     } else {
                                         cell.delegate.didPressWebPage(cell, webPage, webPage.url, MessageObject.getMedia(cell.currentMessageObject.messageOwner).safe);

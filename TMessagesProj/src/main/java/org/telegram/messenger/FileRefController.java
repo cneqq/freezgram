@@ -657,6 +657,11 @@ public class FileRefController extends BaseController {
             } else if ("update".equals(string)) {
                 // Never re-fetch old app-update documents from the developer's channel.
                 onRequestComplete(locationKey, parentKey, null, null, true, false);
+            } else if ("speech_model".equals(string)) {
+                // [DICTATION] a speech model (or the VAD) from messages.getTranscriptionModels: the list again, fresh references
+                TLMethod_messages_getTranscriptionModels req = new TLMethod_messages_getTranscriptionModels();
+                req.version = org.telegram.ui.Dictation.DictationAsr.version();
+                getConnectionsManager().sendRequest(req, (response, error) -> onRequestComplete(locationKey, parentKey, response, error, true, false));
             } else if (string.startsWith("avatar_")) {
                 long id = Utilities.parseLong(string);
                 if (id > 0) {

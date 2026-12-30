@@ -13136,12 +13136,20 @@ public class ChatActivity extends BaseFragment implements
 
             @Override
             protected void sendWebpageMedia(boolean notify, int scheduleDate) {
+                if (messagePreviewParams == null || chatActivityEnterView == null) {
+                    return;
+                }
+                final TLGen_WebPage webpage = messagePreviewParams.webpage;
+                if (webpage == null || !(webpage.document instanceof TLRPC.TL_document
+                        || webpage.photo instanceof TLRPC.TL_photo)) {
+                    return;
+                }
                 if (checkSlowModeAlert()) {
                     SendMessagesHelper.SendMessageParams params;
-                    if (messagePreviewParams.webpage.document != null) {
-                        params = SendMessagesHelper.SendMessageParams.of((TLRPC.TL_document) messagePreviewParams.webpage.document, null, null, dialog_id, replyingMessageObject, getThreadMessage(), null, null, null, null, notify, scheduleDate, 0, 0, messagePreviewParams.webpage, null, false);
+                    if (webpage.document instanceof TLRPC.TL_document) {
+                        params = SendMessagesHelper.SendMessageParams.of((TLRPC.TL_document) webpage.document, null, null, dialog_id, replyingMessageObject, getThreadMessage(), null, null, null, null, notify, scheduleDate, 0, 0, webpage, null, false);
                     } else {
-                        params = SendMessagesHelper.SendMessageParams.of((TLRPC.TL_photo) messagePreviewParams.webpage.photo, null, dialog_id, replyingMessageObject, getThreadMessage(), null, null, null, null, notify, scheduleDate, 0, 0, messagePreviewParams.webpage, false);
+                        params = SendMessagesHelper.SendMessageParams.of((TLRPC.TL_photo) webpage.photo, null, dialog_id, replyingMessageObject, getThreadMessage(), null, null, null, null, notify, scheduleDate, 0, 0, webpage, false);
                     }
                     params.quick_reply_shortcut = quickReplyShortcut;
                     params.quick_reply_shortcut_id = getQuickReplyId();

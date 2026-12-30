@@ -7643,6 +7643,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         return true;
     }
 
+    private boolean isCurrentDialogListPage(ViewPage page) {
+        return hasDialogListView() && page != null && page.getParent() == fragmentView;
+    }
+
     private void updateFilterTabs(boolean force, boolean animated) {
         if (!hasDialogListView() || filterTabsView == null || inPreviewMode || searchIsShowed || (rightSlidingDialogContainer != null && rightSlidingDialogContainer.hasFragment())) {
             return;
@@ -11695,7 +11699,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void reloadViewPageDialogs(ViewPage viewPage, boolean newMessage) {
-        if (viewPage.getVisibility() != View.VISIBLE) {
+        if (!isCurrentDialogListPage(viewPage) || viewPage.getVisibility() != View.VISIBLE) {
             return;
         }
         int oldItemCount = viewPage.dialogsAdapter.getCurrentCount();
@@ -11749,6 +11753,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 if (slowedReloadAfterDialogClick && isUnread) {
                     // in unread tab dialogs reload too instantly removes dialog from folder after clicking on it
                     AndroidUtilities.runOnUIThread(() -> {
+                        if (!isCurrentDialogListPage(viewPage)) return;
                         reloadViewPageDialogs(viewPage, args.length > 0);
                         if (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE) {
                             filterTabsView.checkTabsCounter();
@@ -12515,7 +12520,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void updateVisibleRows(int mask, boolean animated) {
-        if ((dialogsListFrozen && (mask & MessagesController.UPDATE_MASK_REORDER) == 0) || isPaused) {
+        if (!hasDialogListView() || (dialogsListFrozen && (mask & MessagesController.UPDATE_MASK_REORDER) == 0) || isPaused) {
             return;
         }
         for (int c = 0; c < 3; c++) {

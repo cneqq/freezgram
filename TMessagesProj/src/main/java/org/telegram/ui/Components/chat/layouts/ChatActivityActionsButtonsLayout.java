@@ -128,13 +128,13 @@ public class ChatActivityActionsButtonsLayout extends LinearLayout {
             return;
         }
         holder.textView.setText(text);
-        holder.textView.setTextColor(Theme.getColor(Theme.key_glass_defaultText, resourcesProvider));
         Drawable image = null;
         if (iconRes != 0) {
             image = getContext().getResources().getDrawable(iconRes).mutate();
-            image.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider), PorterDuff.Mode.MULTIPLY));
         }
+        holder.icon = image;
         holder.textView.setCompoundDrawablesWithIntrinsicBounds(iconLeft ? image : null, null, iconLeft ? null : image, null);
+        applyColors(holder);
     }
 
 
@@ -163,11 +163,16 @@ public class ChatActivityActionsButtonsLayout extends LinearLayout {
 
     /** Plain: label and icon in the primary text colour; bubbles keep the glass text and icon keys. */
     private void applyColors(ButtonHolder button) {
+        if (button == null || button.textView == null) {
+            return;
+        }
         final boolean primary = Theme.isCompactMode(resourcesProvider);
         final int text = Theme.getColor(primary ? Theme.key_windowBackgroundWhiteBlackText : Theme.key_glass_defaultText, resourcesProvider);
         final int icon = Theme.getColor(primary ? Theme.key_windowBackgroundWhiteBlackText : Theme.key_glass_defaultIcon, resourcesProvider);
         button.textView.setTextColor(text);
-        button.icon.setColorFilter(new PorterDuffColorFilter(icon, PorterDuff.Mode.MULTIPLY));
+        if (button.icon != null) {
+            button.icon.setColorFilter(new PorterDuffColorFilter(icon, PorterDuff.Mode.MULTIPLY));
+        }
     }
 
     @Override

@@ -12591,7 +12591,10 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void processDialogsUpdateRead(final LongSparseIntArray dialogsToUpdate, LongSparseIntArray dialogsMentionsToUpdate) {
-        AndroidUtilities.runOnUIThread(() -> {
+        AndroidUtilities.runOnUIThread(() -> processDialogsUpdateReadNow(dialogsToUpdate, dialogsMentionsToUpdate, 0));
+    }
+
+    private void processDialogsUpdateReadNow(final LongSparseIntArray dialogsToUpdate, LongSparseIntArray dialogsMentionsToUpdate, long localOwner) {
             boolean filterDialogsChanged = false;
             if (dialogsToUpdate != null) {
                 for (int a = 0; a < dialogsToUpdate.size(); a++) {
@@ -12665,9 +12668,8 @@ public class MessagesController extends BaseController implements NotificationCe
             }
             getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, UPDATE_MASK_READ_DIALOG_MESSAGE);
             if (dialogsToUpdate != null) {
-                getNotificationsController().processDialogsUpdateRead(dialogsToUpdate);
+                getNotificationsController().processDialogsUpdateRead(dialogsToUpdate, localOwner);
             }
-        });
     }
 
     protected void checkLastDialogMessage(TLGen_Dialog dialog, TLGen_InputPeer peer, long taskId) {
@@ -13431,6 +13433,59 @@ public class MessagesController extends BaseController implements NotificationCe
                 readTasksMap.remove(dialogId);
             }
         });
+    }
+
+    /** Explicit local-only folder action. The scope and real read bounds are captured on click. */
+    public void markDialogsAsReadLocally(ArrayList<TLGen_Dialog> dialogs) {
+        if (!NekoConfig.isGhostModeActive() || dialogs == null) return;
+        final ArrayList<MessagesStorage.LocalReadDialog> targets = new ArrayList<>();
+        final HashSet<Long> seen = new HashSet<>();
+        for (TLGen_Dialog dialog : dialogs) {
+            if (dialog == null || dialog instanceof TLGen_Dialog_dialogFolder || dialog instanceof TLGen_Dialog_dialogCommunity
+                    || DialogObject.isFolderDialogId(dialog.id) || !seen.add(dialog.id)) continue;
+            targets.add(new MessagesStorage.LocalReadDialog(dialog.id, dialog.top_message, dialog.last_message_date));
+        }
+        getMessagesStorage().readDialogsLocally(targets);
+    }
+
+    /** The database is authoritative; never lower a newer dialog/read state that arrived meanwhile. */
+    void applyLocalDialogReads(ArrayList<MessagesStorage.LocalReadDialog> completed, long owner) {
+        if (owner == 0 || owner != getUserConfig().getClientUserId()) return;
+        final LongSparseIntArray counts = new LongSparseIntArray(), mentions = new LongSparseIntArray();
+        boolean manualChanged = false;
+        for (MessagesStorage.LocalReadDialog read : completed) {
+            final long did = read.did;
+            final boolean encrypted = DialogObject.isEncryptedDialog(did);
+            final TLGen_Dialog dialog = dialogs_dict.get(did);
+            final boolean newer = dialog != null && (encrypted
+                    ? dialog.last_message_date > read.observedDate || dialog.top_message < read.observedTop
+                    : dialog.top_message > read.observedTop);
+            if (read.hasCutoff()) {
+                if (encrypted) {
+                    getNotificationsController().processReadMessages(null, did, read.date, 0, false, owner);
+                } else {
+                    Integer known = dialogs_read_inbox_max.get(did);
+                    dialogs_read_inbox_max.put(did, Math.max(known == null ? 0 : known, read.inboxMax));
+                    if (dialog != null) dialog.read_inbox_max_id = Math.max(dialog.read_inbox_max_id, read.inboxMax);
+                    getNotificationsController().processReadMessages(null, did, 0, read.maxId, false, owner);
+                }
+            }
+            if (dialog != null && dialog.unread_mark) {
+                dialog.unread_mark = false;
+                if (dialog.unread_count == 0 && !isDialogMuted(did, 0)) unreadUnmutedDialogs = Math.max(0, unreadUnmutedDialogs - 1);
+                manualChanged = true;
+            }
+            // A newer UI update must not be overwritten by an older database snapshot.
+            if (!newer) {
+                counts.put(did, read.unread);
+                mentions.put(did, read.mentions);
+            }
+        }
+        processDialogsUpdateReadNow(counts, mentions, owner);
+        if (manualChanged) {
+            sortDialogs(null);
+            getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+        }
     }
 
     public void markMentionsAsRead(long dialogId, long topicId) {

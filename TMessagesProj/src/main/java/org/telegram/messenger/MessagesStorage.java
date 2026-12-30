@@ -3171,6 +3171,166 @@ public class MessagesStorage extends BaseController {
         public int lastMid;
         public int date;
         public int unreadCount;
+        public boolean markedUnread;
+    }
+
+    /** A local-read snapshot uses real message IDs (never MAX_VALUE). */
+    static final class LocalReadDialog {
+        final long did;
+        int maxId;
+        final int date;
+        int unread, mentions, observedTop, observedDate, inboxMax;
+
+        LocalReadDialog(long did, int maxId, int date) {
+            this.did = did;
+            this.maxId = maxId;
+            this.date = date;
+        }
+
+        boolean hasCutoff() {
+            if (DialogObject.isEncryptedDialog(did)) {
+                return maxId < 0 && maxId != Integer.MIN_VALUE && date > 0;
+            }
+            return maxId > 0 && maxId != Integer.MAX_VALUE;
+        }
+    }
+
+    public void readAllDialogsLocally(int folderId) {
+        if (!NekoConfig.isGhostModeActive() || folderId < 0) return;
+        enqueueLocalRead(null, folderId);
+    }
+
+    void readDialogsLocally(ArrayList<LocalReadDialog> dialogs) {
+        if (!NekoConfig.isGhostModeActive() || dialogs.isEmpty()) return;
+        enqueueLocalRead(new ArrayList<>(dialogs), 0);
+    }
+
+    private void enqueueLocalRead(ArrayList<LocalReadDialog> selected, int folderId) {
+        final long owner = getUserConfig().getClientUserId();
+        if (owner == 0) return;
+        storageQueue.postRunnable(() -> {
+            // A later Ghost toggle never turns this queued operation into a server read.
+            // A logout/relogin of this account slot invalidates the batch.
+            if (owner != getUserConfig().getClientUserId() || database == null) return;
+            final ArrayList<LocalReadDialog> targets = new ArrayList<>();
+            SQLiteCursor cursor = null;
+            try {
+                if (selected == null) {
+                    final String scope = "d.folder_id = " + folderId + " AND ";
+                    cursor = database.queryFinalized("SELECT d.did,d.last_mid,d.date FROM dialogs d WHERE " + scope
+                            + "(d.unread_count > 0 OR d.unread_count_i > 0 OR (d.flags & 1) != 0 OR EXISTS "
+                            + "(SELECT 1 FROM topics t WHERE t.did=d.did AND (t.unread_count>0 OR t.unread_mentions>0)))");
+                    while (cursor.next()) {
+                        targets.add(new LocalReadDialog(cursor.longValue(0), cursor.intValue(1), cursor.intValue(2)));
+                    }
+                    cursor.dispose();
+                    cursor = null;
+                } else {
+                    targets.addAll(selected);
+                }
+
+                final ArrayList<LocalReadDialog> completed = new ArrayList<>();
+                for (LocalReadDialog target : targets) {
+                    if (target.did == 0 || DialogObject.isFolderDialogId(target.did) || owner != getUserConfig().getClientUserId()) continue;
+                    if (target.did < 0 && ChatObject.isCommunity(getChat(-target.did))) continue;
+
+                    // Only mutate rows belonging to this account and an actually selected dialog.
+                    cursor = database.queryFinalized("SELECT last_mid FROM dialogs WHERE did = ?", target.did);
+                    final boolean exists = cursor.next();
+                    cursor.dispose();
+                    cursor = null;
+                    if (!exists) continue;
+                    if (!DialogObject.isEncryptedDialog(target.did) && target.maxId < 0 && target.date > 0) {
+                        // A pending outgoing top has a negative ID. Use only a real, already cached message
+                        // at or before the captured date; never invent a future/maximum read ID.
+                        cursor = database.queryFinalized("SELECT max(mid) FROM messages_v2 WHERE uid = ? AND mid > 0 AND date <= ?", target.did, target.date);
+                        if (cursor.next()) target.maxId = cursor.intValue(0);
+                        cursor.dispose();
+                        cursor = null;
+                    }
+
+                    if (target.hasCutoff()) {
+                        processPendingReadInternal(target.did, target.maxId, target.maxId, 0, 0, true);
+                        if (!DialogObject.isEncryptedDialog(target.did)) {
+                            if (target.did != owner) {
+                                clearLocalMentionsThrough(target.did, target.maxId);
+                            }
+                            // The chosen dialog's actual topic IDs and bounded snapshot tops.
+                            cursor = database.queryFinalized("SELECT topic_id,top_message FROM topics WHERE did = ? AND (unread_count > 0 OR unread_mentions > 0)", target.did);
+                            final LongSparseIntArray topicTops = new LongSparseIntArray();
+                            while (cursor.next()) {
+                                final long topicId = cursor.longValue(0);
+                                final int top = cursor.intValue(1);
+                                if (topicId != 0 && top > 0) topicTops.put(topicId, top);
+                            }
+                            cursor.dispose();
+                            cursor = null;
+                            for (int i = 0; i < topicTops.size(); i++) {
+                                final long topicId = topicTops.keyAt(i);
+                                final int top = topicTops.valueAt(i);
+                                final int cutoff = Math.min(top, target.maxId);
+                                updateRepliesMaxReadIdInternal(target.did, topicId, cutoff, cutoff >= top ? 0 : -1, owner);
+                            }
+                        }
+                    }
+
+                    // Clear only the local manual unread bit, never flags describing other features.
+                    database.executeFast("UPDATE dialogs SET flags = flags & ~1 WHERE did = " + target.did).stepThis().dispose();
+                    cursor = database.queryFinalized("SELECT unread_count,unread_count_i,last_mid,date,inbox_max FROM dialogs WHERE did = ?", target.did);
+                    if (cursor.next()) {
+                        target.unread = cursor.intValue(0);
+                        target.mentions = cursor.intValue(1);
+                        target.observedTop = cursor.intValue(2);
+                        target.observedDate = cursor.intValue(3);
+                        target.inboxMax = cursor.intValue(4);
+                        completed.add(target);
+                    }
+                    cursor.dispose();
+                    cursor = null;
+                }
+                if (!completed.isEmpty()) scheduleUnreadCounterRecount();
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (owner == getUserConfig().getClientUserId()) getMessagesController().applyLocalDialogReads(completed, owner);
+                });
+            } catch (Exception e) {
+                checkSQLException(e);
+                scheduleUnreadCounterRecount();
+            } finally {
+                if (cursor != null) cursor.dispose();
+            }
+        });
+    }
+
+    /** Same mention read_state bit as resetMentionsCount, but limited to the captured message cutoff. */
+    private void clearLocalMentionsThrough(long did, int cutoff) throws Exception {
+        database.executeFast(String.format(Locale.US, "UPDATE messages_v2 SET read_state = read_state | 2 WHERE uid = %d AND mid <= %d AND mention = 1 AND read_state IN(0,1)", did, cutoff)).stepThis().dispose();
+        SQLiteCursor cursor = null;
+        try {
+            int changed = 0;
+            cursor = database.queryFinalized("SELECT changes()");
+            if (cursor.next()) changed = cursor.intValue(0);
+            cursor.dispose();
+            cursor = null;
+            int unread = 0;
+            int top = 0;
+            cursor = database.queryFinalized("SELECT unread_count_i,last_mid FROM dialogs WHERE did = ?", did);
+            if (cursor.next()) {
+                unread = cursor.intValue(0);
+                top = cursor.intValue(1);
+            }
+            cursor.dispose();
+            cursor = null;
+            int remaining = Math.max(0, unread - changed);
+            if (top > 0 && cutoff >= top) remaining = 0;
+            // Keep a newly arrived mention above the captured cutoff even if a cached dialog count lags.
+            cursor = database.queryFinalized("SELECT count(mid) FROM messages_v2 WHERE uid = ? AND mid > ? AND mention = 1 AND read_state IN(0,1)", did, cutoff);
+            if (cursor.next()) remaining = Math.max(remaining, cursor.intValue(0));
+            cursor.dispose();
+            cursor = null;
+            database.executeFast(String.format(Locale.US, "UPDATE dialogs SET unread_count_i = %d WHERE did = %d", remaining, did)).stepThis().dispose();
+        } finally {
+            if (cursor != null) cursor.dispose();
+        }
     }
 
     public void readAllDialogs(int folderId) {
@@ -3182,7 +3342,12 @@ public class MessagesStorage extends BaseController {
                 ArrayList<Integer> encryptedChatIds = new ArrayList<>();
 
                 LongSparseArray<ReadDialog> dialogs = new LongSparseArray<>();
-                if (folderId >= 0) {
+                if (folderId == 1) {
+                    // The archive menu offers both read variants for unread, mentions, manual marks and topics.
+                    cursor = database.queryFinalized("SELECT d.did,d.last_mid,d.unread_count,d.date,d.flags FROM dialogs d WHERE d.folder_id = 1 AND "
+                            + "(d.unread_count > 0 OR d.unread_count_i > 0 OR (d.flags & 1) != 0 OR EXISTS "
+                            + "(SELECT 1 FROM topics t WHERE t.did=d.did AND (t.unread_count>0 OR t.unread_mentions>0)))");
+                } else if (folderId >= 0) {
                     cursor = database.queryFinalized(String.format(Locale.US, "SELECT did, last_mid, unread_count, date FROM dialogs WHERE unread_count > 0 AND folder_id = %1$d", folderId));
                 } else {
                     cursor = database.queryFinalized("SELECT did, last_mid, unread_count, date FROM dialogs WHERE unread_count > 0");
@@ -3196,6 +3361,7 @@ public class MessagesStorage extends BaseController {
                     dialog.lastMid = cursor.intValue(1);
                     dialog.unreadCount = cursor.intValue(2);
                     dialog.date = cursor.intValue(3);
+                    dialog.markedUnread = folderId == 1 && (cursor.intValue(4) & 1) != 0;
 
                     dialogs.put(did, dialog);
                     if (!DialogObject.isEncryptedDialog(did)) {
@@ -3237,8 +3403,17 @@ public class MessagesStorage extends BaseController {
                     for (int a = 0; a < dialogs.size(); a++) {
                         long did = dialogs.keyAt(a);
                         ReadDialog dialog = dialogs.valueAt(a);
+                        if (folderId == 1 && getMessagesController().isCommunity(did)) continue;
                         if (getMessagesController().isForum(did) || isForum(did, FORUM_TYPE_BOT) || getMessagesController().isMonoForumWithManageRights(did)) {
                             getMessagesController().markAllTopicsAsRead(did);
+                        }
+                        if (folderId == 1) {
+                            // Match the normal folder menu: mark mentions through its existing server-read API.
+                            getMessagesController().markMentionsAsRead(did, 0);
+                            if (dialog.markedUnread && getMessagesController().dialogs_dict.get(did) == null
+                                    && (DialogObject.isEncryptedDialog(did) ? dialog.lastMid < 0 && dialog.date > 0 : dialog.lastMid > 0)) {
+                                setDialogUnread(did, false);
+                            }
                         }
                         getMessagesController().markDialogAsRead(did, dialog.lastMid, dialog.lastMid, dialog.date, false, 0, dialog.unreadCount, true, 0);
                     }
@@ -9425,8 +9600,11 @@ public class MessagesStorage extends BaseController {
 
 
     public void processPendingRead(long dialogId, int maxPositiveId, int maxNegativeId, int scheduledCount) {
-        int maxDate = lastSavedDate;
-        storageQueue.postRunnable(() -> {
+        final int maxDate = lastSavedDate;
+        storageQueue.postRunnable(() -> processPendingReadInternal(dialogId, maxPositiveId, maxNegativeId, scheduledCount, maxDate, false));
+    }
+
+    private void processPendingReadInternal(long dialogId, int maxPositiveId, int maxNegativeId, int scheduledCount, int maxDate, boolean localOnly) {
             SQLiteCursor cursor = null;
             SQLitePreparedStatement state = null;
             try {
@@ -9474,16 +9652,19 @@ public class MessagesStorage extends BaseController {
                     state.bindInteger(2, currentMaxId);
                     state.step();
                     state.dispose();
-
-                    state = database.executeFast("DELETE FROM unread_push_messages WHERE uid = ? AND date <= ?");
-                    state.requery();
-                    state.bindLong(1, dialogId);
-                    state.bindInteger(2, maxDate);
-                    state.step();
-                    state.dispose();
                     state = null;
+
+                    if (!localOnly) {
+                        state = database.executeFast("DELETE FROM unread_push_messages WHERE uid = ? AND date <= ?");
+                        state.requery();
+                        state.bindLong(1, dialogId);
+                        state.bindInteger(2, maxDate);
+                        state.step();
+                        state.dispose();
+                        state = null;
+                    }
                 } else {
-                    currentMaxId = maxNegativeId;
+                    currentMaxId = localOnly && currentMaxId < 0 ? Math.min(currentMaxId, maxNegativeId) : maxNegativeId;
 
                     state = database.executeFast("UPDATE messages_v2" + unreadIndexedBy + " SET read_state = read_state | 1 WHERE uid = ? AND mid >= ? AND read_state IN(0,2) AND out = 0");
                     state.requery();
@@ -9506,6 +9687,14 @@ public class MessagesStorage extends BaseController {
                     }
                 }
 
+                if (localOnly) {
+                    final String future = DialogObject.isEncryptedDialog(dialogId) ? "mid < ?" : "mid > ?";
+                    cursor = database.queryFinalized("SELECT count(mid) FROM messages_v2 WHERE uid = ? AND " + future + " AND read_state IN(0,2) AND out = 0", dialogId, currentMaxId);
+                    if (cursor.next()) unreadCount = Math.max(unreadCount, cursor.intValue(0));
+                    cursor.dispose();
+                    cursor = null;
+                }
+
                 state = database.executeFast("UPDATE dialogs SET unread_count = ?, inbox_max = ? WHERE did = ?");
                 state.requery();
                 state.bindInteger(1, unreadCount);
@@ -9517,12 +9706,12 @@ public class MessagesStorage extends BaseController {
 
                 database.commitTransaction();
 
-                if (isForum(dialogId, FORUM_TYPE_DIRECT | FORUM_TYPE_CHAT_TABS | FORUM_TYPE_BOT)) {
+                if (!localOnly && isForum(dialogId, FORUM_TYPE_DIRECT | FORUM_TYPE_CHAT_TABS | FORUM_TYPE_BOT)) {
                     updateTopicsWithReadFromAllInternal(dialogId, oldMaxId, currentMaxId);
                 }
 
                 //TODO topics maybe read all topics when all messages read
-                if (prevUnreadCount != 0 && unreadCount == 0 && !isForum(dialogId, FORUM_TYPE_CHAT | FORUM_TYPE_BOT | FORUM_TYPE_DIRECT)) {
+                if (!localOnly && prevUnreadCount != 0 && unreadCount == 0 && !isForum(dialogId, FORUM_TYPE_CHAT | FORUM_TYPE_BOT | FORUM_TYPE_DIRECT)) {
                     LongSparseIntArray dialogsToUpdate = new LongSparseIntArray();
                     dialogsToUpdate.put(dialogId, unreadCount);
                     updateFiltersReadCounter(dialogsToUpdate, null, true);
@@ -9541,7 +9730,6 @@ public class MessagesStorage extends BaseController {
                     database.commitTransaction();
                 }
             }
-        });
     }
 
     private void updateTopicsWithReadFromAllInternal(long dialogId, long oldMessageId, long newMessageId) {
@@ -12970,6 +13158,10 @@ public class MessagesStorage extends BaseController {
     }
 
     private void updateRepliesMaxReadIdInternal(final long dialogId, long mid, int readMaxId, int unreadCount) {
+        updateRepliesMaxReadIdInternal(dialogId, mid, readMaxId, unreadCount, 0);
+    }
+
+    private void updateRepliesMaxReadIdInternal(final long dialogId, long mid, int readMaxId, int unreadCount, long localOwner) {
         SQLitePreparedStatement state = null;
         SQLiteCursor cursor = null;
         try {
@@ -13067,10 +13259,19 @@ public class MessagesStorage extends BaseController {
                 int finalUnreadCount = unreadCount;
                 int finalUnreadMentionsCount = unreadMentionsCount;
                 AndroidUtilities.runOnUIThread(() -> {
-                    getMessagesController().getTopicsController().updateMaxReadId(-dialogId, mid, readMaxId, finalUnreadCount, finalUnreadMentionsCount);
+                    if (localOwner != 0 && localOwner != getUserConfig().getClientUserId()) return;
+                    final TopicsController topics = getMessagesController().getTopicsController();
+                    final TLRPC.TL_forumTopic current = localOwner != 0 ? topics.findTopic(-dialogId, mid) : null;
+                    if (current != null && current.top_message > readMaxId) {
+                        // Do not overwrite a newer topic update that reached the UI while storage was queued.
+                        topics.updateMaxReadId(-dialogId, mid, Math.max(current.read_inbox_max_id, readMaxId),
+                                Math.max(current.unread_count, finalUnreadCount), Math.max(current.unread_mentions_count, finalUnreadMentionsCount));
+                    } else {
+                        topics.updateMaxReadId(-dialogId, mid, readMaxId, finalUnreadCount, finalUnreadMentionsCount);
+                    }
                 });
 
-                resetForumBadgeIfNeed(dialogId);
+                if (localOwner == 0) resetForumBadgeIfNeed(dialogId);
             }
         } catch (Exception e) {
             checkSQLException(e);

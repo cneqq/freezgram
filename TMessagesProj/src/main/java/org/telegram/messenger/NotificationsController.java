@@ -642,6 +642,10 @@ public class NotificationsController extends BaseController implements Notificat
     }
 
     private void deletePushMessagesFromStorage(ArrayList<MessageObject> messages) {
+        deletePushMessagesFromStorage(messages, 0);
+    }
+
+    private void deletePushMessagesFromStorage(ArrayList<MessageObject> messages, long localOwner) {
         LongSparseArray<ArrayList<Integer>> byDialog = new LongSparseArray<>();
         for (int a = 0, N = messages.size(); a < N; a++) {
             MessageObject messageObject = messages.get(a);
@@ -660,6 +664,7 @@ public class NotificationsController extends BaseController implements Notificat
             return;
         }
         getMessagesStorage().getStorageQueue().postRunnable(() -> {
+            if (localOwner != 0 && localOwner != getUserConfig().getClientUserId()) return;
             for (int a = 0, N = byDialog.size(); a < N; a++) {
                 getMessagesStorage().deletePushMessages(byDialog.keyAt(a), byDialog.valueAt(a));
             }
@@ -987,8 +992,13 @@ public class NotificationsController extends BaseController implements Notificat
     }
 
     public void processReadMessages(LongSparseIntArray inbox, long dialogId, int maxDate, int maxId, boolean isPopup) {
+        processReadMessages(inbox, dialogId, maxDate, maxId, isPopup, 0);
+    }
+
+    void processReadMessages(LongSparseIntArray inbox, long dialogId, int maxDate, int maxId, boolean isPopup, long localOwner) {
         ArrayList<MessageObject> popupArrayRemove = new ArrayList<>(0);
         notificationsQueue.postRunnable(() -> {
+            if (localOwner != 0 && localOwner != getUserConfig().getClientUserId()) return;
             if (inbox != null) {
                 for (int b = 0; b < inbox.size(); b++) {
                     long key = inbox.keyAt(b);
@@ -1003,7 +1013,7 @@ public class NotificationsController extends BaseController implements Notificat
                             long did;
                             if (messageObject.isStoryReactionPush) {
                                 did = messageObject.getDialogId();
-                            } else if (messageObject.messageOwner.peer_id.channel_id != 0) {
+                            } else if (messageObject.messageOwner.peer_id != null && messageObject.messageOwner.peer_id.channel_id != 0) {
                                 did = -messageObject.messageOwner.peer_id.channel_id;
                             } else {
                                 did = 0;
@@ -1026,6 +1036,8 @@ public class NotificationsController extends BaseController implements Notificat
                 for (int a = 0; a < pushMessages.size(); a++) {
                     MessageObject messageObject = pushMessages.get(a);
                     if (messageObject.getDialogId() == dialogId && !messageObject.isStoryReactionPush) {
+                        if (localOwner != 0 && (maxDate == 0 && messageObject.getId() <= 0 ||
+                                maxDate != 0 && messageObject.messageOwner.date <= 0)) continue;
                         boolean remove = false;
                         if (maxDate != 0) {
                             if (messageObject.messageOwner.date <= maxDate) {
@@ -1049,7 +1061,7 @@ public class NotificationsController extends BaseController implements Notificat
                             long did;
                             if (messageObject.isStoryReactionPush) {
                                 did = messageObject.getDialogId();
-                            } else if (messageObject.messageOwner.peer_id.channel_id != 0) {
+                            } else if (messageObject.messageOwner.peer_id != null && messageObject.messageOwner.peer_id.channel_id != 0) {
                                 did = -messageObject.messageOwner.peer_id.channel_id;
                             } else {
                                 did = 0;
@@ -1070,10 +1082,11 @@ public class NotificationsController extends BaseController implements Notificat
                 }
             }
             if (!popupArrayRemove.isEmpty()) {
-                deletePushMessagesFromStorage(popupArrayRemove);
-                delayedPushMessages.clear();
+                deletePushMessagesFromStorage(popupArrayRemove, localOwner);
+                if (localOwner == 0) delayedPushMessages.clear();
                 showOrUpdateNotification(false);
                 AndroidUtilities.runOnUIThread(() -> {
+                    if (localOwner != 0 && localOwner != getUserConfig().getClientUserId()) return;
                     for (int a = 0, size = popupArrayRemove.size(); a < size; a++) {
                         popupMessages.remove(popupArrayRemove.get(a));
                     }
@@ -1551,8 +1564,13 @@ public class NotificationsController extends BaseController implements Notificat
     }
 
     public void processDialogsUpdateRead(LongSparseIntArray dialogsToUpdate) {
+        processDialogsUpdateRead(dialogsToUpdate, 0);
+    }
+
+    void processDialogsUpdateRead(LongSparseIntArray dialogsToUpdate, long localOwner) {
         ArrayList<MessageObject> popupArrayToRemove = new ArrayList<>();
         notificationsQueue.postRunnable(() -> {
+            if (localOwner != 0 && localOwner != getUserConfig().getClientUserId()) return;
             int old_unread_count = total_unread_count;
             SharedPreferences preferences = getAccountInstance().getNotificationsSettings();
             for (int b = 0; b < dialogsToUpdate.size(); b++) {
@@ -1583,7 +1601,7 @@ public class NotificationsController extends BaseController implements Notificat
                     canAddValue = true;
                 }
 
-                if (notifyCheck && !canAddValue) {
+                if (localOwner == 0 && notifyCheck && !canAddValue) {
                     Integer override = pushDialogsOverrideMention.get(dialogId);
                     if (override != null && override != 0) {
                         canAddValue = true;
@@ -1591,6 +1609,19 @@ public class NotificationsController extends BaseController implements Notificat
                     }
                 }
 
+                if (localOwner != 0) {
+                    // processReadMessages removed the bounded old pushes on this same queue.
+                    // Preserve real incoming pushes that arrived after the snapshot (including
+                    // FCM before its dialog row exists), even if the cached DB count is zero.
+                    int remainingPushes = 0;
+                    for (MessageObject message : pushMessages) {
+                        if (message.getDialogId() == dialogId && !message.isReactionPush && !message.isStoryPush
+                                && !message.isStoryReactionPush && !message.isStoryMentionPush && !message.isLiveStoryPush && !message.isOauthPush) {
+                            remainingPushes++;
+                        }
+                    }
+                    newCount = Math.max(newCount, remainingPushes);
+                }
                 if (newCount == 0) {
                     smartNotificationsDialogs.remove(dialogId);
                 }
@@ -1613,7 +1644,7 @@ public class NotificationsController extends BaseController implements Notificat
                 if (newCount == 0) {
                     pushDialogs.remove(dialogId);
                     pushDialogsOverrideMention.remove(dialogId);
-                    for (int a = 0; a < pushMessages.size(); a++) {
+                    for (int a = 0; localOwner == 0 && a < pushMessages.size(); a++) {
                         MessageObject messageObject = pushMessages.get(a);
                         if (messageObject.getDialogId() == dialogId && !messageObject.isStoryReactionPush) {
                             if (isPersonalMessage(messageObject)) {
@@ -1651,6 +1682,7 @@ public class NotificationsController extends BaseController implements Notificat
             }
             if (!popupArrayToRemove.isEmpty()) {
                 AndroidUtilities.runOnUIThread(() -> {
+                    if (localOwner != 0 && localOwner != getUserConfig().getClientUserId()) return;
                     for (int a = 0, size = popupArrayToRemove.size(); a < size; a++) {
                         popupMessages.remove(popupArrayToRemove.get(a));
                     }
@@ -1659,13 +1691,14 @@ public class NotificationsController extends BaseController implements Notificat
             }
             if (old_unread_count != total_unread_count || !popupArrayToRemove.isEmpty()) {
                 if (!notifyCheck) {
-                    delayedPushMessages.clear();
+                    if (localOwner == 0) delayedPushMessages.clear();
                     showOrUpdateNotification(notifyCheck);
                 } else {
                     scheduleNotificationDelay(lastOnlineFromOtherDevice > getConnectionsManager().getCurrentTime());
                 }
                 int pushDialogsCount = pushDialogs.size();
                 AndroidUtilities.runOnUIThread(() -> {
+                    if (localOwner != 0 && localOwner != getUserConfig().getClientUserId()) return;
                     NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.notificationsCountUpdated, currentAccount);
                     getNotificationCenter().postNotificationName(NotificationCenter.dialogsUnreadCounterChanged, pushDialogsCount);
                 });

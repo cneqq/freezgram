@@ -92,4 +92,5 @@
     <string name="FreezgramMiniAppExportFailed">Не удалось сохранить архив страницы</string>
     <string name="FreezgramMiniAppExportSaved">Архив страницы сохранён</string>
     <string name="FreezgramMiniAppExportPartial">Архив сохранён без части ресурсов</string>
+    <string name="FreezgramMarkAllAsReadLocally">Прочитать все локально</string>
 </resources>

@@ -4190,7 +4190,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
 
                     boolean defaultTab = dialogFilter == null;
-                    boolean hasUnread = false, hasShare = false;
+                    boolean hasShare = false;
                     boolean muteAll = false;
                     boolean[] shareEmpty = new boolean[1];
                     shareEmpty[0] = true;
@@ -4244,17 +4244,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         unreadOnlyFilter = getMessagesController().canFilterBeUnreadOnly(filter) ? filter : null;
                     }
                     final boolean unreadOnly = unreadOnlyFilter != null && getMessagesController().filterHidesRead(unreadOnlyFilter);
-                    for (int i = 0; i < dialogs.size(); i++) {
-                        if (dialogs.get(i).unread_mark || dialogs.get(i).unread_count > 0) {
-                            hasUnread = true;
-                        }
-                    }
+                    final ArrayList<TLGen_Dialog> readDialogs = getReadAllDialogSnapshot(dialogs, defaultTab);
+                    final boolean hasUnread = hasReadableUnreadDialogs(readDialogs);
 
                     final ArrayList<MessagesController.DialogFilter> allFilters = getMessagesController().getDialogFilters();
                     final MessagesController.DialogFilter startupMenuFilter = !isMainFolderList() || allFilters.size() < 2 || tabView.getId() < 0 || tabView.getId() >= allFilters.size()
                             ? null : allFilters.get(tabView.getId());
                     final boolean startupMenuSelected = startupMenuFilter != null && app.exteraless.chats.StartupFolder.getMode(currentAccount) == startupMenuFilter.id;
 
+                    final int localReadAccount = currentAccount;
                     filterOptions = ItemOptions.makeOptions(DialogsActivity.this, tabView)
                             .setScrimViewBackground(new Drawable() {
                                 private Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -4316,7 +4314,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                 showDialog(builder.create());
                             })
                             .addIf(hasUnread, R.drawable.msg_markread, LocaleController.getString(R.string.MarkAllAsRead), () -> {
-                                markDialogsAsRead(dialogs);
+                                markDialogsAsRead(readDialogs);
+                            })
+                            .addIf(hasUnread && NekoConfig.isGhostModeActive(), R.drawable.msg_markread, LocaleController.getString(R.string.FreezgramMarkAllAsReadLocally), () -> {
+                                if (canReadAllLocally(localReadAccount)) {
+                                    getMessagesController().markDialogsAsReadLocally(readDialogs);
+                                }
                             })
                             .addIf(unreadOnlyFilter != null, unreadOnly ? R.drawable.msg_discussion : R.drawable.msg_markunread, LocaleController.getString(unreadOnly ? R.string.FilterShowAllChats : R.string.FilterShowUnread), () -> {
                                 getMessagesController().setFilterUnreadOnly(unreadOnlyFilter, !unreadOnly);
@@ -9375,25 +9378,80 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
+    private ArrayList<TLGen_Dialog> getReadAllDialogSnapshot(ArrayList<TLGen_Dialog> dialogs, boolean defaultTab) {
+        final ArrayList<TLGen_Dialog> result = new ArrayList<>();
+        final HashSet<Long> seen = new HashSet<>();
+        final MessagesController controller = getMessagesController();
+        for (TLGen_Dialog dialog : dialogs) {
+            if (dialog == null || dialog instanceof TLGen_Dialog_dialogFolder) {
+                continue;
+            }
+            if (dialog instanceof TLGen_Dialog_dialogCommunity) {
+                // In the default tab, a collapsed community row represents its actual
+                // chats. Custom filters already select their individual members.
+                if (defaultTab && dialog.community_id != 0) {
+                    for (TLGen_Dialog member : controller.getDialogsByCommunity(dialog.community_id)) {
+                        if (member != null && member.folder_id == folderId
+                                && !(member instanceof TLGen_Dialog_dialogFolder)
+                                && !(member instanceof TLGen_Dialog_dialogCommunity)
+                                && !controller.isNewsOnlyDialog(member.id) && seen.add(member.id)) {
+                            result.add(member);
+                        }
+                    }
+                }
+            } else if (!controller.isNewsOnlyDialog(dialog.id) && seen.add(dialog.id)) {
+                result.add(dialog);
+            }
+        }
+        return result;
+    }
+
+    private boolean hasReadableUnreadDialogs(ArrayList<TLGen_Dialog> dialogs) {
+        for (int i = 0; i < dialogs.size(); i++) {
+            TLGen_Dialog dialog = dialogs.get(i);
+            // The folder/community aggregates are not individual chats to mark as read.
+            if (dialog == null || dialog instanceof TLGen_Dialog_dialogFolder || dialog instanceof TLGen_Dialog_dialogCommunity) {
+                continue;
+            }
+            if (getMessagesController().isDialogUnreadForList(dialog)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean canReadAllLocally(int account) {
+        return !isFinished && currentAccount == account && NekoConfig.isGhostModeActive();
+    }
+
     private void onArchiveLongPress(View view) {
         try {
             if (!NekoConfig.disableVibration.Bool()) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
         } catch (Exception ignored) {}
         BottomSheet.Builder builder = new BottomSheet.Builder(getParentActivity());
-        final boolean hasUnread = getMessagesStorage().getArchiveUnreadCount() != 0;
+        final boolean hasUnread = getMessagesStorage().getArchiveUnreadCount() != 0
+                || hasReadableUnreadDialogs(getMessagesController().getDialogs(1));
+        final boolean showLocalReadAll = hasUnread && NekoConfig.isGhostModeActive();
+        final int localReadAccount = currentAccount;
 
         int[] icons = new int[]{
                 hasUnread ? R.drawable.msg_markread : 0,
+                showLocalReadAll ? R.drawable.msg_markread : 0,
                 SharedConfig.archiveHidden ? R.drawable.chats_pin : R.drawable.chats_unpin,
         };
         CharSequence[] items = new CharSequence[]{
                 hasUnread ? LocaleController.getString(R.string.MarkAllAsRead) : null,
+                showLocalReadAll ? LocaleController.getString(R.string.FreezgramMarkAllAsReadLocally) : null,
                 SharedConfig.archiveHidden ? LocaleController.getString(R.string.PinInTheList) : LocaleController.getString(R.string.HideAboveTheList)
         };
         builder.setItems(items, icons, (d, which) -> {
             if (which == 0) {
                 getMessagesStorage().readAllDialogs(1);
-            } else if (which == 1 && viewPages != null) {
+            } else if (which == 1) {
+                if (showLocalReadAll && canReadAllLocally(localReadAccount)) {
+                    getMessagesStorage().readAllDialogsLocally(1);
+                }
+            } else if (which == 2 && viewPages != null) {
                 for (int a = 0; a < viewPages.length; a++) {
                     if (viewPages[a].dialogsType != 0 || viewPages[a].getVisibility() != View.VISIBLE) {
                         continue;

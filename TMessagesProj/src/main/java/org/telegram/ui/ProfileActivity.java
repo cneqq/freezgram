@@ -48,6 +48,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
+import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -1567,6 +1568,41 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
         }
 
+        private final Paint iosCoverBottomPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private int iosCoverBottomColor;
+
+        private void drawIosCoverBottomFade(Canvas canvas, int headerBottom, float transition) {
+            final int width = getMeasuredWidth();
+            if (headerBottom <= 0 || width <= 0 || transition <= 0f || iosProfileColors == null || !iosProfileColors.active) {
+                return;
+            }
+            // The collectible cover already ends in the body's color. Only its
+            // optional music lighting can leave an edge, unlike the radial cover.
+            if (iosProfileColors.coverGradient != null && profileMusicPulse.level() <= .002f) {
+                return;
+            }
+            final float fadeHeight = Math.min(dp(48), headerBottom * .25f);
+            if (fadeHeight < 1f) {
+                return;
+            }
+            final int body = getThemedColor(Theme.key_windowBackgroundGray);
+            if (iosCoverBottomPaint.getShader() == null || iosCoverBottomColor != body) {
+                iosCoverBottomColor = body;
+                // Keep RGB the same through the fade; eased opacity and a short
+                // opaque end stop avoid a hard join (including the last pixel).
+                iosCoverBottomPaint.setShader(new LinearGradient(0f, 0f, 0f, 1f,
+                        new int[]{Theme.multAlpha(body, 0f), Theme.multAlpha(body, .15625f),
+                                Theme.multAlpha(body, .5f), Theme.multAlpha(body, .84375f), body, body},
+                        new float[]{0f, .25f, .5f, .75f, .94f, 1f}, Shader.TileMode.CLAMP));
+            }
+            iosCoverBottomPaint.setAlpha(Math.round(255 * Utilities.clamp01(transition)));
+            final int save = canvas.save();
+            canvas.translate(0f, headerBottom - fadeHeight);
+            canvas.scale(1f, fadeHeight);
+            canvas.drawRect(0f, 0f, width, 1f, iosCoverBottomPaint);
+            canvas.restoreToCount(save);
+        }
+
         @Override
         protected void onDraw(Canvas canvas) {
             if (!capturing && !lensing) {
@@ -1588,7 +1624,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (y1 != 0) {
                 paint.setColor(currentColor);
                 updateBackgroundPaint();
-                final float progressToGradient = (playProfileAnimation == 0 ? 1f : avatarAnimationProgress) * hasColorAnimated.set(hasColorById);
+                final float transition = playProfileAnimation == 0 ? 1f : avatarAnimationProgress;
+                final float progressToGradient = transition * hasColorAnimated.set(hasColorById);
                 if (progressToGradient < 1) {
                     canvas.drawRect(0, 0, getMeasuredWidth(), y1, paint);
                 }
@@ -1598,11 +1635,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         cover.setBounds(0, 0, getMeasuredWidth(), y1);
                         cover.setAlpha(Math.round(255 * progressToGradient));
                         cover.draw(canvas);
-                    } else
+                    } else {
                         backgroundPaint.setAlpha((int) (0xFF * progressToGradient));
                         canvas.drawRect(0, 0, getMeasuredWidth(), y1, backgroundPaint);
+                    }
                 }
                 drawProfileMusicLight(canvas, y1);
+                if (progressToGradient > 0f || profileMusicPulse.level() > .002f) {
+                    drawIosCoverBottomFade(canvas, y1, transition);
+                }
                 if (hasEmoji && (!capturing || capturePattern)) {
                     final float loadedScale = emojiLoadedT.set(isEmojiLoaded());
                     boolean shoudIgnore = openAnimationInProgress && playProfileAnimation == 2;

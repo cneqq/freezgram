@@ -15701,7 +15701,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         long id = getId(true);
                         int dc = getDc();
                         boolean isUserSelf = userId == UserConfig.getInstance(currentAccount).getClientUserId();
-                        detailCell.setTextAndValue(id + "", dc != 0 ? String.format(Locale.US, "DC%d %s, %s", dc, getDCName(dc), getDCLocation(dc)) : "DC " + getString(R.string.NumberUnknown), isUserSelf);
+                        // A separator belongs between rows, not along the rounded bottom of the info card.
+                        final boolean divider = isUserSelf && (!usesIosUserProfile() || position != infoEndRow);
+                        detailCell.setTextAndValue(id + "", dc != 0 ? String.format(Locale.US, "DC%d %s, %s", dc, getDCName(dc), getDCLocation(dc)) : "DC " + getString(R.string.NumberUnknown), divider);
                     } else if (position == restrictionReasonRow) {
                         ArrayList<TLGen_RestrictionReason> reasons = new ArrayList<>();
                         if (userId != 0) {

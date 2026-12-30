@@ -1,0 +1,225 @@
+name: Import verified Freezgram 13.5.0-1.67
+
+on:
+  push:
+    branches:
+      - import/telegram-13.5.0-1.67
+    paths:
+      - .github/workflows/import-telegram-13.5.0-1.67.yml
+
+# No repository signing/API secrets are supplied to this workflow.
+permissions: {}
+
+concurrency:
+  group: freezgram-oneoff-import-telegram-13.5.0-1.67
+  cancel-in-progress: false
+
+jobs:
+  import:
+    if: github.repository == 'cneqq/freezgram' && github.event_name == 'push' && github.ref == 'refs/heads/import/telegram-13.5.0-1.67'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GIT_TERMINAL_PROMPT: '0'
+      EXPECTED_ARCHIVE_SHA256: '267bb4905170aa483eaf5bd07267ff07f7374b5f3633fc8f8e7d7d914aa6a918'
+      EXPECTED_STABLE: 'c0548bf6e4b3d86d77ce167a7c89388359fd3be6'
+      EXPECTED_STABLE_WORKFLOW: '3947ea8a9a86132760e06ca5241667216a1304a4'
+      EXPECTED_BASE: 'aff5e3e1ac62014849e18d3863c5cddbba3eae07'
+      EXPECTED_UPSTREAM: '6121048fa20114a8a44534ffad0758a5587be63d'
+      EXPECTED_COMMIT: '033463af2ef3d305ccae6c0a27d135b4a8e4ac46'
+      EXPECTED_TREE: 'f072cc5bc42507f2e1ec37cb02def38bb65f5733'
+      EXPECTED_IMPORT_COMMIT: 'd5f43f9075fc91404d1887fe9c71166de3451aff'
+      EXPECTED_IMPORT_TREE: '8824c37070e9f84b1d5f6de550ac804201656a76'
+    steps:
+      - name: Checkout the exact importer submission
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          path: import-source
+          persist-credentials: false
+          fetch-depth: 1
+          submodules: false
+
+      - name: Verify the pinned archive before extracting any code
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PYCODE'
+          import hashlib, json, os, tarfile
+          from pathlib import Path
+          archive = Path(os.environ["GITHUB_WORKSPACE"]) / "import-source/.freezgram-import/Freezgram-13.5.0-1.67-import.tar.gz"
+          dst = Path(os.environ["RUNNER_TEMP"]) / "freezgram135-verified"
+          if not archive.is_file() or archive.is_symlink() or hashlib.sha256(archive.read_bytes()).hexdigest() != os.environ["EXPECTED_ARCHIVE_SHA256"]:
+              raise SystemExit("Importer archive is absent or not the exact approved archive")
+          allowed = {"README.txt", "custom.patch", "files.json", "restore.py", "target.commit"}
+          dst.mkdir(mode=0o700, exist_ok=False)
+          with tarfile.open(archive, "r:gz") as t:
+              entries = t.getmembers()
+              if len(entries) != len(allowed) or {e.name for e in entries} != allowed or not all(e.isfile() for e in entries):
+                  raise SystemExit("Unexpected tar member, duplicate, or special file")
+              for e in entries:
+                  (dst / e.name).write_bytes(t.extractfile(e).read())
+          m = json.loads((dst / "files.json").read_text())
+          for key, env in [("base", "EXPECTED_BASE"), ("upstream", "EXPECTED_UPSTREAM"), ("target", "EXPECTED_COMMIT"), ("tree", "EXPECTED_TREE")]:
+              if m.get(key) != os.environ[env]:
+                  raise SystemExit("Manifest mismatch: " + key)
+          raw = (dst / "target.commit").read_bytes()
+          hdr = raw.split(b"\n\n", 1)[0].splitlines()
+          if hashlib.sha1(b"commit " + str(len(raw)).encode() + b"\0" + raw).hexdigest() != os.environ["EXPECTED_COMMIT"]:
+              raise SystemExit("Wrong commit object")
+          for field, env in [(b"parent ", "EXPECTED_BASE"), (b"tree ", "EXPECTED_TREE")]:
+              if [line for line in hdr if line.startswith(field)] != [field + os.environ[env].encode()]:
+                  raise SystemExit("Wrong commit headers")
+          print("Archive, manifest and commit headers match the reviewed release")
+          PYCODE
+
+      - name: Fetch only the exact official upstream
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="$RUNNER_TEMP/freezgram135-reconstruct.git"
+          git init --bare --object-format=sha1 "$repo"
+          git -C "$repo" -c gc.auto=0 fetch --no-tags --no-recurse-submodules --depth=1 https://github.com/TelegramMessenger/Telegram-Android.git "$EXPECTED_UPSTREAM"
+          test "$(git -C "$repo" rev-parse --verify FETCH_HEAD)" = "$EXPECTED_UPSTREAM"
+
+      - name: Fetch exact Freezgram base
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh auth setup-git --hostname github.com --force
+          repo="$RUNNER_TEMP/freezgram135-reconstruct.git"
+          git -C "$repo" remote add origin https://github.com/cneqq/freezgram.git
+          git -C "$repo" -c gc.auto=0 fetch --no-tags --no-recurse-submodules --depth=1 origin "$EXPECTED_BASE"
+          test "$(git -C "$repo" rev-parse --verify FETCH_HEAD)" = "$EXPECTED_BASE"
+          git -C "$repo" -c gc.auto=0 fetch --no-tags --no-recurse-submodules --depth=1 origin "$EXPECTED_STABLE"
+          test "$(git -C "$repo" rev-parse --verify FETCH_HEAD)" = "$EXPECTED_STABLE"
+          test "$(git -C "$repo" rev-parse "$EXPECTED_STABLE:.github/workflows/personal-apk.yml")" = "$EXPECTED_STABLE_WORKFLOW"
+
+      - name: Reconstruct and verify the release without a checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/freezgram135-reconstruct.git"
+          python3 "$RUNNER_TEMP/freezgram135-verified/restore.py"
+          test "$(git rev-parse --verify "$EXPECTED_COMMIT^{commit}")" = "$EXPECTED_COMMIT"
+          test "$(git rev-parse "$EXPECTED_COMMIT^{tree}")" = "$EXPECTED_TREE"
+          test "$(git rev-list --parents -n1 "$EXPECTED_COMMIT")" = "$EXPECTED_COMMIT $EXPECTED_BASE"
+          git fsck --connectivity-only --no-reflogs "$EXPECTED_COMMIT"
+          git cat-file -e "$EXPECTED_COMMIT:.github/workflows/personal-apk.yml"
+          if git cat-file -e "$EXPECTED_COMMIT:.freezgram-import" 2>/dev/null; then
+              echo "Import data must not be in the target" >&2
+              exit 1
+          fi
+
+      - name: Derive the exact intermediate commit without changing any workflow
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/freezgram135-reconstruct.git"
+          python3 - <<'PYCODE'
+          import os, subprocess, tempfile
+          from pathlib import Path
+          base = os.environ["EXPECTED_BASE"]
+          target = os.environ["EXPECTED_COMMIT"]
+          target_tree = os.environ["EXPECTED_TREE"]
+          mid = os.environ["EXPECTED_IMPORT_COMMIT"]
+          mid_tree = os.environ["EXPECTED_IMPORT_TREE"]
+          path = ".github/workflows/personal-apk.yml"
+          def git(*args, env=None, data=None):
+              return subprocess.check_output(["git", *args], input=data, env=env)
+          def out(*args, env=None, data=None):
+              return git(*args, env=env, data=data).decode().strip()
+          assert out("diff", "--name-only", base, target, "--", ".github/workflows") == path
+          old = git("show", base + ":" + path)
+          new = git("show", target + ":" + path)
+          assert b"      - trial/telegram-13.5.0" not in new and b"      - import/" not in new and b"      - freezgram\n" in new
+          assert b"The system installer needs REQUEST_INSTALL_PACKAGES for user-opened APK attachments." in new
+          assert b"Privileged APK installation must not be requested." in new
+          old_mode, kind, old_oid = out("ls-tree", base, path).split("\t")[0].split()
+          assert (old_mode, kind) == ("100644", "blob")
+          new_oid = out("rev-parse", target + ":" + path)
+          with tempfile.TemporaryDirectory() as tmp:
+              env = dict(os.environ, GIT_INDEX_FILE=tmp + "/index")
+              git("read-tree", target, env=env)
+              git("update-index", "--cacheinfo", old_mode, old_oid, path, env=env)
+              assert out("write-tree", env=env) == mid_tree
+              git("update-index", "--cacheinfo", old_mode, new_oid, path, env=env)
+              assert out("write-tree", env=env) == target_tree
+          headers = git("cat-file", "commit", target).split(b"\n\n", 1)[0]
+          headers = headers.replace(b"tree " + target_tree.encode(), b"tree " + mid_tree.encode(), 1)
+          message = b"Prepare verified Freezgram 13.5.0-1.67 staging sources\n\nRetain the prior trusted workflow unchanged. Final stable merge and its reviewed workflow are separate operations.\n"
+          actual = out("hash-object", "-t", "commit", "-w", "--stdin", data=headers + b"\n\n" + message)
+          assert actual == mid
+          assert out("rev-list", "--parents", "-n1", mid) == mid + " " + base
+          assert out("rev-parse", mid + "^{tree}") == mid_tree
+          assert not out("diff", "--name-only", base, mid, "--", ".github/workflows")
+          assert out("diff", "--name-only", mid, target) == path
+          assert git("show", mid + ":" + path) == old
+          print("Verified exact intermediate:", mid)
+          print("Verified that the reviewed workflow replacement produces final tree:", target_tree)
+          PYCODE
+          git fsck --connectivity-only --no-reflogs "$EXPECTED_IMPORT_COMMIT"
+
+      - name: Publish only the previously absent staging source branch
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/freezgram135-reconstruct.git"
+          python3 - <<'PYCODE'
+          import os, subprocess, pathlib
+          base = os.environ["EXPECTED_BASE"]
+          commit = os.environ["EXPECTED_IMPORT_COMMIT"]
+          tree = os.environ["EXPECTED_IMPORT_TREE"]
+          ref = "refs/heads/import/telegram-13.5.0-1.67-source"
+          def git(*args):
+              return subprocess.check_output(["git", *args], text=True).strip()
+          assert git("remote", "get-url", "--push", "origin") == "https://github.com/cneqq/freezgram.git"
+          assert git("rev-parse", commit + "^{tree}") == tree
+          assert git("rev-list", "--parents", "-n1", commit) == commit + " " + base
+          def remote():
+              p = subprocess.run(["git", "ls-remote", "--refs", "--exit-code", "origin", ref], text=True, capture_output=True)
+              if p.returncode == 2 and not p.stdout:
+                  return None
+              if p.returncode or p.stdout.strip().split("\t")[-1] != ref:
+                  raise SystemExit("Unable to verify target branch")
+              return p.stdout.strip().split("\t")[0]
+          stable_ref = "refs/heads/freezgram"
+          def check_stable():
+              expected = os.environ["EXPECTED_STABLE"] + "	" + stable_ref
+              if git("ls-remote", "--refs", "--exit-code", "origin", stable_ref) != expected:
+                  raise SystemExit("Stable branch changed. Refusing staging publication pending re-review.")
+          check_stable()
+          head = remote()
+          if head is not None and head != commit:
+              raise SystemExit("Refusing to overwrite an existing staging source branch: " + head)
+          if head is None:
+              # A pre-push hook checks the actual remote advertisement, not just
+              # ls-remote; if another writer creates a branch in between, stop.
+              hooks = pathlib.Path(os.environ["RUNNER_TEMP"]) / "freezgram135-push-guard"
+              hooks.mkdir(mode=0o700, exist_ok=False)
+              hook = hooks / "pre-push"
+              hook.write_text(
+                  "#!/usr/bin/env python3\n"
+                  "import sys\n"
+                  "for line in sys.stdin:\n"
+                  "    _, local, ref, old = line.split()\n"
+                  "    if ref != " + repr(ref) + " or local != " + repr(commit) +
+                  " or old not in (" + repr("0" * 40) + ", " + repr(commit) + "):\n"
+                  "        sys.exit('Refusing unexpected push update')\n"
+              )
+              hook.chmod(0o700)
+              subprocess.run(["git", "-c", "core.hooksPath=" + str(hooks), "push", "--porcelain", "--no-force", "origin", commit + ":" + ref], check=True)
+          else:
+              print("The exact staging commit is already published; no push is needed")
+          if remote() != commit:
+              raise SystemExit("The published staging ref does not equal the verified commit")
+          check_stable()
+          print("Verified remote staging commit (stable branch not touched):", commit)
+          PYCODE
+

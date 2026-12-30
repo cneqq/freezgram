@@ -1,5 +1,7 @@
 package app.exteraless.ghost;
 
+import org.telegram.tlgen.*;
+
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.tgnet.ConnectionsManager;
@@ -15,8 +17,8 @@ public final class OwnLastSeen {
     private OwnLastSeen() {
     }
 
-    public static int seconds(int account, TLRPC.User user) {
-        if (user == null || !(user.status instanceof TLRPC.TL_userStatusOffline)) {
+    public static int seconds(int account, TLGen_User user) {
+        if (user == null || !(user.status instanceof TLGen_UserStatus_userStatusOffline)) {
             return 0;
         }
         int expires = user.status.expires;

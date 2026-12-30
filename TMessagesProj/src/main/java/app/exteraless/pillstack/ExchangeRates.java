@@ -1,5 +1,7 @@
 package app.exteraless.pillstack;
 
+import org.telegram.tlgen.*;
+
 import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
@@ -282,7 +284,7 @@ public class ExchangeRates {
 
     private static String phoneCountry() {
         try {
-            TLRPC.User user = UserConfig.getInstance(UserConfig.selectedAccount).getCurrentUser();
+            TLGen_User user = UserConfig.getInstance(UserConfig.selectedAccount).getCurrentUser();
             if (user == null || TextUtils.isEmpty(user.phone)) {
                 return null;
             }

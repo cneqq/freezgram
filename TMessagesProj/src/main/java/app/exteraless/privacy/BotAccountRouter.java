@@ -1,5 +1,7 @@
 package app.exteraless.privacy;
 
+import org.telegram.tlgen.*;
+
 import android.app.Activity;
 import android.text.TextUtils;
 
@@ -70,7 +72,7 @@ public final class BotAccountRouter {
 
     public static String accountName(int account) {
         if (!UserConfig.isValidAccount(account)) return LocaleController.getString(R.string.OEBotPrivacySelect);
-        TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
+        TLGen_User user = UserConfig.getInstance(account).getCurrentUser();
         String username = UserObject.getPublicUsername(user);
         return UserObject.getUserName(user) + (TextUtils.isEmpty(username) ? "" : " (@" + username + ")");
     }
@@ -147,7 +149,7 @@ public final class BotAccountRouter {
     /** Captures all account identities and preferences; any change cancels this decision. */
     private static final class Check {
         final Activity activity;
-        final TLRPC.User bot;
+        final TLGen_User bot;
         final int requested;
         final boolean explicit;
         final Utilities.Callback<Integer> callback;
@@ -160,7 +162,7 @@ public final class BotAccountRouter {
         boolean failed;
         boolean finished;
 
-        Check(Activity activity, TLRPC.User bot, int requested, boolean explicit, Utilities.Callback<Integer> callback) {
+        Check(Activity activity, TLGen_User bot, int requested, boolean explicit, Utilities.Callback<Integer> callback) {
             this.activity = activity;
             this.bot = bot;
             this.requested = requested;
@@ -223,11 +225,11 @@ public final class BotAccountRouter {
                 }
                 // Obtain the access hash from this account, never from another account's user.
                 storage.getStorageQueue().postRunnable(() -> {
-                    TLRPC.User stored = storage.getUser(bot.id);
+                    TLGen_User stored = storage.getUser(bot.id);
                     AndroidUtilities.runOnUIThread(() -> {
                         if (finished) return;
                         MessagesController controller = MessagesController.getInstance(account);
-                        TLRPC.User user = controller.getUser(bot.id);
+                        TLGen_User user = controller.getUser(bot.id);
                         if (user == null || user.min) user = stored;
                         if (user != null && !user.min && user.access_hash != 0) {
                             controller.putUser(user, true);
@@ -254,19 +256,19 @@ public final class BotAccountRouter {
                 complete(account, true);
                 return;
             }
-            TLRPC.TL_messages_getPeerDialogs req = new TLRPC.TL_messages_getPeerDialogs();
-            TLRPC.TL_inputDialogPeer peer = new TLRPC.TL_inputDialogPeer();
+            TLMethod_messages_getPeerDialogs req = new TLMethod_messages_getPeerDialogs();
+            TLGen_InputDialogPeer_inputDialogPeer peer = new TLGen_InputDialogPeer_inputDialogPeer();
             peer.peer = MessagesController.getInstance(account).getInputPeer(bot.id);
             req.peers.add(peer);
             ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-                if (!(response instanceof TLRPC.TL_messages_peerDialogs) || error != null) {
+                if (!(response instanceof TLGen_messages_PeerDialogs) || error != null) {
                     complete(account, null);
                     return;
                 }
-                TLRPC.TL_messages_peerDialogs dialogs = (TLRPC.TL_messages_peerDialogs) response;
+                TLGen_messages_PeerDialogs dialogs = (TLGen_messages_PeerDialogs) response;
                 // shortcut: fully erased histories are unobservable; revisit if Telegram exposes prior-contact metadata.
                 boolean found = false;
-                for (TLRPC.Dialog dialog : dialogs.dialogs) {
+                for (TLGen_Dialog dialog : dialogs.dialogs) {
                     if (dialog.peer != null && dialog.peer.user_id == bot.id &&
                             (dialog.top_message != 0 || dialog.read_inbox_max_id > 0 || dialog.read_outbox_max_id > 0)) found = true;
                 }
@@ -275,7 +277,7 @@ public final class BotAccountRouter {
         }
     }
 
-    public static void resolve(Activity activity, TLRPC.User bot, int requested, boolean explicit, Utilities.Callback<Integer> callback) {
+    public static void resolve(Activity activity, TLGen_User bot, int requested, boolean explicit, Utilities.Callback<Integer> callback) {
         if (!enabled() || bot == null || !bot.bot) {
             callback.run(requested);
             return;
@@ -305,18 +307,18 @@ public final class BotAccountRouter {
             showAccount(fragment, requested);
             return false;
         }
-        TLRPC.User cached = MessagesController.getInstance(requested).getUser(botId);
+        TLGen_User cached = MessagesController.getInstance(requested).getUser(botId);
         if (cached != null && !cached.bot) return false;
         BaseFragment anchor = layout.getLastFragment();
         int active = UserConfig.selectedAccount;
         long identity = UserConfig.getInstance(requested).getClientUserId();
         MessagesStorage storage = MessagesStorage.getInstance(requested);
         storage.getStorageQueue().postRunnable(() -> {
-            TLRPC.User stored = storage.getUser(botId);
+            TLGen_User stored = storage.getUser(botId);
             AndroidUtilities.runOnUIThread(() -> {
                 if (activity.isFinishing() || active != UserConfig.selectedAccount || layout.getLastFragment() != anchor ||
                         identity != UserConfig.getInstance(requested).getClientUserId()) return;
-                TLRPC.User user = MessagesController.getInstance(requested).getUser(botId);
+                TLGen_User user = MessagesController.getInstance(requested).getUser(botId);
                 if (user == null) user = stored;
                 if (user == null) {
                     error(activity, false);
@@ -369,7 +371,7 @@ public final class BotAccountRouter {
             showAccount(fragment, props.currentAccount);
             return false;
         }
-        TLRPC.User bot = MessagesController.getInstance(props.currentAccount).getUser(props.botId);
+        TLGen_User bot = MessagesController.getInstance(props.currentAccount).getUser(props.botId);
         if (bot == null || !bot.bot) return false;
         resolve(fragment.getParentActivity(), bot, props.currentAccount, fragment instanceof ChatActivity, account -> {
             if (!alive.getAsBoolean()) return;
@@ -390,8 +392,8 @@ public final class BotAccountRouter {
                 if (previous != account) showAccount(target, account);
             };
             if (previous != account && props.app != null) {
-                TLRPC.TL_messages_getBotApp req = new TLRPC.TL_messages_getBotApp();
-                TLRPC.TL_inputBotAppShortName app = new TLRPC.TL_inputBotAppShortName();
+                TLMethod_messages_getBotApp req = new TLMethod_messages_getBotApp();
+                TLGen_InputBotApp_inputBotAppShortName app = new TLGen_InputBotApp_inputBotAppShortName();
                 app.bot_id = MessagesController.getInstance(account).getInputUser(props.botId);
                 app.short_name = props.app.short_name;
                 req.app = app;
@@ -402,11 +404,11 @@ public final class BotAccountRouter {
                 ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                     if (!enabled() || identity != UserConfig.getInstance(account).getClientUserId() ||
                             setting != GeneralConfig.botPrivacyUserId.Long() || alwaysAsk != GeneralConfig.botPrivacyAlwaysAsk.Bool() || active != UserConfig.selectedAccount) return;
-                    if (error != null || !(response instanceof TLRPC.TL_messages_botApp)) {
+                    if (error != null || !(response instanceof TLGen_messages_BotApp)) {
                         error(fragment.getParentActivity(), false);
                         return;
                     }
-                    props.app = ((TLRPC.TL_messages_botApp) response).app;
+                    props.app = ((TLGen_messages_BotApp) response).app;
                     proceed.run();
                 }));
             } else {
@@ -423,12 +425,12 @@ public final class BotAccountRouter {
             approvedSends.add(stamp(account, peer));
             return false;
         }
-        TLRPC.User bot = MessagesController.getInstance(account).getUser(peer);
+        TLGen_User bot = MessagesController.getInstance(account).getUser(peer);
         if (bot == null) {
             long identity = UserConfig.getInstance(account).getClientUserId();
             MessagesStorage storage = MessagesStorage.getInstance(account);
             storage.getStorageQueue().postRunnable(() -> {
-                TLRPC.User stored = storage.getUser(peer);
+                TLGen_User stored = storage.getUser(peer);
                 AndroidUtilities.runOnUIThread(() -> {
                     if (identity != UserConfig.getInstance(account).getClientUserId()) return;
                     if (stored == null) {

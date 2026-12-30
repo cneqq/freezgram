@@ -22,6 +22,7 @@ import android.app.Dialog;
 import android.app.KeyguardManager;
 import android.app.PictureInPictureParams;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.content.Context;
@@ -159,6 +160,7 @@ import org.telegram.messenger.utils.DebugRecordingCanvas;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
@@ -552,7 +554,7 @@ public class AndroidUtilities {
                     }
                     sub = str.subSequence(charOf, str.length());
                 }
-                return SpannableStringBuilder.valueOf("...").append(sub);
+                return SpannableStringBuilder.valueOf("\u2026").append(sub);
             }
         } catch (Exception e) {
             FileLog.e(e);
@@ -992,7 +994,7 @@ public class AndroidUtilities {
                     String contactUri = intent.getStringExtra("com.google.android.voicesearch.extra.RECIPIENT_CONTACT_URI");
                     String id = intent.getStringExtra("com.google.android.voicesearch.extra.RECIPIENT_CONTACT_CHAT_ID");
                     long uid = Long.parseLong(id);
-                    TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(uid);
+                    TLGen_User user = MessagesController.getInstance(currentAccount).getUser(uid);
                     if (user == null) {
                         user = MessagesStorage.getInstance(currentAccount).getUserSync(uid);
                         if (user != null) {
@@ -1159,6 +1161,23 @@ public class AndroidUtilities {
         return AndroidUtilities.computePerceivedBrightness(color) < 0.721f;
     }
 
+    private static volatile android.os.Handler pixelCopyHandler;
+
+    private static android.os.Handler getPixelCopyHandler() {
+        android.os.Handler handler = pixelCopyHandler;
+        if (handler == null) {
+            synchronized (AndroidUtilities.class) {
+                handler = pixelCopyHandler;
+                if (handler == null) {
+                    android.os.HandlerThread thread = new android.os.HandlerThread("pixelCopyThread");
+                    thread.start();
+                    handler = pixelCopyHandler = new android.os.Handler(thread.getLooper());
+                }
+            }
+        }
+        return handler;
+    }
+
     @RequiresApi(api = Build.VERSION_CODES.N)
     public static void getBitmapFromSurface(SurfaceView surfaceView, Bitmap surfaceBitmap) {
         if (surfaceView == null || !surfaceView.getHolder().getSurface().isValid()) {
@@ -1167,9 +1186,9 @@ public class AndroidUtilities {
         CountDownLatch countDownLatch = new CountDownLatch(1);
         PixelCopy.request(surfaceView, surfaceBitmap, copyResult -> {
             countDownLatch.countDown();
-        }, Utilities.searchQueue.getHandlerSync());
+        }, getPixelCopyHandler());
         try {
-            countDownLatch.await();
+            countDownLatch.await(1, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             e.printStackTrace();
         }
@@ -1193,9 +1212,9 @@ public class AndroidUtilities {
         CountDownLatch countDownLatch = new CountDownLatch(1);
         PixelCopy.request(surface, surfaceBitmap, copyResult -> {
             countDownLatch.countDown();
-        }, Utilities.searchQueue.getHandlerSync());
+        }, getPixelCopyHandler());
         try {
-            countDownLatch.await();
+            countDownLatch.await(1, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             e.printStackTrace();
         }
@@ -1214,17 +1233,20 @@ public class AndroidUtilities {
         PixelCopy.request(window, bitmap, copyResult -> {
             success[0] = copyResult == PixelCopy.SUCCESS;
             countDownLatch.countDown();
-        }, Utilities.searchQueue.getHandlerSync());
+        }, getPixelCopyHandler());
+        boolean finished = false;
         try {
-            countDownLatch.await();
+            finished = countDownLatch.await(1, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             e.printStackTrace();
         }
 
-        if (success[0]) {
+        if (finished && success[0]) {
             return bitmap;
         } else {
-            bitmap.recycle();
+            if (finished) {
+                bitmap.recycle();
+            }
             return null;
         }
     }
@@ -2377,8 +2399,8 @@ public class AndroidUtilities {
         return new byte[0];
     }
 
-    public static ArrayList<TLRPC.User> loadVCardFromStream(Uri uri, int currentAccount, boolean asset, ArrayList<VcardItem> items, String name) {
-        ArrayList<TLRPC.User> result = null;
+    public static ArrayList<TLGen_User> loadVCardFromStream(Uri uri, int currentAccount, boolean asset, ArrayList<VcardItem> items, String name) {
+        ArrayList<TLGen_User> result = null;
         try {
             InputStream stream;
             if (asset) {
@@ -2540,12 +2562,12 @@ public class AndroidUtilities {
                             break;
                         }
                     }
-                    TLRPC.User user = new TLRPC.TL_userContact_old2();
+                    TLGen_User user = new TLRPC.TL_userContact_old2();
                     user.phone = phoneToUse;
                     user.first_name = vcardData.name;
                     user.last_name = "";
                     user.id = 0;
-                    TLRPC.RestrictionReason reason = new TLRPC.RestrictionReason();
+                    TLGen_RestrictionReason reason = new TLGen_RestrictionReason();
                     reason.text = vcardData.vcard.toString();
                     reason.platform = "";
                     reason.reason = "";
@@ -2586,6 +2608,7 @@ public class AndroidUtilities {
             waitingForSms = value;
             try {
                 if (waitingForSms) {
+                    SmsReceiver.onRetrieverStart();
                     SmsRetrieverClient client = SmsRetriever.getClient(ApplicationLoader.applicationContext);
                     Task<Void> task = client.startSmsRetriever();
                     task.addOnSuccessListener(aVoid -> {
@@ -2593,9 +2616,11 @@ public class AndroidUtilities {
                             FileLog.d("sms listener registered");
                         }
                     });
+                    task.addOnFailureListener(SmsReceiver::onRetrieverError);
                 }
             } catch (Throwable e) {
                 FileLog.e(e);
+                SmsReceiver.onRetrieverError(e);
             }
         }*/
     }
@@ -4373,7 +4398,7 @@ public class AndroidUtilities {
                 }
             } else {
                 try {
-                    openFileWithChooser(activity, createOpenFileIntent(f, fileName, document.mime_type, activity),
+                    launchOpenFileIntent(activity, createOpenFileIntent(f, fileName, document.mime_type, activity),
                             parentFragment != null ? parentFragment.getResourceProvider() : null);
                 } catch (Exception e) {
                     AlertDialog.Builder builder = new AlertDialog.Builder(activity);
@@ -4430,14 +4455,24 @@ public class AndroidUtilities {
         return intent;
     }
 
-    private static void openFileWithChooser(Activity activity, Intent intent, Theme.ResourcesProvider resourcesProvider) {
-        Intent chooser = Intent.createChooser(intent, getString(R.string.OpenInExternalApp));
-        chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    private static void launchOpenFileIntent(Activity activity, Intent intent, Theme.ResourcesProvider resourcesProvider) {
+        final boolean apk = APK_MIME_TYPE.equals(intent.getType());
         try {
-            activity.startActivityForResult(chooser, 500);
-        } catch (ActivityNotFoundException e) {
+            if (apk) {
+                // Keep Freezgram as the initiating source. Package Installer owns the
+                // per-source Settings round trip on Android O+ and the install confirmation.
+                intent.setClipData(ClipData.newRawUri("APK", intent.getData()));
+                activity.startActivityForResult(intent, 500);
+            } else {
+                Intent chooser = Intent.createChooser(intent, getString(R.string.OpenInExternalApp));
+                chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                activity.startActivityForResult(chooser, 500);
+            }
+        } catch (ActivityNotFoundException | SecurityException e) {
+            FileLog.e(e);
             new AlertDialog.Builder(activity, resourcesProvider)
-                    .setMessage(LocaleController.formatString(R.string.NoHandleAppInstalled, intent.getType()))
+                    .setMessage(apk && e instanceof SecurityException ? getString(R.string.ApkRestricted) :
+                            LocaleController.formatString(R.string.NoHandleAppInstalled, intent.getType()))
                     .setPositiveButton(getString(R.string.OK), null)
                     .show();
         }
@@ -4459,7 +4494,7 @@ public class AndroidUtilities {
                     return true;
                 }
             }
-            openFileWithChooser(activity, createOpenFileIntent(f, fileName, mimeType, activity), resourcesProvider);
+            launchOpenFileIntent(activity, createOpenFileIntent(f, fileName, mimeType, activity), resourcesProvider);
             return true;
         }
         return false;
@@ -4591,7 +4626,7 @@ public class AndroidUtilities {
                 TLRPC.Document document = (TLRPC.Document) media;
                 documentMimeType = document.mime_type;
             }
-            openFileWithChooser(activity, createOpenFileIntent(f, fileName, documentMimeType, activity), null);
+            launchOpenFileIntent(activity, createOpenFileIntent(f, fileName, documentMimeType, activity), null);
             return true;
         } else {
             return false;
@@ -5078,8 +5113,8 @@ public class AndroidUtilities {
 
     public static String getWallPaperUrl(Object object) {
         String link;
-        if (object instanceof TLRPC.TL_wallPaper) {
-            TLRPC.TL_wallPaper wallPaper = (TLRPC.TL_wallPaper) object;
+        if (object instanceof TLGen_WallPaper_wallPaper) {
+            TLGen_WallPaper_wallPaper wallPaper = (TLGen_WallPaper_wallPaper) object;
             link = "https://" + MessagesController.getInstance(UserConfig.selectedAccount).linkPrefix + "/bg/" + wallPaper.slug;
             StringBuilder modes = new StringBuilder();
             if (wallPaper.settings != null) {

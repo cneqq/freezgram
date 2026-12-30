@@ -1,5 +1,7 @@
 package xyz.nextalone.nagram.helper
 
+import org.telegram.tlgen.*
+
 import androidx.annotation.Keep
 import androidx.core.content.edit
 import com.google.gson.Gson
@@ -61,7 +63,7 @@ object LocalPremiumStatusHelper {
 
     @JvmStatic
     @Synchronized
-    fun getLocalStatus(user: TLRPC.User): TLRPC.EmojiStatus? {
+    fun getLocalStatus(user: TLGen_User): TLRPC.EmojiStatus? {
         val data = getActiveData(user.id) ?: return null
         if (data.locallyCleared) return TLRPC.TL_emojiStatusEmpty()
         val documentId = data.documentId ?: return null
@@ -152,7 +154,7 @@ object LocalPremiumStatusHelper {
 
     @JvmStatic
     @Synchronized
-    fun recoverCollectible(userId: Long, gifts: List<TL_stars.SavedStarGift>): Boolean {
+    fun recoverCollectible(userId: Long, gifts: List<TLGen_SavedStarGift>): Boolean {
         val data = getActiveData(userId) ?: return false
         val documentId = data.documentId ?: return false
         if (documentId == 0L || data.collectible != null) return false

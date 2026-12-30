@@ -9,6 +9,8 @@
 
 package com.radolyn.ayugram.messages;
 
+import org.telegram.tlgen.*;
+
 
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.MessageObject;
@@ -96,7 +98,7 @@ public class AyuSavePreferences {
                 return !fromUser.bot || NaConfig.INSTANCE.getSaveDeletedMessageForBotUser().Bool();
             } else {
                 final MessagesStorage messagesStorage = MessagesStorage.getInstance(accountId);
-                final TLRPC.User[] user = {null};
+                final TLGen_User[] user = {null};
                 if (Thread.currentThread() == messagesStorage.getStorageQueue()) {
                     user[0] = messagesStorage.getUser(userId);
                 } else {
@@ -142,7 +144,7 @@ public class AyuSavePreferences {
             return true;
         }
         try {
-            TLRPC.Dialog dialog = MessagesController.getInstance(accountId).dialogs_dict.get(dialogId);
+            TLGen_Dialog dialog = MessagesController.getInstance(accountId).dialogs_dict.get(dialogId);
             return dialog == null || dialog.folder_id != 1;
         } catch (Exception e) {
             return true;

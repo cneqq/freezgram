@@ -174,16 +174,9 @@ public class FeedActivity extends BaseFragment implements NotificationCenter.Not
         chatArgs.putInt("searchType", FEED_SEARCH_TYPE);
         chatArgs.putBoolean(ARG_HAS_MAIN_TABS, hasMainTabs);
         chatContainer = new ChatActivityContainer(context, getParentLayout(), chatArgs) {
-            private boolean activityCreated;
-
             @Override
-            protected void initChatActivity() {
-                if (activityCreated) {
-                    return;
-                }
-                activityCreated = true;
+            protected void onChatCreated() {
                 FeedActivity.this.embeddedChatCreated = true;
-                super.initChatActivity();
                 applyFloatingWindowLayout();
                 setupChatActionBar();
                 setupChatTitle();
@@ -504,9 +497,7 @@ public class FeedActivity extends BaseFragment implements NotificationCenter.Not
             }
             chatContainer.chatActivity.setFeedChannelsChangedCallback(null);
             chatContainer.chatActivity.setGlassSourceInvalidationCallback(null);
-            if (embeddedChatCreated) {
-                chatContainer.chatActivity.onFragmentDestroy();
-            }
+            chatContainer.destroy();
         }
         embeddedChatCreated = false;
         chatContainer = null;

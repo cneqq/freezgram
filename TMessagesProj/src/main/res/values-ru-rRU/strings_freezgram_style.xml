@@ -29,6 +29,10 @@
     <string name="FreezgramStyleMenus">Меню, кнопки и вложения</string>
     <string name="FreezgramStyleGlass">Стекло</string>
     <string name="FreezgramStyleAppearance">Внешний вид</string>
+    <string name="FreezgramRefractionMode">Режим преломления</string>
+    <string name="FreezgramRefractionStandard">Стандартный</string>
+    <string name="FreezgramRefractionWater">Вода</string>
+    <string name="FreezgramRefractionDiamond">Алмаз</string>
     <string name="FreezgramStyleAdvanced">Дополнительно</string>
     <string name="FreezgramStyleExpand">Показать</string>
     <string name="FreezgramStyleCollapse">Скрыть</string>

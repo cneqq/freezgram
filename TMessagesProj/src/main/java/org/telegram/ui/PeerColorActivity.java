@@ -84,8 +84,8 @@ import org.telegram.messenger.utils.DrawableUtils;
 import org.telegram.messenger.utils.ViewOutlineProviderImpl;
 import org.telegram.messenger.utils.tlutils.AmountUtils;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_account;
 import org.telegram.tgnet.tl.TL_stars;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -249,13 +249,13 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
         public void setupValues() {
             if (type == PAGE_PROFILE) {
                 if (dialogId < 0) {
-                    TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
+                    TLGen_Chat chat = getMessagesController().getChat(-dialogId);
                     selectedColor = ChatObject.getProfileColorId(chat);
                     selectedEmoji = ChatObject.getProfileEmojiId(chat);
                     selectedEmojiCollectible = chat != null && chat.emoji_status instanceof TLRPC.TL_emojiStatusCollectible ? (TLRPC.TL_emojiStatusCollectible) chat.emoji_status : null;
                     selectedPeerCollectible = null;
                 } else {
-                    TLRPC.User user = getUserConfig().getCurrentUser();
+                    TLGen_User user = getUserConfig().getCurrentUser();
                     selectedColor = UserObject.getProfileColorId(user);
                     selectedEmoji = UserObject.getProfileEmojiId(user);
                     final TLRPC.EmojiStatus visualStatus = UserObject.getVisualEmojiStatus(user);
@@ -264,13 +264,13 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                 }
             } else {
                 if (dialogId < 0) {
-                    TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
+                    TLGen_Chat chat = getMessagesController().getChat(-dialogId);
                     selectedColor = ChatObject.getColorId(chat);
                     selectedEmoji = ChatObject.getEmojiId(chat);
                     selectedEmojiCollectible = null;
                     selectedPeerCollectible = chat != null && chat.color instanceof TLRPC.TL_peerColorCollectible ? (TLRPC.TL_peerColorCollectible) chat.color : null;
                 } else {
-                    TLRPC.User user = getUserConfig().getCurrentUser();
+                    TLGen_User user = getUserConfig().getCurrentUser();
                     selectedColor = UserObject.getColorId(user);
                     selectedEmoji = UserObject.getEmojiId(user);
                     selectedEmojiCollectible = null;
@@ -904,7 +904,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
 
         public boolean hasUnsavedChanged() {
             if (isChannel) {
-                final TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
+                final TLGen_Chat chat = getMessagesController().getChat(-dialogId);
                 if (chat == null) return false;
                 if (type == PAGE_NAME) {
                     return !(selectedColor == ChatObject.getColorId(chat) && selectedEmoji == ChatObject.getEmojiId(chat) && eq(chat != null && chat.color instanceof TLRPC.TL_peerColorCollectible ? (TLRPC.TL_peerColorCollectible) chat.color : null, selectedPeerCollectible));
@@ -912,7 +912,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                     return !(selectedColor == (chat != null && chat.emoji_status instanceof TLRPC.TL_emojiStatusCollectible ? -1 : ChatObject.getProfileColorId(chat)) && selectedEmoji == (chat != null && chat.emoji_status instanceof TLRPC.TL_emojiStatusCollectible ? 0 : ChatObject.getOnlyProfileEmojiId(chat)) && eq(chat == null ? null : chat.emoji_status, selectedEmojiCollectible));
                 }
             } else {
-                final TLRPC.User me = getUserConfig().getCurrentUser();
+                final TLGen_User me = getUserConfig().getCurrentUser();
                 if (me == null) return false;
                 if (type == PAGE_NAME) {
                     final boolean a = selectedColor == (me.color instanceof TLRPC.TL_peerColorCollectible ? -1 : UserObject.getColorId(me));
@@ -1178,7 +1178,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                 giftsTabsRow = rowCount++;
                 if (selectedTabGift == null) {
                     for (int i = 0; i < giftsList.gifts.size(); ++i) {
-                        TL_stars.SavedStarGift savedGift = giftsList.gifts.get(i);
+                        TLGen_SavedStarGift savedGift = giftsList.gifts.get(i);
                         if (savedGift.gift instanceof TL_stars.TL_starGiftUnique) {
                             uniqueGifts.add((TL_stars.TL_starGiftUnique) savedGift.gift);
                         }
@@ -1962,7 +1962,8 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
             finishFragment();
         } else {
             LocalPeerColorHelper.apply(namePage.selectedColor, namePage.selectedEmoji, profilePage.selectedColor, profilePage.selectedEmoji);
-            final TLRPC.User me = getUserConfig().getCurrentUser();
+            final TLGen_User me = getUserConfig().getCurrentUser();
+            final ArrayList<TLMethod_account_updateColor> colorRequests = new ArrayList<>();
             if (me.color == null) {
                 me.color = new TLRPC.TL_peerColor();
                 me.color.flags |= 1;
@@ -1974,7 +1975,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                             (namePage.selectedPeerCollectible == null ? 0 : namePage.selectedPeerCollectible.collectible_id) != (me.color instanceof TLRPC.TL_peerColorCollectible ? me.color.collectible_id : 0)
             ) {
                 applyingName = true;
-                final TL_account.updateColor req = new TL_account.updateColor();
+                final TLMethod_account_updateColor req = new TLMethod_account_updateColor();
                 me.flags2 |= 256;
                 me.color.flags |= 1;
                 if (namePage.selectedPeerCollectible != null) {
@@ -1999,7 +2000,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                         me.color.background_emoji_id = 0;
                     }
                 }
-                if (getUserConfig().isPremium()) getConnectionsManager().sendRequest(req, null);
+                if (getUserConfig().isPremium()) colorRequests.add(req);
             }
             if (
                     profilePage.selectedColor != UserObject.getProfileColorId(me) ||
@@ -2010,7 +2011,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                 if (me.profile_color == null) {
                     me.profile_color = new TLRPC.TL_peerColor();
                 }
-                TL_account.updateColor req = new TL_account.updateColor();
+                TLMethod_account_updateColor req = new TLMethod_account_updateColor();
                 req.for_profile = true;
                 me.flags2 |= 512;
                 if (profilePage.selectedColor < 0) {
@@ -2038,7 +2039,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                     me.profile_color.flags &=~ 2;
                     me.profile_color.background_emoji_id = 0;
                 }
-                if (getUserConfig().isPremium()) getConnectionsManager().sendRequest(req, null);
+                if (getUserConfig().isPremium()) colorRequests.add(req);
             }
             final TLRPC.EmojiStatus visualStatus = UserObject.getVisualEmojiStatus(me);
             if (!eq(visualStatus, profilePage.selectedEmojiCollectible) && (profilePage.selectedEmojiCollectible != null || DialogObject.isEmojiStatusCollectible(visualStatus))) {
@@ -2059,7 +2060,17 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                     status.collectible_id = gift.id;
                     new_emoji_status = status;
                 }
-                getMessagesController().updateEmojiStatus(0, new_emoji_status, gift);
+                // the colours go after the status: sent together, the server may keep the status it had
+                final ArrayList<TLMethod_account_updateColor> afterStatus = new ArrayList<>(colorRequests);
+                colorRequests.clear();
+                getMessagesController().updateEmojiStatus(0, new_emoji_status, gift, afterStatus.isEmpty() ? null : () -> {
+                    for (TLMethod_account_updateColor req : afterStatus) {
+                        sendColorRequest(req);
+                    }
+                });
+            }
+            for (TLMethod_account_updateColor req : colorRequests) {
+                sendColorRequest(req);
             }
             getMessagesController().putUser(me, false);
             getUserConfig().saveConfig(true);
@@ -2068,6 +2079,13 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
         }
         applying = true;
         getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_EMOJI_STATUS);
+    }
+
+    /** An own change: answers that race it do not bring the user back as it was, see MessagesController.beginSelfEdit. */
+    private void sendColorRequest(TLMethod_account_updateColor req) {
+        final MessagesController controller = getMessagesController();
+        controller.beginSelfEdit();
+        getConnectionsManager().sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(controller::endSelfEdit));
     }
 
     private void showBulletin() {
@@ -2123,7 +2141,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
         getNotificationCenter().removeObserver(this, NotificationCenter.starGiftsLoaded);
     }
 
-    private List<TLRPC.TL_availableReaction> getAvailableReactions() {
+    private List<TLGen_AvailableReaction> getAvailableReactions() {
         return getMediaDataController().getReactionsList();
     }
 
@@ -2323,7 +2341,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
         public ChangeNameColorCell(int currentAccount, long dialogId, Context context, Theme.ResourcesProvider resourcesProvider) {
             super(context);
             MessagesController mc = MessagesController.getInstance(currentAccount);
-            TLRPC.Chat chat = mc.getChat(-dialogId);
+            TLGen_Chat chat = mc.getChat(-dialogId);
 
             this.currentAccount = currentAccount;
             this.isChannelOrGroup = dialogId < 0;
@@ -2388,7 +2406,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
             }
         }
 
-        public void set(TLRPC.Chat chat, boolean divider) {
+        public void set(TLGen_Chat chat, boolean divider) {
             if (chat == null) {
                 return;
             }
@@ -2447,7 +2465,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
             }
         }
 
-        public void set(TLRPC.User user) {
+        public void set(TLGen_User user) {
             if (user == null) {
                 return;
             }
@@ -3356,7 +3374,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
             long botVerificationId = 0, emojiStatusId = 0;
             CharSequence title;
             if (isChannel) {
-                TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
+                TLGen_Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
                 title = chat == null ? "" : chat.title;
 
                 avatarDrawable.setInfo(currentAccount, chat);
@@ -3365,7 +3383,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                 botVerificationId = DialogObject.getBotVerificationIcon(chat);
                 emojiStatusId = chat != null ? DialogObject.getEmojiStatusDocumentId(chat.emoji_status) : 0;
             } else {
-                TLRPC.User user = UserConfig.getInstance(currentAccount).getCurrentUser();
+                TLGen_User user = UserConfig.getInstance(currentAccount).getCurrentUser();
                 title = UserObject.getUserName(user);
 
                 avatarDrawable.setInfo(currentAccount, user);
@@ -3386,8 +3404,8 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
             titleView.setRightDrawable(statusEmoji);
 
             if (isChannel) {
-                TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
-                TLRPC.ChatFull chatFull = MessagesController.getInstance(currentAccount).getChatFull(-dialogId);
+                TLGen_Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
+                TLGen_ChatFull chatFull = MessagesController.getInstance(currentAccount).getChatFull(-dialogId);
                 if (chatFull != null && chatFull.participants_count > 0) {
                     if (ChatObject.isChannelAndNotMegaGroup(chat)) {
                         subtitleView.setText(LocaleController.formatPluralStringComma("Subscribers", chatFull.participants_count));
@@ -3781,8 +3799,8 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
     public static class GiftCell extends FrameLayout {
 
         public long id;
-        public TL_stars.starGiftAttributeBackdrop backdrop;
-        public TL_stars.starGiftAttributePattern pattern;
+        public TLGen_StarGiftAttribute_starGiftAttributeBackdrop backdrop;
+        public TLGen_StarGiftAttribute_starGiftAttributePattern pattern;
 
         public final FrameLayout card;
         public final GiftSheet.CardBackground cardBackground;
@@ -3817,22 +3835,22 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
 
             setSticker(gift.getDocument(), gift);
 
-            backdrop = findAttribute(gift.attributes, TL_stars.starGiftAttributeBackdrop.class);
-            pattern = findAttribute(gift.attributes, TL_stars.starGiftAttributePattern.class);
+            backdrop = findAttribute(gift.attributes, TLGen_StarGiftAttribute_starGiftAttributeBackdrop.class);
+            pattern = findAttribute(gift.attributes, TLGen_StarGiftAttribute_starGiftAttributePattern.class);
 
             cardBackground.setBackdrop(backdrop);
             cardBackground.setPattern(pattern);
         }
 
-        public void set(int index, TL_stars.SavedStarGift g) {
+        public void set(int index, TLGen_SavedStarGift g) {
             id = g.gift.id;
             final boolean center = index % 3 == 1;
             setPadding(center ? dp(4) : 0, 0, center ? dp(4) : 0, 0);
 
             setSticker(g.gift.getDocument(), g.gift);
 
-            backdrop = findAttribute(g.gift.attributes, TL_stars.starGiftAttributeBackdrop.class);
-            pattern = findAttribute(g.gift.attributes, TL_stars.starGiftAttributePattern.class);
+            backdrop = findAttribute(g.gift.attributes, TLGen_StarGiftAttribute_starGiftAttributeBackdrop.class);
+            pattern = findAttribute(g.gift.attributes, TLGen_StarGiftAttribute_starGiftAttributePattern.class);
 
             cardBackground.setBackdrop(backdrop);
             cardBackground.setPattern(pattern);
@@ -3894,11 +3912,11 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
 
             @Override
             public void bindView(View view, UItem item, boolean divider, UniversalAdapter adapter, UniversalRecyclerView listView) {
-                ((GiftCell) view).set(-1, (TL_stars.SavedStarGift) item.object);
+                ((GiftCell) view).set(-1, (TLGen_SavedStarGift) item.object);
                 ((GiftCell) view).setSelected(item.checked, false);
             }
 
-            public static UItem asGiftCell(TL_stars.SavedStarGift gift) {
+            public static UItem asGiftCell(TLGen_SavedStarGift gift) {
                 UItem item = UItem.ofFactory(Factory.class);
                 item.object = gift;
                 return item;

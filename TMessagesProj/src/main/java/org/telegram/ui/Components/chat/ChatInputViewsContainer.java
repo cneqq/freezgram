@@ -358,7 +358,12 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         final boolean split = hasSplitComposerBackground();
         final int previewHeight = split && composerPreviewDrawable != null ? Math.round(getComposerPreviewHeight()) : 0;
         if (previewHeight > 0) {
-            composerPreviewBounds.set(tmpRect.left, tmpRect.top, tmpRect.right, tmpRect.top + previewHeight + dp(5));
+            // The drawable has 7dp of transparent padding at BOTH edges. The old
+            // +5dp painted only 39dp of a 48dp reply row; its second line ends
+            // at 42dp. Cover the row in iOS mode, leaving 2dp before the field.
+            final int previewBleed = app.exteraless.appearance.AppearanceConfig.iosMode()
+                    ? 2 * dp(7) - dp(2) : dp(5);
+            composerPreviewBounds.set(tmpRect.left, tmpRect.top, tmpRect.right, tmpRect.top + previewHeight + previewBleed);
             composerPreviewDrawable.setBounds(composerPreviewBounds);
             composerPreviewDrawable.setAlpha(Math.round(inputBubbleBaseAlpha * Math.min(1f, previewHeight / (float) dp(20))));
             tmpRect.top += previewHeight;

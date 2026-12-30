@@ -1,5 +1,7 @@
 package com.radolyn.ayugram.ui;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -11,7 +13,6 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Paint;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.SparseArray;
@@ -54,6 +55,8 @@ import org.telegram.ui.ActionBar.ActionBarMenu;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.ActionBarPopupWindow;
+import org.telegram.ui.ActionBar.ServiceFill;
+import org.telegram.ui.ActionBar.ServiceType;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.ChatActionCell;
 import org.telegram.ui.Cells.ChatMessageCell;
@@ -364,8 +367,8 @@ public class AyuViewDeleted extends NekoDelegateFragment {
         var peer = getMessagesController().getUserOrChat(dialogId);
         String name = switch (peer) {
             case null -> getString(R.string.ViewDeleted);
-            case TLRPC.User user -> user.first_name;
-            case TLRPC.Chat chat -> chat.title;
+            case TLGen_User user -> user.first_name;
+            case TLGen_Chat chat -> chat.title;
             default -> getString(R.string.ViewDeleted);
         };
 
@@ -476,15 +479,13 @@ public class AyuViewDeleted extends NekoDelegateFragment {
         frameLayout.addView(floatingDateView, LayoutHelper.createFrameMarginPx(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, actionBarOffset + dp(4), 0, 0));
 
         emptyView = new AppCompatTextView(context) {
+            private final ServiceFill serviceFill = new ServiceFill(getResourceProvider());
+
             @Override
             protected void onDraw(Canvas canvas) {
-                Theme.applyServiceShaderMatrix(getMeasuredWidth(), frameLayout.getBackgroundSizeY(), getX(), getY());
-                Paint backgroundPaint = getThemedPaint(Theme.key_paint_chatActionBackground);
+                Theme.setServicePositionForView(this, frameLayout, serviceFill);
                 AndroidUtilities.rectTmp.set(0, 0, getWidth(), getHeight());
-                canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(30), dp(30), backgroundPaint);
-                if (Theme.hasGradientService()) {
-                    canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(30), dp(30), Theme.getThemePaint(Theme.key_paint_chatActionBackgroundDarken, getResourceProvider()));
-                }
+                canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(30), dp(30), serviceFill.getPaint(ServiceType.ACTION, 1f));
                 super.onDraw(canvas);
             }
         };
@@ -784,7 +785,7 @@ public class AyuViewDeleted extends NekoDelegateFragment {
                     } else if (DialogObject.isUserDialog(did)) {
                         args.putLong("user_id", did);
                     } else {
-                        TLRPC.Chat chat = getMessagesController().getChat(-did);
+                        TLGen_Chat chat = getMessagesController().getChat(-did);
                         if (chat != null && chat.migrated_to != null) {
                             args.putLong("migrated_to", did);
                             did = -chat.migrated_to.channel_id;

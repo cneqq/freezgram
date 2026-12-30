@@ -44,6 +44,7 @@ import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.Components.AudioPlayerAlert;
 import org.telegram.ui.Components.SwipeGestureSettingsView;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.LaunchActivity;
 
 import java.io.File;
@@ -348,6 +349,23 @@ public class SharedConfig {
     public static boolean pauseMusicOnRecord = false;
     public static boolean pauseMusicOnMedia = false;
     public static boolean compactMode = false;
+    private static int bubblesForced;
+    private static boolean bubblesForcedSaved;
+
+    /** Lays out and draws what follows as bubbles whatever the message style (previews built for bubbles); pair with {@link #popBubbles()}. */
+    public static void pushBubbles() {
+        if (bubblesForced++ == 0) {
+            bubblesForcedSaved = compactMode;
+            compactMode = false;
+        }
+    }
+
+    public static void popBubbles() {
+        if (bubblesForced > 0 && --bubblesForced == 0) {
+            compactMode = bubblesForcedSaved;
+        }
+    }
+
     public static boolean noiseSupression;
     public static boolean debugWebView;
     /** Experimental: a widget frame unchanged for a third of a second is drawn from a compositing layer. */
@@ -385,7 +403,7 @@ public class SharedConfig {
     public static boolean photoHighQualityDefault;
     public static boolean photoLiveDefault;
 
-    public static TLRPC.TL_help_appUpdate pendingAppUpdate;
+    public static TLGen_help_AppUpdate_appUpdate pendingAppUpdate;
     public static int pendingAppUpdateBuildVersion;
     public static long lastUpdateCheckTime;
 
@@ -747,7 +765,6 @@ public class SharedConfig {
             saveStreamMedia = preferences.getBoolean("saveStreamMedia", true);
             pauseMusicOnRecord = preferences.getBoolean("pauseMusicOnRecord", true);
             pauseMusicOnMedia = preferences.getBoolean("pauseMusicOnMedia", false);
-            // compact mode is still in development: private beta only
             compactMode = preferences.getBoolean("compactMode", false);
             forceDisableTabletMode = preferences.getBoolean("forceDisableTabletMode", false);
             streamAllVideo = preferences.getBoolean("streamAllVideo", BuildVars.DEBUG_VERSION);
@@ -903,7 +920,7 @@ public class SharedConfig {
         return false;
     }
 
-    public static boolean setNewAppVersionAvailable(TLRPC.TL_help_appUpdate update) {
+    public static boolean setNewAppVersionAvailable(TLGen_help_AppUpdate_appUpdate update) {
         pendingAppUpdate = null;
         pendingAppUpdateBuildVersion = 0;
         lastUpdateCheckTime = 0;
@@ -1478,9 +1495,19 @@ public class SharedConfig {
         editor.apply();
     }
 
-    /** Compact mode of a dialog: the app's setting, and agent bot chats are always compact. */
-    public static boolean isCompactMode(int currentAccount, long dialogId) {
-        return compactMode || dialogId > 0 && AppGlobalConfig.getInstance(currentAccount).agentBotIds.contains(dialogId);
+    // [STYLE-PICKER] Bubbles: every chat in bubbles, Plain: every chat without bubbles; the values are the picker's order
+    public static final int MESSAGE_STYLE_BUBBLES = 0;
+    public static final int MESSAGE_STYLE_PLAIN = 1;
+
+    public static int getMessageStyle() {
+        return compactMode ? MESSAGE_STYLE_PLAIN : MESSAGE_STYLE_BUBBLES;
+    }
+
+    public static void setMessageStyle(int style) {
+        compactMode = style == MESSAGE_STYLE_PLAIN;
+        MessagesController.getGlobalMainSettings().edit()
+            .putBoolean("compactMode", compactMode)
+            .apply();
     }
 
     public static void toggleCompactMode() {
@@ -1932,7 +1959,7 @@ public class SharedConfig {
     }
 
     public static boolean canBlurChat() {
-        return true;
+        return LiteMode.isBlurSupported();
     }
 
     public static boolean chatBlurEnabled() {
@@ -1992,10 +2019,6 @@ public class SharedConfig {
         return getDevicePerformanceClass() >= PERFORMANCE_CLASS_HIGH;
     }
 
-    public static boolean deviceIsAverage() {
-        return getDevicePerformanceClass() <= PERFORMANCE_CLASS_AVERAGE;
-    }
-
     public static void toggleUseNewBlur() {
         useNewBlur = !useNewBlur;
         ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE)
@@ -2003,6 +2026,11 @@ public class SharedConfig {
                 .putBoolean("useNewBlur", useNewBlur)
                 .apply();
     }
+
+    public static boolean deviceIsAverage() {
+        return getDevicePerformanceClass() <= PERFORMANCE_CLASS_AVERAGE;
+    }
+
 
 
 

@@ -357,6 +357,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
 
         try {
             updateAboutTextColor();
+            getAboutTextPaint().setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
             if (firstThreeLinesLayout == null || !shouldExpand) {
                 if (textLayout != null) {
                     textLayout.draw(canvas);

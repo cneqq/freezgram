@@ -1,5 +1,7 @@
 package app.exteraless.drawer;
 
+import org.telegram.tlgen.*;
+
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
@@ -1104,7 +1106,7 @@ public class DrawerContainer extends FrameLayout implements NotificationCenter.N
             return;
         }
         final int account = UserConfig.selectedAccount;
-        final TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
+        final TLGen_User user = UserConfig.getInstance(account).getCurrentUser();
         if (user == null || !MessagesController.getInstance(account).isPremiumUser(user)) {
             return;
         }

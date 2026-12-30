@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.ui;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
@@ -85,7 +87,7 @@ public class PinnedReactionsActivity extends BaseFragment {
     public static final int PAGE_CHATS = 0;
     public static final int PAGE_CHANNELS = 1;
     public static final int PINNED_REACTIONS_LIMIT = 7;
-    private final List<TLRPC.TL_availableReaction> allAvailableReactions = new ArrayList<>();
+    private final List<TLGen_AvailableReaction> allAvailableReactions = new ArrayList<>();
     private Page chatsPage;
     private Page channelsPage;
     private ViewPagerFixed viewPager;
@@ -486,7 +488,7 @@ public class PinnedReactionsActivity extends BaseFragment {
                         JSONObject jsonObject = object.getJSONObject(i);
                         if (jsonObject.has("emoticon")) {
                             String emoji = jsonObject.getString("emoticon").replace("\uFE0F", "");
-                            TLRPC.TL_availableReaction availableReaction = getMediaDataController().getReactionsMap().get(emoji);
+                            TLGen_AvailableReaction availableReaction = getMediaDataController().getReactionsMap().get(emoji);
                             if (availableReaction == null) {
                                 continue;
                             }
@@ -582,7 +584,7 @@ public class PinnedReactionsActivity extends BaseFragment {
                     if (!selectedCustomEmojisList.contains(documentId)) {
                         if (type == PAGE_CHANNELS) {
                             boolean isReactionEmoji = false;
-                            for (TLRPC.TL_availableReaction availableReaction : allAvailableReactions) {
+                            for (TLGen_AvailableReaction availableReaction : allAvailableReactions) {
                                 if (documentId == availableReaction.activate_animation.id) {
                                     isReactionEmoji = true;
                                     break;
@@ -900,7 +902,7 @@ public class PinnedReactionsActivity extends BaseFragment {
                 JSONObject object = new JSONObject();
 
                 boolean isReactionEmoji = false;
-                for (TLRPC.TL_availableReaction availableReaction : allAvailableReactions) {
+                for (TLGen_AvailableReaction availableReaction : allAvailableReactions) {
                     if (documentId == availableReaction.activate_animation.id) {
                         try {
                             object.put("emoticon", availableReaction.reaction.replace("\uFE0F", ""));

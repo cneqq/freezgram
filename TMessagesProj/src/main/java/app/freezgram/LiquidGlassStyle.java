@@ -36,6 +36,11 @@ public final class LiquidGlassStyle {
     public static int refraction() {
         return AppearanceConfig.iosMode() ? AppearanceConfig.iosGlassIntensity() : AppearanceConfig.navigationGlassIntensity();
     }
+    private static int refractionMode() {
+        final int mode = AppearanceConfig.glassRefractionMode();
+        return mode >= 1 && mode <= 2 ? mode : 0;
+    }
+
     public static boolean enhanceColors() {
         return AppearanceConfig.iosMode() ? AppearanceConfig.iosGlassEnhanceColors() : AppearanceConfig.glassEnhanceColors();
     }
@@ -55,7 +60,7 @@ public final class LiquidGlassStyle {
         int optics = ((blurRadiusDp() * 101 + refraction()) * 102 + transparency + 1) * 21 + thickness;
         int flags = (ios ? 1 : 0) | (enhanceColors() ? 2 : 0) | (wallpaperDim() ? 4 : 0)
                 | (!ios && AppearanceConfig.chatHeaderGlassDim() ? 8 : 0);
-        return optics * 16 + flags;
+        return (optics * 16 + flags) * 3 + refractionMode();
     }
     public static void configure(BlurredBackgroundDrawable drawable) {
         configure(drawable, false);
@@ -69,7 +74,11 @@ public final class LiquidGlassStyle {
         boolean iosMode = AppearanceConfig.iosMode();
         drawable.setFreezgramGlass(!iosMode);
         drawable.setIosGlass(iosMode && iosSurface);
-        if (iosMode && !iosSurface) return;
+        if (iosMode && !iosSurface) {
+            drawable.setRefractionMode(0);
+            return;
+        }
+        drawable.setRefractionMode(refractionMode());
         drawable.setThickness(AndroidUtilities.dp(iosMode ? AppearanceConfig.iosGlassEdge() : 12));
         drawable.setIntensity(refraction() / 100f);
     }

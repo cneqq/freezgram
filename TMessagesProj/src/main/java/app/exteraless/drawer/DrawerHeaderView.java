@@ -1,5 +1,7 @@
 package app.exteraless.drawer;
 
+import org.telegram.tlgen.*;
+
 import android.content.Context;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
@@ -280,7 +282,7 @@ public class DrawerHeaderView extends FrameLayout {
 
     public void updateUserInfo() {
         final int account = UserConfig.selectedAccount;
-        final TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
+        final TLGen_User user = UserConfig.getInstance(account).getCurrentUser();
         if (user == null) {
             return;
         }

@@ -69,8 +69,8 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.ConnectionsManager;
-import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.Vector;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -131,7 +131,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
     private int startDragX;
 
     private LocaleController.LocaleInfo localeInfo;
-    private TLRPC.TL_langPackLanguage suggestedLanguagePack;
+    private TLGen_LangPackLanguage suggestedLanguagePack;
 
     private boolean destroyed;
     private NotificationCenter.NotificationCenterDelegate switchLanguageDelegate;
@@ -516,7 +516,8 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
     }
 
     private void requestContinueText(LocaleController.LocaleInfo targetLocaleInfo, String showedLanguage) {
-        TLRPC.TL_langpack_getStrings req = new TLRPC.TL_langpack_getStrings();
+        TLMethod_langpack_getStrings req = new TLMethod_langpack_getStrings();
+        req.lang_pack = "android";
         req.lang_code = targetLocaleInfo.getLangCode();
         req.keys.add("ContinueOnThisLanguage");
         ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> {
@@ -526,8 +527,8 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             if (vector.objects.isEmpty()) {
                 return;
             }
-            final TLRPC.LangPackString string = (TLRPC.LangPackString) vector.objects.get(0);
-            if (string instanceof TLRPC.TL_langPackString) {
+            final TLGen_LangPackString string = (TLGen_LangPackString) vector.objects.get(0);
+            if (string instanceof TLGen_LangPackString_langPackString) {
                 AndroidUtilities.runOnUIThread(() -> {
                     if (!destroyed) {
                         localeInfo = targetLocaleInfo;
@@ -552,11 +553,11 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             return;
         }
 
-        TLRPC.TL_langpack_getLanguage req = new TLRPC.TL_langpack_getLanguage();
+        TLMethod_langpack_getLanguage req = new TLMethod_langpack_getLanguage();
         req.lang_pack = "android";
         req.lang_code = betaLangCode.replace('_', '-');
         ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> {
-            if (!(response instanceof TLRPC.TL_langPackLanguage language)) {
+            if (!(response instanceof TLGen_LangPackLanguage language)) {
                 return;
             }
             LocaleController.LocaleInfo info = LocaleHelper.localeInfoFromLanguage(language);

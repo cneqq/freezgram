@@ -57,7 +57,7 @@ public final class MainTabsHelper {
     }
 
     public static boolean isNewsTabShown(int account) {
-        return !AppearanceConfig.hideNewsTab() && MessagesController.getInstance(account).newsFeedAllowed();
+        return MessagesController.getInstance(account).newsFeedAllowed();
     }
 
     public static boolean hasContactsOrFeedTab() {

@@ -1,5 +1,7 @@
 package app.exteraless.drawer;
 
+import org.telegram.tlgen.*;
+
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
@@ -541,7 +543,7 @@ public class DrawerAccountPickerView extends FrameLayout {
         }
 
         public void bind(int account) {
-            final TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
+            final TLGen_User user = UserConfig.getInstance(account).getCurrentUser();
             if (user == null) {
                 return;
             }

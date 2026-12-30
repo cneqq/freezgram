@@ -24,6 +24,7 @@ import android.view.View;
 import android.view.ViewConfiguration;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 import org.telegram.ui.recyclerview.ChatListItemAnimator;
 
@@ -46,7 +47,10 @@ import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.MessageDrawable;
+import org.telegram.ui.ActionBar.ServiceFill;
+import org.telegram.ui.ActionBar.ServiceType;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.ChatActionCell;
 import org.telegram.ui.Cells.ChatMessageCell;
@@ -72,6 +76,12 @@ import tw.nekomimi.nekogram.filters.ReactionFilter;
 import xyz.nextalone.nagram.NaConfig;
 
 public class ReactionsLayoutInBubble {
+
+    private static final int COMPACT_REACTION_EMOJI_SHRINK = 2;
+
+    private static boolean isCompact(View parentView) {
+        return parentView instanceof ChatMessageCell && ((ChatMessageCell) parentView).isCompactMode();
+    }
 
     private final static int ANIMATION_TYPE_IN = 1;
     private final static int ANIMATION_TYPE_OUT = 2;
@@ -139,18 +149,22 @@ public class ReactionsLayoutInBubble {
     private final static Comparator<TLObject> usersComparator = (user1, user2) -> (int) (getPeerId(user1) - getPeerId(user2));
 
     private static long getPeerId(TLObject object) {
-        if (object instanceof TLRPC.User) {
-            return ((TLRPC.User) object).id;
+        if (object instanceof TLGen_User) {
+            return ((TLGen_User) object).id;
         }
-        if (object instanceof TLRPC.Chat) {
-            return ((TLRPC.Chat) object).id;
+        if (object instanceof TLGen_Chat) {
+            return ((TLGen_Chat) object).id;
         }
         return 0;
     }
 
     public boolean tags;
-    public ReactionsLayoutInBubble(View parentView) {
+    /** The service fill of the parent view: reactions over the wallpaper fill with it at the parent's place. */
+    private final @Nullable ServiceFill serviceFill;
+
+    public ReactionsLayoutInBubble(View parentView, @Nullable ServiceFill serviceFill) {
         this.parentView = parentView;
+        this.serviceFill = serviceFill;
         currentAccount = UserConfig.selectedAccount;
         initPaints(resourcesProvider);
         touchSlop = ViewConfiguration.get(ApplicationLoader.applicationContext).getScaledTouchSlop();
@@ -182,7 +196,7 @@ public class ReactionsLayoutInBubble {
                     && messageObject.messageOwner.action == null;*/
 
             if (forceLikeDislikeReactions && messageObject.messageOwner.reactions == null) {
-                messageObject.messageOwner.reactions = new TLRPC.TL_messageReactions();
+                messageObject.messageOwner.reactions = new TLGen_MessageReactions_messageReactions();
             }
 
             comparator.dialogId = messageObject.getDialogId();
@@ -194,7 +208,7 @@ public class ReactionsLayoutInBubble {
                 boolean includeEmptyLikeButton = forceLikeDislikeReactions;
                 boolean includeEmptyDislikeButton = forceLikeDislikeReactions;
 
-                final TLRPC.ChatFull chatInfo = MessagesController.getInstance(currentAccount).getChatFull(-messageObject.getDialogId());
+                final TLGen_ChatFull chatInfo = MessagesController.getInstance(currentAccount).getChatFull(-messageObject.getDialogId());
                 if (!isSmall && !visibleReactionCounts.isEmpty() && chatInfo != null && chatInfo.paid_reactions_available) {
                     boolean hasPaidReaction = false;
                     for (int i = 0; i < visibleReactionCounts.size(); i++) {
@@ -262,8 +276,8 @@ public class ReactionsLayoutInBubble {
 
                         if (messageObject.getDialogId() > 0 && !UserObject.isReplyUser(messageObject.getDialogId())) {
                             users = new ArrayList<>();
-                            TLRPC.User me = UserConfig.getInstance(currentAccount).getCurrentUser();
-                            TLRPC.User dialogUser = MessagesController.getInstance(currentAccount).getUser(messageObject.getDialogId());
+                            TLGen_User me = UserConfig.getInstance(currentAccount).getCurrentUser();
+                            TLGen_User dialogUser = MessagesController.getInstance(currentAccount).getUser(messageObject.getDialogId());
                             if (reactionCount.count == 2) {
                                 if (me != null) {
                                     users.add(me);
@@ -289,7 +303,7 @@ public class ReactionsLayoutInBubble {
                             }
                         } else if (reactionCount.count <= 3 && totalCount <= 3) {
                             for (int j = 0; j < messageObject.messageOwner.reactions.recent_reactions.size(); j++) {
-                                TLRPC.MessagePeerReaction recent = messageObject.messageOwner.reactions.recent_reactions.get(j);
+                                TLGen_MessagePeerReaction recent = messageObject.messageOwner.reactions.recent_reactions.get(j);
                                 if (recent != null && ReactionFilter.isBlockedPeer(currentAccount, messageObject.getDialogId(), MessageObject.getPeerId(recent.peer_id))) {
                                     continue;
                                 }
@@ -360,6 +374,7 @@ public class ReactionsLayoutInBubble {
         }
         final float reactionScale = 1f + Utilities.clamp(SharedConfig.chatFontSizeDelta(), 14, -4) * .025f;
         reactionLineWidths.clear();
+        final int chipHeight = parentView instanceof ChatMessageCell ? ((ChatMessageCell) parentView).getReactionHeight() : dp(26);
         int maxWidth = 0;
         int currentX = 0;
         int currentY = 0;
@@ -404,7 +419,7 @@ public class ReactionsLayoutInBubble {
                     button.width += (int) Math.ceil(button.counterDrawable.getCurrentWidth() * reactionScale) + button.reactionDp(2);
                 }
             } else {
-                button.height = button.reactionDp(button.iosTextMetrics ? 30 : 26);
+                button.height = button.iosTextMetrics ? button.reactionDp(30) : Math.round(chipHeight * reactionScale);
                 button.width = button.reactionDp(8) + button.reactionDp(20)
                         + button.reactionDp(button.animatedEmojiDrawable != null ? 6 : 4);
                 if (button.avatarsDrawable != null && !button.users.isEmpty()) {
@@ -417,10 +432,12 @@ public class ReactionsLayoutInBubble {
                 } else if (button.hasName) {
                     button.width += button.textDrawable.getAnimateToWidth() * reactionScale + button.reactionDp(8);
                 } else if (button.counterDrawable.getCurrentWidth() > 0) {
-                    button.width += (int) Math.ceil(button.counterDrawable.getCurrentWidth() * reactionScale) + button.reactionDp(8);
+                    // compact mode: 1 dp more air between the count and the chip's edge
+                    button.width += (int) Math.ceil(button.counterDrawable.getCurrentWidth() * reactionScale) + button.reactionDp(isCompact(parentView) ? 9 :8);
                 } else {
                     button.width -= button.reactionDp(1);
                 }
+                button.counterDrawable.setSize(button.height, dp(100));
             }
 
             // currentX includes the existing 4 dp trailing inset used by the bubble and timestamp.
@@ -477,7 +494,7 @@ public class ReactionsLayoutInBubble {
         } else {
             width = maxWidth;
         }
-        height = currentY + (reactionButtons.isEmpty() ? 0 : Math.max(lineHeight, dp((iosMedia ? 30 : 26) * reactionScale)));
+        height = currentY + (reactionButtons.isEmpty() ? 0 : Math.max(lineHeight, iosMedia || reactionButtons.get(0).isTag ? dp((iosMedia ? 30 : 26) * reactionScale) : Math.round(chipHeight * reactionScale)));
         drawServiceShaderBackground = 0f;
     }
 
@@ -809,6 +826,11 @@ public class ReactionsLayoutInBubble {
         }
 
         @Override
+        protected @Nullable ServiceFill getServiceFill() {
+            return serviceFill;
+        }
+
+        @Override
         protected boolean supportsImageReceiverCache() {
             return true;
         }
@@ -980,7 +1002,7 @@ public class ReactionsLayoutInBubble {
 //                    }
                     particles = reuseFrom != null && reuseFrom.particles != null ? reuseFrom.particles : new StarsReactionsSheet.Particles(StarsReactionsSheet.Particles.TYPE_RADIAL, SharedConfig.getDevicePerformanceClass() == SharedConfig.PERFORMANCE_CLASS_HIGH ? 18 : 8);
                 } else if (visibleReaction.emojicon != null) {
-                    TLRPC.TL_availableReaction r = MediaDataController.getInstance(currentAccount).getReactionsMap().get(visibleReaction.emojicon);
+                    TLGen_AvailableReaction r = MediaDataController.getInstance(currentAccount).getReactionsMap().get(visibleReaction.emojicon);
                     if (r != null) {
                         //imageReceiver.setImage(ImageLocation.getForDocument(r.static_icon), "40_40", svgThumb, "webp", r, 1);
                         SvgHelper.SvgDrawable svgThumb = DocumentObject.getSvgThumb(r.static_icon, Theme.key_windowBackgroundGray, 1.0f);
@@ -1139,15 +1161,18 @@ public class ReactionsLayoutInBubble {
                 }
             }
 
-            if (!paid && parentView instanceof ChatMessageCell && ((ChatMessageCell) parentView).isCompactMode()) {
+            if (!paid && isCompact(parentView)) {
                 // compact mode: neutral chips, solid over the plain background or the compact outgoing bubble
                 if (choosen) {
-                    backgroundColor = Theme.getColor(Theme.key_chat_compact_reactionBackgroundSelected, resourcesProvider);
-                    textColor = Theme.getColor(Theme.key_chat_compact_reactionTextSelected, resourcesProvider);
+                    // the send button's blue with white text, Day and Night, in and out
+                    backgroundColor = Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider) | 0xFF000000;
+                    textColor = Theme.getColor(Theme.key_featuredStickers_buttonText, resourcesProvider);
                 } else {
                     final int under = isOutOwner() ? Theme.getCompactOutBubbleColor(resourcesProvider) : Theme.getColor(Theme.key_chat_compact_background, resourcesProvider);
                     backgroundColor = ColorUtils.compositeColors(Theme.getColor(Theme.key_chat_compact_reactionBackground, resourcesProvider), under);
-                    textColor = Theme.getColor(Theme.key_chat_compact_reactionText, resourcesProvider);
+                    final boolean dark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+                    // Day: the count in the bot buttons' dark label colour
+                    textColor = dark ? Theme.getColor(Theme.key_chat_compact_reactionText, resourcesProvider) : Theme.getColor(Theme.key_chat_compact_botButtonText, resourcesProvider) | 0xFF000000;
                 }
                 serviceTextColor = textColor;
                 serviceBackgroundColor = backgroundColor;
@@ -1207,19 +1232,9 @@ public class ReactionsLayoutInBubble {
                 canvas.scale(bounceScale, bounceScale, x + w / 2f, y + height / 2f);
             }
             float rad = iosMedia ? height / 2f : app.exteraless.appearance.AppearanceConfig.getAvatarCorners((float) height);
-            if (getDrawServiceShaderBackground() > 0 && !drawBgOnlyIfChosen) {
-                Paint paint1 = Theme.getThemePaint(Theme.key_paint_chatActionBackground, resourcesProvider);
-                Paint paint2 = Theme.getThemePaint(Theme.key_paint_chatActionBackgroundDarken, resourcesProvider);
-                int oldAlpha = paint1.getAlpha();
-                int oldAlpha2 = paint2.getAlpha();
-                paint1.setAlpha((int) (oldAlpha * alpha * getDrawServiceShaderBackground()));
-                paint2.setAlpha((int) (oldAlpha2 * alpha * getDrawServiceShaderBackground()));
-                drawRoundRect(canvas, AndroidUtilities.rectTmp, rad, paint1);
-                if (resourcesProvider != null ? resourcesProvider.hasGradientService() : Theme.hasGradientService()) {
-                    drawRoundRect(canvas, AndroidUtilities.rectTmp, rad, paint2);
-                }
-                paint1.setAlpha(oldAlpha);
-                paint2.setAlpha(oldAlpha2);
+            final ServiceFill serviceFill = getServiceFill();
+            if (getDrawServiceShaderBackground() > 0 && serviceFill != null && !drawBgOnlyIfChosen) {
+                drawRoundRect(canvas, AndroidUtilities.rectTmp, rad, serviceFill.getPaint(ServiceType.ACTION, alpha * getDrawServiceShaderBackground()));
             }
             if (drawOverlayScrim && getDrawServiceShaderBackground() < 1 && parentView instanceof ChatMessageCell) {
                 MessageDrawable messageBackground = ((ChatMessageCell) parentView).getCurrentBackgroundDrawable(false);
@@ -1258,20 +1273,22 @@ public class ReactionsLayoutInBubble {
 
             if (imageReceiver != null) {
                 int size, X;
+                // compact mode: the emoji 2 dp smaller, centred in the same slot
+                final int shrink = isCompact(parentView) ? COMPACT_REACTION_EMOJI_SHRINK : 0;
                 if (paid) {
-                    size = reactionDp(22);
-                    X = reactionDp(4);
+                    size = reactionDp(22 - shrink);
+                    X = reactionDp(4) + dp(shrink) / 2;
                 } else if (iosMedia) {
                     size = reactionDp(20);
                     X = reactionDp(11);
                     imageReceiver.setRoundRadius(0);
                 } else if (animatedEmojiDrawable != null) {
-                    size = reactionDp(24);
-                    X = reactionDp(6);
+                    size = reactionDp(24 - shrink);
+                    X = reactionDp(6) + dp(shrink) / 2;
                     imageReceiver.setRoundRadius(reactionDp(6));
                 } else {
-                    size = reactionDp(20);
-                    X = reactionDp(8);
+                    size = reactionDp(20 - shrink);
+                    X = reactionDp(8) + dp(shrink) / 2;
                     imageReceiver.setRoundRadius(0);
                 }
                 int Y = (int) ((height - size) / 2f);
@@ -1353,6 +1370,11 @@ public class ReactionsLayoutInBubble {
 
         protected float getDrawServiceShaderBackground() {
             return 0;
+        }
+
+        /** The fill of the service background under the button; null: the button has none. */
+        protected @Nullable ServiceFill getServiceFill() {
+            return null;
         }
 
         protected boolean drawTagDot() {
@@ -1519,7 +1541,7 @@ public class ReactionsLayoutInBubble {
                 if (visibleReaction.isStar) {
 
                 } else if (visibleReaction.emojicon != null) {
-                    TLRPC.TL_availableReaction r = MediaDataController.getInstance(currentAccount).getReactionsMap().get(visibleReaction.emojicon);
+                    TLGen_AvailableReaction r = MediaDataController.getInstance(currentAccount).getReactionsMap().get(visibleReaction.emojicon);
                     if (r != null && r.activate_animation != null) {
                         //imageReceiver.setImage(ImageLocation.getForDocument(r.static_icon), "40_40", svgThumb, "webp", r, 1);
                         SvgHelper.SvgDrawable svgThumb = DocumentObject.getSvgThumb(r.static_icon, Theme.key_windowBackgroundGray, 1.0f);
@@ -1718,8 +1740,8 @@ public class ReactionsLayoutInBubble {
                     return o2.realCount - o1.realCount;
                 }
             }
-//            TLRPC.TL_availableReaction availableReaction1 = MediaDataController.getInstance(currentAccount).getReactionsMap().get(o1.reaction);
-//            TLRPC.TL_availableReaction availableReaction2 = MediaDataController.getInstance(currentAccount).getReactionsMap().get(o2.reaction);
+//            TLGen_AvailableReaction availableReaction1 = MediaDataController.getInstance(currentAccount).getReactionsMap().get(o1.reaction);
+//            TLGen_AvailableReaction availableReaction2 = MediaDataController.getInstance(currentAccount).getReactionsMap().get(o2.reaction);
 //            if (availableReaction1 != null && availableReaction2 != null) {
 //                return availableReaction1.positionInList - availableReaction2.positionInList;
 //            }
@@ -1732,7 +1754,7 @@ public class ReactionsLayoutInBubble {
         }
 
         private int getReactionPosition(ReactionButton button) {
-            TLRPC.TL_availableReaction reaction = button.reaction instanceof TLRPC.TL_reactionEmoji ? MediaDataController.getInstance(currentAccount).getReactionsMap().get(button.key) : null;
+            TLGen_AvailableReaction reaction = button.reaction instanceof TLRPC.TL_reactionEmoji ? MediaDataController.getInstance(currentAccount).getReactionsMap().get(button.key) : null;
             return reaction == null || reaction.inactive ? Integer.MAX_VALUE : reaction.positionInList;
         }
     }
@@ -1762,7 +1784,7 @@ public class ReactionsLayoutInBubble {
             ImageReceiver imageReceiver = new ImageReceiver();
             imageReceiver.setParentView(parentView);
             imageReceiver.setUniqKeyPrefix(Integer.toString(animationUniq++));
-            TLRPC.TL_availableReaction r = MediaDataController.getInstance(currentAccount).getReactionsMap().get(reaction.emojicon);
+            TLGen_AvailableReaction r = MediaDataController.getInstance(currentAccount).getReactionsMap().get(reaction.emojicon);
             if (r != null) {
                 imageReceiver.setImage(ImageLocation.getForDocument(r.center_icon), "40_40_nolimit", null, "tgs", r, 1);
             }
@@ -1813,7 +1835,7 @@ public class ReactionsLayoutInBubble {
             return visibleReaction;
         }
 
-        public static VisibleReaction fromTL(TLRPC.TL_availableEffect effect) {
+        public static VisibleReaction fromTL(TLGen_AvailableEffect effect) {
             VisibleReaction visibleReaction = new VisibleReaction();
             visibleReaction.isEffect = true;
             visibleReaction.effectId = effect.id;
@@ -1839,7 +1861,7 @@ public class ReactionsLayoutInBubble {
             return r;
         }
 
-        public static VisibleReaction fromEmojicon(TLRPC.TL_availableReaction reaction) {
+        public static VisibleReaction fromEmojicon(TLGen_AvailableReaction reaction) {
             VisibleReaction visibleReaction = new VisibleReaction();
             visibleReaction.emojicon = reaction.reaction;
             visibleReaction.hash = visibleReaction.emojicon.hashCode();

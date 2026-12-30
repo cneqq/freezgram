@@ -15,6 +15,7 @@ import importlib as _importlib
 import importlib.util as _importlib_util
 import sys as _sys
 import types as _types
+from .tl_class_aliases import TL_CLASS_ALIASES as _TLGEN_ALIASES
 
 ROOT = "com.exteragram.messenger"
 MEDIA_ROOT = "com.google.android.exoplayer2"
@@ -160,7 +161,7 @@ def resolve(name):
 
 
 def _resolve_uncached(name):
-    exact = _EXACT.get(name)
+    exact = _EXACT.get(name) or _TLGEN_ALIASES.get(name)
     if exact is not None:
         return exact
     if not _under_root(name):

@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.ui.cells;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -81,7 +83,7 @@ public class FiltersChatCell extends FrameLayout {
             subtitle = subtitle.replace("s", "");
         }
         if (dialogId > 0) {
-            TLRPC.User user = MessagesController.getInstance(UserConfig.selectedAccount).getUser(dialogId);
+            TLGen_User user = MessagesController.getInstance(UserConfig.selectedAccount).getUser(dialogId);
             if (user != null) {
                 title = ContactsController.formatName(user.first_name, user.last_name);
                 AvatarDrawable avatar = new AvatarDrawable();
@@ -92,7 +94,7 @@ public class FiltersChatCell extends FrameLayout {
                 imageView.setImageDrawable(null);
             }
         } else {
-            TLRPC.Chat chat = MessagesController.getInstance(UserConfig.selectedAccount).getChat(-dialogId);
+            TLGen_Chat chat = MessagesController.getInstance(UserConfig.selectedAccount).getChat(-dialogId);
             if (chat != null) {
                 title = chat.title;
                 AvatarDrawable avatar = new AvatarDrawable();

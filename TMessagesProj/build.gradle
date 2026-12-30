@@ -7,6 +7,7 @@ plugins {
     id 'com.google.firebase.crashlytics' apply false
     id 'com.chaquo.python'
     id 'org.telegram.lottie-meta'
+    id 'org.telegram.tl-methods'
     id 'idea'
 }
 
@@ -34,6 +35,9 @@ idea {
         excludeDirs += [
             file('jni/third_party'),
             file('jni/ffmpeg'),
+            file('jni/twidget/twidget'),
+            file('jni/twidget/widget-sandbox'),
+            file('jni/twidget/nova-safe'),
             file('jni/tlottie'),
             file('jni/boringssl'),
             file('jni/sqlite')
@@ -433,7 +437,7 @@ dependencies {
     implementation 'androidx.exifinterface:exifinterface:1.4.2'
     implementation 'androidx.dynamicanimation:dynamicanimation:1.0.0'
     implementation 'androidx.mediarouter:mediarouter:1.8.1'
-    implementation 'com.google.zxing:core:3.5.4'
+    implementation 'com.google.zxing:core:3.6.0'
     implementation 'com.neovisionaries:nv-websocket-client:2.14'
     implementation 'com.caverock:androidsvg-aar:1.4'
     implementation 'androidx.sharetarget:sharetarget:1.2.0'
@@ -528,6 +532,8 @@ dependencies {
     api "androidx.media3:media3-exoplayer-hls:$media3Version"
     api "androidx.media3:media3-decoder-ffmpeg:$media3Version"
     api "androidx.media3:media3-session:$media3Version"
+    api "androidx.media3:media3-effect:$media3Version"
+    api "androidx.media3:media3-transformer:$media3Version"
     api project(':TMessagesProj_Modules:jlatexmath')
     api project(':TMessagesProj_Modules:webrtc')
     compileOnly fileTree('libs')

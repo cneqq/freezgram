@@ -1,5 +1,7 @@
 package app.exteraless.pillstack.pills;
 
+import org.telegram.tlgen.*;
+
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.PorterDuff;
@@ -79,12 +81,12 @@ public class LastSeenPill extends BasePill {
     @Override
     public void onUpdateData(boolean force) {
         final int account = UserConfig.selectedAccount;
-        final TLRPC.User self = UserConfig.getInstance(account).getCurrentUser();
+        final TLGen_User self = UserConfig.getInstance(account).getCurrentUser();
         if (self == null) {
             setStatus("—", false);
             return;
         }
-        final TLRPC.InputUser inputUser = MessagesController.getInstance(account).getInputUser(self);
+        final TLGen_InputUser inputUser = MessagesController.getInstance(account).getInputUser(self);
         if (inputUser == null) {
             setStatus("—", false);
             return;
@@ -93,18 +95,18 @@ public class LastSeenPill extends BasePill {
         if (force) {
             startLoading();
         }
-        final TLRPC.TL_users_getUsers req = new TLRPC.TL_users_getUsers();
+        final TLMethod_users_getUsers req = new TLMethod_users_getUsers();
         req.id.add(inputUser);
         ConnectionsManager.getInstance(account).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
             if (generation != requestGeneration) {
                 return;
             }
             stopLoading();
-            TLRPC.User user = null;
+            TLGen_User user = null;
             if (res instanceof Vector) {
                 for (Object object : ((Vector) res).objects) {
-                    if (object instanceof TLRPC.User && ((TLRPC.User) object).id == self.id) {
-                        user = (TLRPC.User) object;
+                    if (object instanceof TLGen_User && ((TLGen_User) object).id == self.id) {
+                        user = (TLGen_User) object;
                     }
                 }
             }
@@ -112,7 +114,7 @@ public class LastSeenPill extends BasePill {
                 setStatus("—", false);
                 return;
             }
-            final boolean isOnline = user.status instanceof TLRPC.TL_userStatusOnline && user.status.expires > ConnectionsManager.getInstance(account).getCurrentTime();
+            final boolean isOnline = user.status instanceof TLGen_UserStatus_userStatusOnline && user.status.expires > ConnectionsManager.getInstance(account).getCurrentTime();
             final int lastSeen = isOnline ? 0 : app.exteraless.ghost.OwnLastSeen.seconds(account, user);
             final String status;
             if (isOnline) {

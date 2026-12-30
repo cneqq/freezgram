@@ -1,5 +1,7 @@
 package app.exteraless.feed;
 
+import org.telegram.tlgen.*;
+
 import android.util.SparseArray;
 import android.util.SparseIntArray;
 
@@ -89,7 +91,7 @@ public class FeedController implements NotificationCenter.NotificationCenterDele
     private SavedScrollPosition drawerScrollPosition;
 
     public interface ChannelsCallback {
-        void onChannels(ArrayList<TLRPC.Chat> channels, int includedCount);
+        void onChannels(ArrayList<TLGen_Chat> channels, int includedCount);
     }
 
     public static final class SavedScrollPosition {
@@ -157,7 +159,7 @@ public class FeedController implements NotificationCenter.NotificationCenterDele
      * Канал годится для ленты, если это именно канал (не супергруппа и не сообщество)
      * и пользователь из него не вышел.
      */
-    public static boolean isEligibleChannel(TLRPC.Chat chat) {
+    public static boolean isEligibleChannel(TLGen_Chat chat) {
         return chat != null
                 && ChatObject.isChannelAndNotMegaGroup(chat)
                 && !ChatObject.isCommunity(chat)
@@ -209,15 +211,15 @@ public class FeedController implements NotificationCenter.NotificationCenterDele
         }
     }
 
-    private ArrayList<MessageObject> createMessageObjects(ArrayList<TLRPC.Message> messages, ArrayList<TLRPC.User> users, ArrayList<TLRPC.Chat> chats) {
-        HashMap<Long, TLRPC.User> usersMap = new HashMap<>();
-        HashMap<Long, TLRPC.Chat> chatsMap = new HashMap<>();
+    private ArrayList<MessageObject> createMessageObjects(ArrayList<TLRPC.Message> messages, ArrayList<TLGen_User> users, ArrayList<TLGen_Chat> chats) {
+        HashMap<Long, TLGen_User> usersMap = new HashMap<>();
+        HashMap<Long, TLGen_Chat> chatsMap = new HashMap<>();
         for (int a = 0, N = users.size(); a < N; a++) {
-            TLRPC.User user = users.get(a);
+            TLGen_User user = users.get(a);
             usersMap.put(user.id, user);
         }
         for (int a = 0, N = chats.size(); a < N; a++) {
-            TLRPC.Chat chat = chats.get(a);
+            TLGen_Chat chat = chats.get(a);
             chatsMap.put(chat.id, chat);
         }
         ArrayList<MessageObject> result = new ArrayList<>(messages.size());
@@ -307,7 +309,7 @@ public class FeedController implements NotificationCenter.NotificationCenterDele
     private void pruneStaleExclusions(FeedConfig config, MessagesController messagesController) {
         HashSet<Long> stale = null;
         for (Long dialogId : config.getExcludedSnapshot()) {
-            TLRPC.Chat chat = messagesController.getChat(-dialogId);
+            TLGen_Chat chat = messagesController.getChat(-dialogId);
             if (chat != null && !isEligibleChannel(chat)) {
                 if (stale == null) {
                     stale = new HashSet<>();
@@ -322,7 +324,7 @@ public class FeedController implements NotificationCenter.NotificationCenterDele
         HashSet<Long> staleMembers = null;
         for (FeedConfig.Category category : config.getCategories()) {
             for (Long dialogId : category.getChannels()) {
-                TLRPC.Chat chat = messagesController.getChat(-dialogId);
+                TLGen_Chat chat = messagesController.getChat(-dialogId);
                 if (chat != null && !isEligibleChannel(chat)) {
                     if (staleMembers == null) {
                         staleMembers = new HashSet<>();
@@ -598,23 +600,23 @@ public class FeedController implements NotificationCenter.NotificationCenterDele
         }
     }
 
-    private void updateReplies(LongSparseArray<SparseArray<TLRPC.MessageReplies>> repliesArray, boolean added, ArrayList<MessageObject> updated) {
+    private void updateReplies(LongSparseArray<SparseArray<TLGen_MessageReplies>> repliesArray, boolean added, ArrayList<MessageObject> updated) {
         if (repliesArray == null) {
             return;
         }
         for (int a = 0; a < repliesArray.size(); a++) {
             long dialogId = repliesArray.keyAt(a);
-            SparseArray<TLRPC.MessageReplies> values = repliesArray.valueAt(a);
+            SparseArray<TLGen_MessageReplies> values = repliesArray.valueAt(a);
             for (int b = 0; b < values.size(); b++) {
                 MessageObject messageObject = getMessage(dialogId, values.keyAt(b));
-                TLRPC.MessageReplies update = values.valueAt(b);
+                TLGen_MessageReplies update = values.valueAt(b);
                 if (messageObject == null || update == null) {
                     continue;
                 }
                 TLRPC.Message owner = messageObject.messageOwner;
                 if (added) {
                     if (owner.replies == null) {
-                        owner.replies = new TLRPC.TL_messageReplies();
+                        owner.replies = new TLGen_MessageReplies_messageReplies();
                     }
                     owner.replies.replies += update.replies;
                     for (int c = 0; c < update.recent_repliers.size(); c++) {
@@ -961,7 +963,7 @@ public class FeedController implements NotificationCenter.NotificationCenterDele
     }
 
     public ArrayList<MessageObject> updateViews(LongSparseArray<SparseIntArray> views, LongSparseArray<SparseIntArray> forwards,
-                                                LongSparseArray<SparseArray<TLRPC.MessageReplies>> replies, boolean addedReplies) {
+                                                LongSparseArray<SparseArray<TLGen_MessageReplies>> replies, boolean addedReplies) {
         ArrayList<MessageObject> updated = new ArrayList<>();
         updateCounters(views, true, updated);
         updateCounters(forwards, false, updated);

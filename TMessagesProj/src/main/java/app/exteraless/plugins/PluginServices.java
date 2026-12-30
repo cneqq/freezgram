@@ -8,9 +8,12 @@ import com.chaquo.python.PyObject;
 
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.DispatchQueue;
+import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.RequestDelegate;
+import org.telegram.tgnet.TLMethod;
 import org.telegram.tgnet.TLObject;
+import org.telegram.tgnet.TLRPC;
 
 import app.exteraless.plugins.files.FilesControllerJava;
 import app.exteraless.plugins.intents.IntentsDispatcher;
@@ -252,7 +255,19 @@ public final class PluginServices {
                 }
             });
         };
-        return ConnectionsManager.getInstance(account).sendRequest(request, delegate);
+        // The SDK keeps its TLObject signature; only generated RPC methods can be sent.
+        if (!(request instanceof TLMethod<?> method)) {
+            if (callback != null) {
+                Utilities.stageQueue.postRunnable(() -> {
+                    TLRPC.TL_error error = new TLRPC.TL_error();
+                    error.code = 400;
+                    error.text = "CLIENT_EXPECTED_TL_METHOD";
+                    delegate.run(null, error);
+                });
+            }
+            return 0;
+        }
+        return ConnectionsManager.getInstance(account).sendRequest(method, delegate);
     }
 
     public static void runOnUiThread(PyObject callback, long delay) {

@@ -307,7 +307,7 @@ public class ProfileActionsView extends View {
     }
 
     private boolean usesRoundIosActions() {
-        return iosLayout && !compactIosActions && (mode == MODE_USER || usesIosChatActions());
+        return iosLayout && !compactIosActions && (mode == MODE_USER || mode == MODE_BOT || usesIosChatActions());
     }
 
     public boolean usesIosChatActions() {

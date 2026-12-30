@@ -64,6 +64,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.EdgeToEdgeSupportMode;
@@ -132,14 +133,14 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
         final boolean calls = MainTabsHelper.isCallsTabShown(currentAccount);
         final boolean news = isNewsTabEnabled();
-        final int[] order = new int[TABS_COUNT];
+        final int[] order = new int[TABS_COUNT + 1];
         int count = 0;
         if (!news && !MainTabsHelper.isContactsTabHidden()) order[count++] = INDEX_CONTACTS;
         if (calls) order[count++] = INDEX_CALLS;
         if (news) order[count++] = INDEX_NEWS;
         order[count++] = INDEX_CHATS;
-        // The iOS settings screen already exposes My Profile.
         order[count++] = INDEX_SETTINGS;
+        if (!MainTabsHelper.isProfileTabHidden()) order[count++] = INDEX_PROFILE;
         return java.util.Arrays.copyOf(order, count);
     }
 
@@ -449,6 +450,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabs[INDEX_PROFILE] = GlassTabView.createAvatar(context, resourceProvider, currentAccount, R.string.MainTabsProfile);
         tabs[INDEX_NEWS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.NEWS, R.string.NewsTitle);
         tabs[INDEX_CHATS].setOnLongClickListener(this::openFoldersSelector);
+        tabs[INDEX_NEWS].setOnLongClickListener(this::openNewsSettings);
         tabs[INDEX_CONTACTS].setOnLongClickListener(this::openContactsSelector);
         tabs[INDEX_CALLS].setOnLongClickListener(this::openCallsSelector);
         tabs[INDEX_PROFILE].setOnLongClickListener(this::openAccountSelector);
@@ -659,6 +661,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private boolean openNewsSelector(View anchor) {
         if (getContext() == null || getParentActivity() == null) return false;
         final ItemOptions o = ItemOptions.makeOptions(this, anchor);
+        o.add(getString(R.string.NewsSettings), () -> openNewsSettings(anchor));
         o.add(R.drawable.msg_archive_hide, getString(R.string.FreezgramHideNewsTab), () -> {
             AppearanceConfig.hideNewsTab.setConfigBool(true);
             NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.feedTabVisibleToggled);
@@ -669,6 +672,20 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final android.graphics.drawable.Drawable bg = MainTabsUiHelper.createMainTabsScrimBackground(resourceProvider, false);
         o.setScrimViewBackground(bg);
         o.show();
+        return true;
+    }
+
+    /** [NEWS-SETTINGS] A long press on News opens its settings, through the feed when it is open (it follows a change). */
+    private boolean openNewsSettings(View anchor) {
+        if (getContext() == null || getParentActivity() == null || !isNewsTabEnabled()) return false;
+        for (int a = 0, N = fragmentsArr.size(); a < N; a++) {
+            final BaseFragment fragment = fragmentsArr.valueAt(a).fragment;
+            if (fragment instanceof NewsActivity) {
+                ((NewsActivity) fragment).openNewsSettings();
+                return true;
+            }
+        }
+        presentFragment(new NewsSettingsActivity(null));
         return true;
     }
 
@@ -762,11 +779,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     private boolean hasUnmutedUnreadDialogs(MessagesController.DialogFilter folder) {
         final MessagesController messagesController = getMessagesController();
-        final ArrayList<TLRPC.Dialog> dialogs = folder.isDefault()
+        final ArrayList<TLGen_Dialog> dialogs = folder.isDefault()
                 ? messagesController.getDialogs(0)
                 : messagesController.getAllDialogs();
         for (int i = 0; i < dialogs.size(); i++) {
-            final TLRPC.Dialog dialog = dialogs.get(i);
+            final TLGen_Dialog dialog = dialogs.get(i);
             if (!folder.isDefault()) {
                 long dialogId = dialog.id;
                 if (DialogObject.isEncryptedDialog(dialogId)) {
@@ -921,7 +938,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         btn.setOrientation(LinearLayout.HORIZONTAL);
         ThemeBind.selectorBackground(btn, Theme.createRadSelectorDrawable(getThemedColor(Theme.key_listSelector), 0, 0), null, ThemeBind.of(Theme.key_listSelector), getResourceProvider());
 
-        final TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
+        final TLGen_User user = UserConfig.getInstance(account).getCurrentUser();
 
         final AvatarDrawable avatarDrawable = new AvatarDrawable();
         avatarDrawable.setInfo(user);
@@ -1534,7 +1551,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (tabsView != null) {
             tabsView.setViewVisible(tabs[INDEX_SETTINGS], iosTabs != null || !callTabsVisible, animated);
             tabsView.setViewVisible(tabs[INDEX_CALLS], callTabsVisible, animated);
-            tabsView.setViewVisible(tabs[INDEX_PROFILE], iosTabs == null && !MainTabsHelper.isProfileTabHidden(), animated);
+            tabsView.setViewVisible(tabs[INDEX_PROFILE], !MainTabsHelper.isProfileTabHidden(), animated);
         }
     }
 
@@ -1670,7 +1687,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private boolean accountSwitchHintShown;
 
     private void showAccountChangeHint() {
-        if (accountSwitchHintShown || NaConfig.INSTANCE.getHideBottomNavigationBar().Bool()) return;
+        if (accountSwitchHintShown || UserConfig.getActivatedAccountsCount() < 2 || NaConfig.INSTANCE.getHideBottomNavigationBar().Bool()) return;
 
         if (accountSwitchHint == null && HintsController.Hint.AccountSwitchHint.show()) {
             AndroidUtilities.runOnUIThread(() -> {
@@ -1890,7 +1907,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 if (o.getItemsCount() > 0) o.addGap();
                 HintsController.Hint.AccountSwitchHint.doNotShowAgain();
             }
-            if (AppearanceConfig.hideNewsTab() && getMessagesController().newsFeedAllowed()) {
+            if (AppearanceConfig.hideNewsTab() && getMessagesController().newsFeedAvailable()) {
                 o.add(R.drawable.tabs_news_24, getString(R.string.FreezgramShowNewsTab), () -> {
                     AppearanceConfig.hideNewsTab.setConfigBool(false);
                     NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.feedTabVisibleToggled);

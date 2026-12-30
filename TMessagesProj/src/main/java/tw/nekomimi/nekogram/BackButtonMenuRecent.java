@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -121,8 +123,8 @@ public class BackButtonMenuRecent {
         layout.addView(headerView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 0));
 
         for (Long dialogId : dialogs) {
-            final TLRPC.Chat chat;
-            final TLRPC.User user;
+            final TLGen_Chat chat;
+            final TLGen_User user;
             if (dialogId < 0) {
                 chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
                 user = null;

@@ -32,6 +32,7 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -90,11 +91,39 @@ public class HashtagActivity extends BaseFragment implements NotificationCenter.
         getMessagesController().getStoriesController().attachedSearchLists.remove(storiesList);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.storiesListUpdated);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.hashtagSearchUpdated);
+        // Mark finished before disposing nested fragments, whose cleanup may dispatch notifications.
         super.onFragmentDestroy();
+        destroyEmbeddedViews();
+    }
+
+    private void destroyEmbeddedViews() {
+        if (storiesView != null) {
+            storiesView.animate().withEndAction(null).cancel();
+        }
+        if (transitAnimator != null) {
+            transitAnimator.removeAllListeners();
+            transitAnimator.removeAllUpdateListeners();
+            transitAnimator.cancel();
+            transitAnimator = null;
+        }
+        if (contentViewAnimator != null) {
+            contentViewAnimator.removeAllListeners();
+            contentViewAnimator.removeAllUpdateListeners();
+            contentViewAnimator.cancel();
+            contentViewAnimator = null;
+        }
+        // Keep references through the outgoing transition; the old views may still be drawn.
+        if (chatContainer != null) {
+            chatContainer.destroy();
+        }
+        if (sharedMediaLayout != null) {
+            sharedMediaLayout.onDestroy();
+        }
     }
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
+        if (isFinished) return;
         if (id == NotificationCenter.storiesListUpdated) {
             if (args[0] == storiesList) {
                 if (storiesView != null) {
@@ -139,6 +168,7 @@ public class HashtagActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public View createView(Context context) {
+        destroyEmbeddedViews();
         simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
         simpleActionBar.setTitle(query);
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
@@ -171,16 +201,7 @@ public class HashtagActivity extends BaseFragment implements NotificationCenter.
         args.putInt("chatMode", ChatActivity.MODE_SEARCH);
         args.putInt("searchType", ChatActivity.SEARCH_CHANNEL_POSTS);
         args.putString("searchHashtag", query);
-        chatContainer = new ChatActivityContainer(context, getParentLayout(), args) {
-            boolean activityCreated = false;
-            @Override
-            protected void initChatActivity() {
-                if (!activityCreated) {
-                    activityCreated = true;
-                    super.initChatActivity();
-                }
-            }
-        };
+        chatContainer = new ChatActivityContainer(context, getParentLayout(), args);
 
         contentView.addView(chatContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
 
@@ -192,7 +213,7 @@ public class HashtagActivity extends BaseFragment implements NotificationCenter.
                 return false;
             }
             @Override
-            public TLRPC.Chat getCurrentChat() {
+            public TLGen_Chat getCurrentChat() {
                 return null;
             }
             @Override
@@ -305,7 +326,8 @@ public class HashtagActivity extends BaseFragment implements NotificationCenter.
 
         final BaseFragmentSimpleGlass glass = getBaseSimpleGlass();
         glass.setViews(frameLayout, simpleActionBar, getResourceProvider());
-        glass.setCapture((canvas, position) -> sharedMediaLayout.capturePages(canvas, position, frameLayout));
+        final SharedMediaLayout captureLayout = sharedMediaLayout;
+        glass.setCapture((canvas, position) -> captureLayout.capturePages(canvas, position, frameLayout));
         sharedMediaLayout.setPagesGlassEngine(glassEngine);
         simpleActionBar.setBackground(glass.createActionBarFadeDrawable(simpleActionBar));
 

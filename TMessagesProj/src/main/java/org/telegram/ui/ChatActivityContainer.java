@@ -1,36 +1,22 @@
 package org.telegram.ui;
 
 import android.content.Context;
-import android.content.Intent;
-import android.graphics.Canvas;
-import android.graphics.drawable.Drawable;
 import android.os.Bundle;
-import android.view.Menu;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.Window;
 import android.widget.FrameLayout;
 
-
-
-import org.telegram.messenger.Utilities;
-import org.telegram.ui.ActionBar.ActionBar;
-import org.telegram.ui.ActionBar.BaseFragment;
-import org.telegram.ui.ActionBar.DrawerLayoutContainer;
 import org.telegram.ui.ActionBar.INavigationLayout;
-import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.Components.BackButtonMenu;
 import org.telegram.ui.Components.LayoutHelper;
-import org.telegram.ui.Components.RecyclerListView;
-
-import java.util.List;
 
 public class ChatActivityContainer extends FrameLayout {
 
     public final ChatActivity chatActivity;
     private final INavigationLayout parentLayout;
     private View fragmentView;
+    private boolean created;
+    private boolean destroyed;
+    private boolean resumed;
 
     public ChatActivityContainer(
         Context context,
@@ -69,9 +55,11 @@ public class ChatActivityContainer extends FrameLayout {
     }
 
     protected void initChatActivity() {
-        if (!chatActivity.onFragmentCreate()) {
+        // Detaching a cached tab is temporary. Its owner explicitly ends the fragment lifetime.
+        if (destroyed || created || !chatActivity.onFragmentCreate()) {
             return;
         }
+        created = true;
 
         fragmentView = chatActivity.fragmentView;
         chatActivity.setParentLayout(parentLayout);
@@ -90,27 +78,39 @@ public class ChatActivityContainer extends FrameLayout {
         chatActivity.openedInstantly();
         addView(fragmentView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         if (isActive) {
-            chatActivity.onResume();
+            onResume();
         }
+        onChatCreated();
     }
+
+    protected void onChatCreated() {}
 
     private boolean isActive = true;
     public void onPause() {
         isActive = false;
-        if (fragmentView != null) {
+        if (resumed) {
+            resumed = false;
             chatActivity.onPause();
         }
     }
 
     public void onResume() {
         isActive = true;
-        if (fragmentView != null) {
+        if (!destroyed && !resumed && fragmentView != null) {
+            resumed = true;
             chatActivity.onResume();
         }
     }
 
-    @Override
-    protected void onDetachedFromWindow() {
-        super.onDetachedFromWindow();
+    /** Permanent disposal by the owning fragment or page cache; safe before first attach. */
+    public final void destroy() {
+        if (destroyed) {
+            return;
+        }
+        destroyed = true;
+        if (created) {
+            onPause();
+            chatActivity.onFragmentDestroy();
+        }
     }
 }

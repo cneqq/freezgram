@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.helpers.remote;
 
+import org.telegram.tlgen.*;
+
 import android.app.Activity;
 import android.content.SharedPreferences;
 import android.text.TextUtils;
@@ -81,7 +83,7 @@ public abstract class BaseRemoteHelper {
 
     private void onGetMessageSuccess(TLObject response, Delegate delegate) {
         var tag = "#" + getTag();
-        final var res = (TLRPC.messages_Messages) response;
+        final var res = (TLGen_messages_Messages) response;
         getMessagesController().removeDeletedMessagesFromArray(getMetadataChannelId(), res.messages);
         ArrayList<JSONObject> responses = new ArrayList<>();
         for (var message : res.messages) {
@@ -113,20 +115,20 @@ public abstract class BaseRemoteHelper {
             return;
         }
         var tag = "#" + getTag();
-        TLRPC.TL_messages_search req = new TLRPC.TL_messages_search();
+        TLMethod_messages_search req = new TLMethod_messages_search();
         req.limit = 10;
         req.offset_id = 0;
-        req.filter = new TLRPC.TL_inputMessagesFilterEmpty();
+        req.filter = new TLGen_MessagesFilter_inputMessagesFilterEmpty();
         req.q = tag;
         req.peer = getMessagesController().getInputPeer(-getMetadataChannelId());
         if (req.peer == null || req.peer.access_hash == 0 || forceRefreshAccessHash) {
-            TLRPC.TL_contacts_resolveUsername req1 = new TLRPC.TL_contacts_resolveUsername();
+            TLMethod_contacts_resolveUsername req1 = new TLMethod_contacts_resolveUsername();
             req1.username = getMetadataChannelName();
             getConnectionsManager().sendRequest(req1, (response1, error1) -> {
                 if (error1 != null) {
                     return;
                 }
-                if (!(response1 instanceof TLRPC.TL_contacts_resolvedPeer resolvedPeer)) {
+                if (!(response1 instanceof TLGen_contacts_ResolvedPeer resolvedPeer)) {
                     return;
                 }
                 getMessagesController().putUsers(resolvedPeer.users, false);
@@ -135,7 +137,7 @@ public abstract class BaseRemoteHelper {
                 if ((resolvedPeer.chats == null || resolvedPeer.chats.size() == 0)) {
                     return;
                 }
-                req.peer = new TLRPC.TL_inputPeerChannel();
+                req.peer = new TLGen_InputPeer_inputPeerChannel();
                 req.peer.channel_id = resolvedPeer.chats.get(0).id;
                 req.peer.access_hash = resolvedPeer.chats.get(0).access_hash;
                 getConnectionsManager().sendRequest(req, (response, error) -> {
@@ -158,6 +160,6 @@ public abstract class BaseRemoteHelper {
     }
 
     public interface Delegate {
-        void onTLResponse(TLRPC.TL_help_appUpdate res, String error);
+        void onTLResponse(TLGen_help_AppUpdate_appUpdate res, String error);
     }
 }

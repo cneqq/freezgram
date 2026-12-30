@@ -3,9 +3,8 @@
           xmlns:tools="http://schemas.android.com/tools"
     android:installLocation="auto">
 
-    <!-- Prevent dependencies from restoring permission to install APKs. -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"
-        tools:node="remove" />
+    <!-- Only for a user-opened APK attachment. The system installer owns consent. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <supports-screens android:anyDensity="true"
                       android:largeScreens="true"
@@ -726,7 +725,8 @@
 
         <!-- <receiver
             android:name=".SmsReceiver"
-            android:exported="true">
+            android:exported="true"
+            android:permission="com.google.android.gms.auth.api.phone.permission.SEND">
             <intent-filter>
                 <action android:name="com.google.android.gms.auth.api.phone.SMS_RETRIEVED"/>
             </intent-filter>

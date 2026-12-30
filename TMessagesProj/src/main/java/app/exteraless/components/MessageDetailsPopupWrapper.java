@@ -1,5 +1,7 @@
 package app.exteraless.components;
 
+import org.telegram.tlgen.*;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.BitmapFactory;
@@ -406,7 +408,7 @@ public abstract class MessageDetailsPopupWrapper {
     }
 
     private void resolveOwner(ActionBarMenuSubItem cell, Item item) {
-        TLRPC.User user = MessagesController.getInstance(fragment.getCurrentAccount()).getUser(ownerId);
+        TLGen_User user = MessagesController.getInstance(fragment.getCurrentAccount()).getUser(ownerId);
         if (user == null) {
             return;
         }

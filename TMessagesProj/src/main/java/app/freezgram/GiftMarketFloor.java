@@ -1,5 +1,7 @@
 package app.freezgram;
 
+import org.telegram.tlgen.*;
+
 import android.content.Context;
 import android.os.SystemClock;
 import android.text.SpannableString;
@@ -53,29 +55,29 @@ public final class GiftMarketFloor extends TextView {
 
     private final int account;
     private final long collectionId;
-    private final TL_stars.StarGiftAttributeId attribute;
+    private final TLGen_StarGiftAttributeId attribute;
     private final AmountUtils.Currency currency;
     private final String cacheKey;
     private Lookup lookup;
     private boolean loaded;
 
-    public static void addToRow(TableRow row, int account, long collectionId, TL_stars.StarGiftAttribute attr,
+    public static void addToRow(TableRow row, int account, long collectionId, TLGen_StarGiftAttribute attr,
                                 int mode, Theme.ResourcesProvider resourcesProvider) {
         if (row == null || collectionId == 0 || mode == 0) return;
-        TL_stars.StarGiftAttributeId attribute = null;
+        TLGen_StarGiftAttributeId attribute = null;
         String key = account + ":" + collectionId;
         RowKind kind = RowKind.COLLECTION;
-        if (attr instanceof TL_stars.starGiftAttributeModel) {
-            TL_stars.starGiftAttributeModel model = (TL_stars.starGiftAttributeModel) attr;
+        if (attr instanceof TLGen_StarGiftAttribute_starGiftAttributeModel) {
+            TLGen_StarGiftAttribute_starGiftAttributeModel model = (TLGen_StarGiftAttribute_starGiftAttributeModel) attr;
             if (model.document == null) return;
-            TL_stars.starGiftAttributeIdModel filter = new TL_stars.starGiftAttributeIdModel();
+            TLGen_StarGiftAttributeId_starGiftAttributeIdModel filter = new TLGen_StarGiftAttributeId_starGiftAttributeIdModel();
             filter.document_id = model.document.id;
             attribute = filter;
             key += ":model:" + filter.document_id;
             kind = RowKind.MODEL;
-        } else if (attr instanceof TL_stars.starGiftAttributeBackdrop) {
-            TL_stars.starGiftAttributeIdBackdrop filter = new TL_stars.starGiftAttributeIdBackdrop();
-            filter.backdrop_id = ((TL_stars.starGiftAttributeBackdrop) attr).backdrop_id;
+        } else if (attr instanceof TLGen_StarGiftAttribute_starGiftAttributeBackdrop) {
+            TLGen_StarGiftAttributeId_starGiftAttributeIdBackdrop filter = new TLGen_StarGiftAttributeId_starGiftAttributeIdBackdrop();
+            filter.backdrop_id = ((TLGen_StarGiftAttribute_starGiftAttributeBackdrop) attr).backdrop_id;
             attribute = filter;
             key += ":backdrop:" + filter.backdrop_id;
             kind = RowKind.BACKDROP;
@@ -98,7 +100,7 @@ public final class GiftMarketFloor extends TextView {
     }
 
     private static void addPrices(TableRow row, RowKind kind, int mode, int account, long collectionId,
-                                  TL_stars.StarGiftAttributeId attribute, String key,
+                                  TLGen_StarGiftAttributeId attribute, String key,
                                   Theme.ResourcesProvider resourcesProvider, long previewGram, int previewStars) {
         TableView.TableRowContent cell = (TableView.TableRowContent) row.getChildAt(1);
         TextView value = (TextView) cell.getChildAt(0);
@@ -135,7 +137,7 @@ public final class GiftMarketFloor extends TextView {
     }
 
     private static void addPrice(LinearLayout prices, TextView value, int account, long collectionId,
-                                 TL_stars.StarGiftAttributeId attribute, AmountUtils.Currency currency,
+                                 TLGen_StarGiftAttributeId attribute, AmountUtils.Currency currency,
                                  String key, int color, long previewNanos) {
         GiftMarketFloor price = new GiftMarketFloor(prices.getContext(), account, collectionId, attribute, currency,
                 key + ":" + currency);
@@ -149,7 +151,7 @@ public final class GiftMarketFloor extends TextView {
         prices.addView(price, priceParams);
     }
 
-    private GiftMarketFloor(Context context, int account, long collectionId, TL_stars.StarGiftAttributeId attribute,
+    private GiftMarketFloor(Context context, int account, long collectionId, TLGen_StarGiftAttributeId attribute,
                             AmountUtils.Currency currency, String cacheKey) {
         super(context);
         this.account = account;
@@ -223,7 +225,7 @@ public final class GiftMarketFloor extends TextView {
     private static final class Lookup {
         private final int account;
         private final long collectionId;
-        private final TL_stars.StarGiftAttributeId attribute;
+        private final TLGen_StarGiftAttributeId attribute;
         private final AmountUtils.Currency currency;
         private final long excludedGiftId;
         private final Utilities.Callback<Result> callback;
@@ -231,7 +233,7 @@ public final class GiftMarketFloor extends TextView {
         private long minimum;
         private boolean cancelled;
 
-        Lookup(int account, long collectionId, TL_stars.StarGiftAttributeId attribute, AmountUtils.Currency currency,
+        Lookup(int account, long collectionId, TLGen_StarGiftAttributeId attribute, AmountUtils.Currency currency,
                long excludedGiftId, Utilities.Callback<Result> callback) {
             this.account = account;
             this.collectionId = collectionId;
@@ -251,7 +253,7 @@ public final class GiftMarketFloor extends TextView {
         }
 
         void requestPage(String offset, int page) {
-            TL_stars.getResaleStarGifts req = new TL_stars.getResaleStarGifts();
+            TLMethod_payments_getResaleStarGifts req = new TLMethod_payments_getResaleStarGifts();
             req.gift_id = collectionId;
             req.sort_by_price = true;
             req.stars_only = currency == AmountUtils.Currency.STARS;

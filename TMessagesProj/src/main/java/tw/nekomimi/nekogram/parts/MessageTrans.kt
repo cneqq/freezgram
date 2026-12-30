@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.parts
 
+import org.telegram.tlgen.*
+
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -48,7 +50,7 @@ object RichMessageTransHelper {
             return size > MAX_CACHE_SIZE
         }
     }
-    private val messageCache = WeakHashMap<TL_iv.RichMessage, MutableMap<CacheKey, String>>()
+    private val messageCache = WeakHashMap<TLGen_RichMessage, MutableMap<CacheKey, String>>()
 
     @JvmStatic
     fun isTranslated(messageObject: MessageObject?): Boolean {
@@ -75,14 +77,14 @@ object RichMessageTransHelper {
         return getCachedTranslation(richMessage, language, text)
     }
 
-    fun getCachedTranslation(richMessage: TL_iv.RichMessage?, language: String, text: String): String? {
+    fun getCachedTranslation(richMessage: TLGen_RichMessage?, language: String, text: String): String? {
         synchronized(cache) {
             val key = CacheKey(normalizeLanguage(language), text)
             return richMessage?.let { messageCache[it]?.get(key) } ?: cache[key]
         }
     }
 
-    fun putCachedTranslation(richMessage: TL_iv.RichMessage?, language: String, text: String, translated: String) {
+    fun putCachedTranslation(richMessage: TLGen_RichMessage?, language: String, text: String, translated: String) {
         synchronized(cache) {
             val key = CacheKey(normalizeLanguage(language), text)
             cache[key] = translated
@@ -92,7 +94,7 @@ object RichMessageTransHelper {
         }
     }
 
-    fun hasFullCache(richMessage: TL_iv.RichMessage?, language: String): Boolean {
+    fun hasFullCache(richMessage: TLGen_RichMessage?, language: String): Boolean {
         if (richMessage == null) return false
         val texts = collectPlainTexts(richMessage)
         if (texts.isEmpty()) return false
@@ -114,7 +116,7 @@ object RichMessageTransHelper {
     }
 
     @JvmStatic
-    fun collectPlainTexts(richMessage: TL_iv.RichMessage?): LinkedHashSet<String> {
+    fun collectPlainTexts(richMessage: TLGen_RichMessage?): LinkedHashSet<String> {
         val texts = LinkedHashSet<String>()
         richMessage?.blocks?.forEach { collectBlock(it, texts) }
         return texts
@@ -124,7 +126,7 @@ object RichMessageTransHelper {
         return language.orEmpty().lowercase()
     }
 
-    private fun collectCaption(caption: TL_iv.PageCaption?, out: MutableSet<String>) {
+    private fun collectCaption(caption: TLGen_PageCaption?, out: MutableSet<String>) {
         collectRichText(caption?.text, out)
         collectRichText(caption?.credit, out)
     }
@@ -148,8 +150,8 @@ object RichMessageTransHelper {
             is TL_iv.pageBlockAuthorDate -> collectRichText(block.author, out)
             is TL_iv.pageBlockList -> block.items.forEach { item ->
                 when (item) {
-                    is TL_iv.TL_pageListItemText -> collectRichText(item.text, out)
-                    is TL_iv.TL_pageListItemBlocks -> item.blocks.forEach { collectBlock(it, out) }
+                    is TLGen_PageListItem_pageListItemText -> collectRichText(item.text, out)
+                    is TLGen_PageListItem_pageListItemBlocks -> item.blocks.forEach { collectBlock(it, out) }
                 }
             }
             is TL_iv.pageBlockPullquote -> collectRichText(block.caption, out)
@@ -176,8 +178,8 @@ object RichMessageTransHelper {
             }
             is TL_iv.pageBlockOrderedList -> block.items.forEach { item ->
                 when (item) {
-                    is TL_iv.TL_pageListOrderedItemText -> collectRichText(item.text, out)
-                    is TL_iv.TL_pageListOrderedItemBlocks -> item.blocks.forEach { collectBlock(it, out) }
+                    is TLGen_PageListOrderedItem_pageListOrderedItemText -> collectRichText(item.text, out)
+                    is TLGen_PageListOrderedItem_pageListOrderedItemBlocks -> item.blocks.forEach { collectBlock(it, out) }
                 }
             }
             is TL_iv.pageBlockDetails -> {

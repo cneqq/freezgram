@@ -13,6 +13,7 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.view.View;
 
@@ -34,6 +35,7 @@ import org.telegram.utils.wallpaper.WallpaperGiftPatternPosition;
 import java.lang.ref.WeakReference;
 import java.util.List;
 import java.util.Random;
+import java.util.WeakHashMap;
 
 /**
  * Animated four-point gradient wallpaper with an optional pattern mask, drawn the same on every
@@ -52,6 +54,23 @@ import java.util.Random;
  */
 public class MotionBackgroundDrawable extends Drawable {
 
+    /** Told on the main thread after the pixels of a gradient bitmap changed in place. */
+    public interface PixelsListener {
+        void onPixelsChanged(@NonNull Bitmap bitmap);
+    }
+
+    /** Weak: a listener lives as long as its owner keeps it. */
+    private static final WeakHashMap<PixelsListener, Boolean> pixelsListeners = new WeakHashMap<>();
+
+    /**
+     * Copies of the gradient (e.g. service backgrounds baked from it) follow its animation through this: a view
+     * drawn before a change keeps its recorded drawing, so a copy has to change in place right away, as the
+     * gradient bitmap itself does.
+     */
+    public static void addPixelsListener(@NonNull PixelsListener listener) {
+        pixelsListeners.put(listener, Boolean.TRUE);
+    }
+
     private static final int ANIMATION_CACHE_BITMAPS_COUNT = 3;
 
     static final int BACKEND_AGSL = 1;
@@ -62,6 +81,15 @@ public class MotionBackgroundDrawable extends Drawable {
     private static final int KIND_DARK = 1;
     private static final int KIND_LIGHT_SOLID = 2;
     private static final int KIND_DARK_SOLID = 3;
+    /** Light gradient wallpapers with a black or white pattern: soft light computed instead of sampled. */
+    private static final int KIND_LIGHT_BLACK = 4;
+    private static final int KIND_LIGHT_WHITE_LOW = 5;
+    private static final int KIND_LIGHT_WHITE_HIGH = 6;
+    private static final int KIND_LIGHT_WHITE_MIXED = 7;
+    private static final int KIND_COUNT = 8;
+
+    /** Channel values up to this one are on the polynomial side of white soft light (g <= 0.25). */
+    private static final int WHITE_LOW_MAX = 63;
 
     private final int[] colors = new int[]{
         0xff426D57,
@@ -87,6 +115,11 @@ public class MotionBackgroundDrawable extends Drawable {
     private final Paint cachePaint = new Paint();
     private Canvas gradientCanvas;
     private Canvas gradientFromCanvas;
+    /**
+     * Smallest and largest channel value in currentBitmap and in the animation cache bitmaps. A gradient blends its
+     * colors with non-negative weights, so its pixels stay within the range of the colors' channels.
+     */
+    private int currentLow, currentHigh = 255, cacheLow, cacheHigh = 255;
     private BitmapShader bitmapShader;
 
     private int intensity = 100;
@@ -120,6 +153,8 @@ public class MotionBackgroundDrawable extends Drawable {
     private boolean staticCheckPosted;
     private int lastHardwareBackend = -1;
     private final Runnable staticCheck = this::checkStatic;
+
+    private boolean drawOutsideBounds;
 
     private int roundRadius;
     private Paint roundPaint;
@@ -249,6 +284,35 @@ public class MotionBackgroundDrawable extends Drawable {
         return patternBitmap != null;
     }
 
+    private final RectF gradientRect = new RectF(), gradientBitmapRect = new RectF();
+    private long patternGeneration;
+
+    /**
+     * Sets out to lay a copy of the gradient of a size where the wallpaper drawn in these bounds has it: the rect its
+     * drawing stretches the gradient over.
+     */
+    public void getGradientMatrix(int bitmapWidth, int bitmapHeight, float left, float top, float right, float bottom, @NonNull Matrix out) {
+        final Bitmap pattern = patternBitmap;
+        if (pattern != null && intensity < 0) {
+            gradientRect.set(left, top, right, bottom);
+        } else {
+            // the gradient covers the pattern's place, or the bounds without a pattern
+            final Bitmap cover = pattern != null ? pattern : currentBitmap;
+            final float w = right - left, h = bottom - top;
+            final float scale = Math.max(w / cover.getWidth(), h / cover.getHeight());
+            final float width = cover.getWidth() * scale, height = cover.getHeight() * scale;
+            final float x = left + (w - width) / 2, y = top + (h - height) / 2;
+            gradientRect.set(x, y, x + width, y + height);
+        }
+        gradientBitmapRect.set(0, 0, bitmapWidth, bitmapHeight);
+        out.setRectToRect(gradientBitmapRect, gradientRect, Matrix.ScaleToFit.FILL);
+    }
+
+    /** Changes with the pattern and its intensity, which decide where the gradient lies. */
+    public long getPatternGeneration() {
+        return patternGeneration;
+    }
+
     public int[] getColors() {
         return colors;
     }
@@ -314,6 +378,7 @@ public class MotionBackgroundDrawable extends Drawable {
         this.intensity = intensity;
         this.patternBitmap = bitmap;
         this.doNotScalePattern = doNotScale;
+        patternGeneration++;
         invalidateParent();
     }
 
@@ -574,8 +639,17 @@ public class MotionBackgroundDrawable extends Drawable {
 
     private final RectF boundsF = new RectF();
 
-    /** A wallpaper never draws outside its bounds. */
+    /** Lets the wallpaper fill the whole canvas around its bounds (the call screen rotates and scales it). */
+    public void setDrawOutsideBounds(boolean drawOutsideBounds) {
+        this.drawOutsideBounds = drawOutsideBounds;
+    }
+
+    /** A wallpaper never draws outside its bounds, unless {@link #setDrawOutsideBounds} allows it. */
     private void drawWallpaper(@NonNull Canvas canvas) {
+        if (drawOutsideBounds) {
+            drawClipped(canvas);
+            return;
+        }
         canvas.save();
         canvas.clipRect(getBounds());
         drawClipped(canvas);
@@ -607,7 +681,9 @@ public class MotionBackgroundDrawable extends Drawable {
                 final float width = currentBitmap.getWidth() * scale, height = currentBitmap.getHeight() * scale;
                 final float x = b.left + (w - width) / 2, y = b.top + (h - height) / 2;
                 f.fillRect.set(x, y, x + width, y + height);
-                f.fillRect.intersect(boundsF);
+                if (!drawOutsideBounds) {
+                    f.fillRect.intersect(boundsF);
+                }
                 f.gradientMatrix.setScale(scale, scale);
                 f.gradientMatrix.postTranslate(x, y);
                 renderer = f.solid ? plainColor() : plainGradient();
@@ -638,7 +714,7 @@ public class MotionBackgroundDrawable extends Drawable {
             setRectToRect(f.gradientMatrix, currentBitmap, f.fillRect);
             f.fillRect.intersect(boundsF);
             f.softLightColor = ColorUtils.setAlphaComponent(patternColor, Color.alpha(patternColor) * strength * intensity / 25500);
-            renderer = renderer(backend, f.solid ? KIND_LIGHT_SOLID : KIND_LIGHT);
+            renderer = renderer(backend, f.solid ? KIND_LIGHT_SOLID : lightKind(backend));
             draw(canvas, renderer);
         } else {
             f.fillRect.set(b);
@@ -690,10 +766,31 @@ public class MotionBackgroundDrawable extends Drawable {
         }
     }
 
+    /**
+     * A black or white pattern on AGSL gets the soft light computed in the shader, white by the side of 0.25 its
+     * gradient's channels are on; any other color samples a soft light texture computed on the CPU.
+     */
+    private int lightKind(int backend) {
+        final int rgb = patternColor & 0xffffff;
+        if (backend == BACKEND_AGSL) {
+            if (rgb == 0) {
+                return KIND_LIGHT_BLACK;
+            } else if (rgb == 0xffffff) {
+                if (currentHigh <= WHITE_LOW_MAX) {
+                    return KIND_LIGHT_WHITE_LOW;
+                } else if (currentLow > WHITE_LOW_MAX) {
+                    return KIND_LIGHT_WHITE_HIGH;
+                }
+                return KIND_LIGHT_WHITE_MIXED;
+            }
+        }
+        return KIND_LIGHT;
+    }
+
     private WallpaperRenderer renderer(int backend, int kind) {
         WallpaperRenderer[] set = renderers[backend];
         if (set == null) {
-            set = renderers[backend] = new WallpaperRenderer[4];
+            set = renderers[backend] = new WallpaperRenderer[KIND_COUNT];
         }
         WallpaperRenderer r = set[kind];
         if (r == null) {
@@ -706,6 +803,10 @@ public class MotionBackgroundDrawable extends Drawable {
         if (backend == BACKEND_AGSL && Build.VERSION.SDK_INT >= 33) {
             switch (kind) {
                 case KIND_LIGHT: return AgslRenderers.light();
+                case KIND_LIGHT_BLACK: return AgslRenderers.lightBlack();
+                case KIND_LIGHT_WHITE_LOW: return AgslRenderers.lightWhiteLow();
+                case KIND_LIGHT_WHITE_HIGH: return AgslRenderers.lightWhiteHigh();
+                case KIND_LIGHT_WHITE_MIXED: return AgslRenderers.lightWhiteMixed();
                 case KIND_DARK: return AgslRenderers.dark();
                 case KIND_LIGHT_SOLID: return AgslRenderers.lightSolid();
                 default: return AgslRenderers.darkSolid();
@@ -793,6 +894,8 @@ public class MotionBackgroundDrawable extends Drawable {
         checkStatic();
         invalidateParent();
         gradientFromCanvas.drawBitmap(currentBitmap, 0, 0, null);
+        cacheLow = currentLow;
+        cacheHigh = currentHigh;
         generateNextGradient();
     }
 
@@ -849,19 +952,57 @@ public class MotionBackgroundDrawable extends Drawable {
 
     // One or two colors are drawn as the same four-point gradient with neighbouring points of the same color.
     private void generateGradient(Bitmap bitmap, int phase, float progress) {
+        final int[] source;
         if (colors[2] != 0 || colors[3] != 0) {
-            Utilities.generateGradient(bitmap, phase, progress, colors);
-            return;
+            source = colors;
+        } else {
+            final int second = colors[1] != 0 ? colors[1] : colors[0];
+            meshColors[0] = colors[0];
+            meshColors[1] = colors[0];
+            meshColors[2] = second;
+            meshColors[3] = second;
+            source = meshColors;
         }
-        final int second = colors[1] != 0 ? colors[1] : colors[0];
-        meshColors[0] = colors[0];
-        meshColors[1] = colors[0];
-        meshColors[2] = second;
-        meshColors[3] = second;
-        Utilities.generateGradient(bitmap, phase, progress, meshColors);
+        Utilities.generateGradient(bitmap, phase, progress, source);
+
+        // the native side blends three colors when the fourth is 0
+        final int count = source[3] == 0 ? 3 : 4;
+        int low = 255, high = 0;
+        for (int i = 0; i < count; i++) {
+            final int c = source[i];
+            low = Math.min(low, Math.min(Color.red(c), Math.min(Color.green(c), Color.blue(c))));
+            high = Math.max(high, Math.max(Color.red(c), Math.max(Color.green(c), Color.blue(c))));
+        }
+        if (bitmap == currentBitmap) {
+            currentLow = low;
+            currentHigh = high;
+        } else if (bitmap == gradientFromBitmap) {
+            // the first bitmap of the cache is always generated first
+            cacheLow = low;
+            cacheHigh = high;
+        } else if (isCacheBitmap(bitmap)) {
+            cacheLow = Math.min(cacheLow, low);
+            cacheHigh = Math.max(cacheHigh, high);
+        }
+    }
+
+    private boolean isCacheBitmap(Bitmap bitmap) {
+        for (Bitmap b : gradientToBitmap) {
+            if (b == bitmap) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void invalidateParent() {
+        if (currentBitmap != null && Looper.myLooper() == Looper.getMainLooper() && !pixelsListeners.isEmpty()) {
+            for (PixelsListener listener : pixelsListeners.keySet().toArray(new PixelsListener[0])) {
+                if (listener != null) {
+                    listener.onPixelsChanged(currentBitmap);
+                }
+            }
+        }
         invalidateSelf();
         if (parentView != null && parentView.get() != null) {
             parentView.get().invalidate();
@@ -1024,6 +1165,9 @@ public class MotionBackgroundDrawable extends Drawable {
             if (isNeedGenerateGradient) {
                 generateGradient(currentBitmap, phase, progress);
             } else {
+                // the cache bitmaps are blended with non-negative weights too
+                currentLow = cacheLow;
+                currentHigh = cacheHigh;
                 if (progress != 1f) {
                     float part = 1f / ANIMATION_CACHE_BITMAPS_COUNT;
                     int i = (int) (progress / part);

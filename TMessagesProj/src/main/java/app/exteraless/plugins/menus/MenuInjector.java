@@ -1,5 +1,7 @@
 package app.exteraless.plugins.menus;
 
+import org.telegram.tlgen.*;
+
 import android.content.Context;
 import android.widget.LinearLayout;
 
@@ -180,8 +182,8 @@ public final class MenuInjector {
      * Дописать пункты плагинов в параллельные массивы меню сообщения.
      * Зовётся в конце {@code ChatActivity.fillMessageMenu}.
      */
-    public static void fillMessageMenu(BaseFragment fragment, MessageObject message, TLRPC.Chat chat,
-                                       TLRPC.User user, TLRPC.EncryptedChat encryptedChat,
+    public static void fillMessageMenu(BaseFragment fragment, MessageObject message, TLGen_Chat chat,
+                                       TLGen_User user, TLRPC.EncryptedChat encryptedChat,
                                        long dialogId, int account,
                                        ArrayList<Integer> icons, ArrayList<CharSequence> items,
                                        ArrayList<Integer> options) {

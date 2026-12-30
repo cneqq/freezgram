@@ -12,6 +12,8 @@ import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
+import android.graphics.RectF;
+import android.os.Build;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.SpannableStringBuilder;
@@ -33,6 +35,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
+import org.telegram.messenger.SharedConfig;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarLayout;
 import org.telegram.ui.ActionBar.AlertDialog;
@@ -59,6 +62,7 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.SizeNotifierFrameLayout;
 import org.telegram.ui.Components.URLSpanNoUnderline;
+import org.telegram.ui.Components.blur3.DownscaleScrollableNoiseSuppressor;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -118,21 +122,22 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
 
     @Override
     public View createView(Context context) {
-        fragmentView = new BlurContentView(context);
+        final BlurContentView frameLayout = new BlurContentView(context);
+        fragmentView = frameLayout;
         fragmentView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
-        SizeNotifierFrameLayout frameLayout = (SizeNotifierFrameLayout) fragmentView;
 
         if (needActionBarBlur()) {
-            actionBar.setDrawBlurBackground(frameLayout);
+            actionBar.setDrawBlurBackground(frameLayout::drawActionBarBlur);
         }
 
         listView = new app.exteraless.appearance.SectionCardRecyclerView(context);
         listView.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
-                frameLayout.invalidateBlur();
+                frameLayout.invalidateActionBarBlur();
             }
         });
+        listView.addEdgeEffectListener(frameLayout::invalidateActionBarBlur);
         listView.additionalClipBottom = dp(200);
         listView.setLayoutManager(layoutManager = new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
         listView.setVerticalScrollBarEnabled(false);
@@ -219,7 +224,6 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
     /**
      * Рисовать ли блюр-подложку под actionBar. Экраны с прозрачной шапкой
      * (корневой экран exteraless) её отключают: подложка закрывает контент под шапкой.
-     * Снять её после вызова нельзя — {@code setDrawBlurBackground(null)} падает.
      */
     protected boolean needActionBarBlur() {
         return true;
@@ -401,36 +405,69 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
     }
 
     private class BlurContentView extends SizeNotifierFrameLayout {
+        private final Paint dividerPaint = new Paint();
+        private final RectF captureBounds = new RectF();
+        private final RectF listCaptureBounds = new RectF();
+        private final List<RectF> capturePositions = Collections.singletonList(captureBounds);
+        private final DownscaleScrollableNoiseSuppressor blurCapture;
+        private boolean blurDirty = true;
 
-        public Paint blurScrimPaint = new Paint();
-        Rect rectTmp = new Rect();
-
-        public BlurContentView(Context context) {
+        BlurContentView(Context context) {
             super(context);
-            needBlur = hasWhiteActionBar();
-            blurBehindViews.add(this);
+            blurCapture = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && hasWhiteActionBar() && needActionBarBlur()
+                    ? new DownscaleScrollableNoiseSuppressor() : null;
         }
 
-        @Override
-        protected void drawList(Canvas blurCanvas, boolean top, ArrayList<IViewWithInvalidateCallback> views) {
-            for (int j = 0; j < listView.getChildCount(); j++) {
-                View child = listView.getChildAt(j);
-                if (child.getY() < listView.blurTopPadding + dp(100)) {
-                    int restore = blurCanvas.save();
-                    blurCanvas.translate(getX() + child.getX(), getY() + listView.getY() + child.getY());
-                    child.draw(blurCanvas);
-                    blurCanvas.restoreToCount(restore);
-                }
+        void invalidateActionBarBlur() {
+            blurDirty = true;
+            if (actionBar != null) actionBar.invalidate();
+        }
+
+        void drawActionBarBlur(Canvas canvas, float y, Rect rect, Paint scrimPaint) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || blurCapture == null || !canvas.isHardwareAccelerated()
+                    || !SharedConfig.chatBlurEnabled() || listView == null || listView.getWidth() == 0
+                    || getWidth() == 0 || getHeight() == 0) {
+                canvas.drawRect(rect, scrimPaint);
+                return;
             }
+
+            final int extra = dp(48);
+            final float bottom = Math.max(actionBar.getBottom(), rect.bottom + y);
+            if (blurDirty || blurCapture.hasLostDisplayLists || captureBounds.right != getWidth()
+                    || captureBounds.bottom != bottom + extra) {
+                captureBounds.set(0, -extra, getWidth(), bottom + extra);
+                blurCapture.setupRenderNodes(capturePositions, 1);
+                blurCapture.hasLostDisplayLists = false;
+                blurCapture.invalidateResultRenderNodes((c, bounds) -> {
+                    c.drawColor(getThemedColor(Theme.key_windowBackgroundGray));
+                    final float lx = listView.getX(), ly = listView.getY();
+                    listCaptureBounds.set(bounds);
+                    listCaptureBounds.offset(-lx, -ly);
+                    final int save = c.save();
+                    c.translate(lx, ly);
+                    listView.capture(c, listCaptureBounds);
+                    c.restoreToCount(save);
+                }, getWidth(), getHeight());
+                blurDirty = false;
+            }
+
+            final int save = canvas.save();
+            canvas.clipRect(rect);
+            canvas.translate(0, -y);
+            blurCapture.drawInline(canvas, DownscaleScrollableNoiseSuppressor.DRAW_FROSTED_GLASS);
+            canvas.restoreToCount(save);
+            final int alpha = scrimPaint.getAlpha();
+            scrimPaint.setAlpha(Math.round(alpha * .85f));
+            canvas.drawRect(rect, scrimPaint);
+            scrimPaint.setAlpha(alpha);
         }
 
         @Override
         protected void dispatchDraw(Canvas canvas) {
             super.dispatchDraw(canvas);
-            if (hasWhiteActionBar() && listView.canScrollVertically(-1)) {
-                rectTmp.set(0, 0, getMeasuredWidth(), 1);
-                blurScrimPaint.setColor(getThemedColor(Theme.key_divider));
-                drawBlurRect(canvas, getY(), rectTmp, blurScrimPaint, true);
+            if (hasWhiteActionBar() && listView != null && listView.canScrollVertically(-1)) {
+                dividerPaint.setColor(getThemedColor(Theme.key_divider));
+                canvas.drawRect(0, 0, getMeasuredWidth(), 1, dividerPaint);
             }
         }
     }

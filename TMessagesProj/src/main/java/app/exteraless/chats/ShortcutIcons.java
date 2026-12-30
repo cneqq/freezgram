@@ -1,5 +1,7 @@
 package app.exteraless.chats;
 
+import org.telegram.tlgen.*;
+
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
@@ -20,7 +22,7 @@ public final class ShortcutIcons {
     private ShortcutIcons() {
     }
 
-    public static IconCompat createAvatarIcon(Bitmap photo, TLRPC.User user, TLRPC.Chat chat) {
+    public static IconCompat createAvatarIcon(Bitmap photo, TLGen_User user, TLGen_Chat chat) {
         final int serviceType;
         if (user == null) {
             serviceType = AvatarDrawable.AVATAR_TYPE_NORMAL;

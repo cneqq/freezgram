@@ -1,5 +1,7 @@
 package app.exteraless.components;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.content.ClipData;
@@ -277,7 +279,7 @@ public class QRCodeSheet extends BottomSheet {
     }
 
     private void acceptLoginToken() {
-        final TLRPC.TL_auth_acceptLoginToken req = new TLRPC.TL_auth_acceptLoginToken();
+        final TLMethod_auth_acceptLoginToken req = new TLMethod_auth_acceptLoginToken();
         try {
             String code = content.substring(LOGIN_TOKEN_PREFIX.length()).replace('/', '_').replace('+', '-');
             req.token = Base64.decode(code, Base64.URL_SAFE);
@@ -287,9 +289,9 @@ public class QRCodeSheet extends BottomSheet {
             return;
         }
         ConnectionsManager.getInstance(fragment.getCurrentAccount()).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            if (response instanceof TLRPC.TL_authorization) {
+            if (response instanceof TLGen_Authorization) {
                 BulletinFactory.of(fragment).createSimpleBulletin(R.raw.contact_check,
-                        getString(R.string.AuthAnotherClientOk), ((TLRPC.TL_authorization) response).app_name).show();
+                        getString(R.string.AuthAnotherClientOk), ((TLGen_Authorization) response).app_name).show();
             } else if (error != null) {
                 showLoginError("AUTH_TOKEN_EXCEPTION".equals(error.text)
                         ? getString(R.string.AccountAlreadyLoggedIn)

@@ -99,7 +99,7 @@ import org.telegram.messenger.camera.Size;
 import org.telegram.messenger.video.MP4Builder;
 import org.telegram.messenger.video.Mp4Movie;
 import org.telegram.tgnet.ConnectionsManager;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
@@ -156,8 +156,8 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
     private boolean initialCameraFront = true;
     private volatile boolean cameraReady;
     private AnimatorSet muteAnimation;
-    private TLRPC.InputFile file;
-    private TLRPC.InputEncryptedFile encryptedFile;
+    private TLGen_InputFile file;
+    private TLGen_InputEncryptedFile encryptedFile;
     private byte[] key;
     private byte[] iv;
     private long size;
@@ -694,8 +694,8 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
         if (id == NotificationCenter.fileUploaded) {
             final String location = (String) args[0];
             if (cameraFile != null && cameraFile.getAbsolutePath().equals(location)) {
-                file = (TLRPC.InputFile) args[1];
-                encryptedFile = (TLRPC.InputEncryptedFile) args[2];
+                file = (TLGen_InputFile) args[1];
+                encryptedFile = (TLGen_InputEncryptedFile) args[2];
                 size = (Long) args[5];
                 if (encryptedFile != null) {
                     key = (byte[]) args[3];

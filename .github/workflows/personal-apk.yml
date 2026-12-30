@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - freezgram
+      - trial/telegram-13.4.6
   workflow_dispatch:
 
 permissions:
@@ -83,8 +84,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install --no-install-recommends --yes ccache nasm ninja-build
           "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" \
-            'platforms;android-37.0' 'build-tools;36.0.0' \
-            'ndk;27.2.12479018' 'cmake;3.31.6'
+            'platforms;android-37.0' 'platforms;android-36' 'build-tools;36.0.0' \
+            'ndk;27.2.12479018' 'ndk;28.2.13676358' 'cmake;3.31.6' 'cmake;3.22.1'
           echo "CHAQUOPY_BUILD_PYTHON=$(command -v python3)" >> "$GITHUB_ENV"
           echo "CMAKE=${ANDROID_HOME}/cmake/3.31.6/bin/cmake" >> "$GITHUB_ENV"
           ccache --max-size=2G
@@ -98,11 +99,11 @@ jobs:
           import os
           import subprocess
           from pathlib import Path
-          digest = hashlib.sha256(b'native-v5-plugins-ndk27.2.12479018-cmake3.31.6-python3.11')
+          digest = hashlib.sha256(b'native-v6-plugins-ndk27.2.12479018-media-ndk28.2.13676358-cmake3.22.1-3.31.6-python3.11')
           digest.update(os.environ['NATIVE_TARGET'].encode('utf-8'))
           # CMake caches contain absolute paths: repository renames require a new entry.
           digest.update(os.environ['GITHUB_WORKSPACE'].encode('utf-8'))
-          for path in ('TMessagesProj/jni', 'TMessagesProj/chaquopy'):
+          for path in ('TMessagesProj/jni', 'TMessagesProj/chaquopy', 'TMessagesProj_Modules/media'):
               digest.update(subprocess.check_output(['git', 'rev-parse', 'HEAD:' + path]).strip())
           for path in ('TMessagesProj/build.gradle', 'build.gradle', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties'):
               digest.update(Path(path).read_bytes())
@@ -278,8 +279,10 @@ jobs:
               raise SystemExit('APK launcher label does not identify the personal app.')
           if f"versionCode='{os.environ['PERSONAL_VERSION_CODE']}'" not in manifest:
               raise SystemExit('APK version code does not match this run.')
-          if 'android.permission.REQUEST_INSTALL_PACKAGES' in manifest:
-              raise SystemExit('APK installation permission must not be present.')
+          if "uses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'" not in manifest:
+              raise SystemExit('The system installer needs REQUEST_INSTALL_PACKAGES for user-opened APK attachments.')
+          if "uses-permission: name='android.permission.INSTALL_PACKAGES'" in manifest:
+              raise SystemExit('Privileged APK installation must not be requested.')
           apkanalyzer = Path(os.environ['ANDROID_HOME']) / 'cmdline-tools/latest/bin/apkanalyzer'
           min_sdk = subprocess.check_output([str(apkanalyzer), 'manifest', 'min-sdk', str(apk)], text=True).strip()
           if min_sdk != '24':
@@ -294,6 +297,8 @@ jobs:
               for expected in expected_abis:
                   if f'lib/{expected}/libtmessages.49.so' not in names:
                       raise SystemExit('Native Telegram/wallet library is missing for ' + expected)
+                  if f'lib/{expected}/libhardwareBufferJNI.so' not in names:
+                      raise SystemExit('Media3 hardware-buffer library is missing for ' + expected)
               packaged_abis = {name.split('/')[1] for name in names if name.startswith('lib/') and name.endswith('.so')}
               if packaged_abis != expected_abis:
                   raise SystemExit('Unexpected native ABI set: ' + repr(packaged_abis))
@@ -324,7 +329,7 @@ jobs:
               f.write(f'Stable personal app: `{expected_package}` — {os.environ["PERSONAL_BUILD_LABEL"]}\n\n')
               f.write('Future versions with the same signing key update this app and preserve its data. Old isolated packages remain separate. Firebase is disabled; background notifications need device verification.\n\n')
               f.write('Telegram API source: API_ID/API_HASH Secrets. A persistent personal signing key is required.\n\n')
-              f.write('The app updater and APK installation are removed. Plugins/GramWallet remain. Login, transfers and wallet key security were not tested.\n')
+              f.write('The app updater is removed. APK attachments open in the Android installer by explicit user action. Plugins/GramWallet remain. Login, transfers and wallet key security were not tested.\n')
           PY
           ccache --show-stats
 

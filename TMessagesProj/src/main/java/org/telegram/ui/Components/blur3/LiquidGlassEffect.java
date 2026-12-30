@@ -44,6 +44,7 @@ public class LiquidGlassEffect {
     private float thickness;
     private float intensity;
     private float index;
+    private int refractionMode;
     private int foregroundColor;
 
     private float arrowHeight, arrowTipRadius, arrowFilletRadius, arrowStripe;
@@ -87,6 +88,7 @@ public class LiquidGlassEffect {
         float thickness,
         float intensity,
         float index,
+        int refractionMode,
         int foregroundColor,
 
         float nodeOffsetX, float nodeOffsetY,
@@ -114,6 +116,7 @@ public class LiquidGlassEffect {
             Math.abs(this.thickness - thickness) > 0.1f ||
             Math.abs(this.intensity - intensity) > 0.0001f ||
             Math.abs(this.index - index) > 0.1f ||
+            this.refractionMode != refractionMode ||
             this.foregroundColor != foregroundColor ||
             arrowChanged
         ) {
@@ -148,6 +151,7 @@ public class LiquidGlassEffect {
             shader.setFloatUniform("thickness", thickness * scale);
             shader.setFloatUniform("refract_intensity", this.intensity = intensity);
             shader.setFloatUniform("refract_index", this.index = index);
+            shader.setFloatUniform("refract_mode", this.refractionMode = refractionMode);
             shader.setFloatUniform("foreground_color_premultiplied", r, g, b, a);
             if (shader == arrowShader) {
                 shader.setFloatUniform("arrow", arrowHeight * scale, arrowTipRadius * scale, arrowFilletRadius * scale, arrowStripe * scale);

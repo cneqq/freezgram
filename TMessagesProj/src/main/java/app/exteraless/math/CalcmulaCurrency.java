@@ -1,5 +1,7 @@
 package app.exteraless.math;
 
+import org.telegram.tlgen.*;
+
 import android.text.TextUtils;
 import android.util.LruCache;
 
@@ -181,19 +183,19 @@ public final class CalcmulaCurrency {
         }
         MessagesController controller = MessagesController.getInstance(account);
         TLObject bot = controller.getUserOrChat(BOT_USERNAME);
-        if (bot instanceof TLRPC.User) {
-            query(account, (TLRPC.User) bot, query, onResult);
+        if (bot instanceof TLGen_User) {
+            query(account, (TLGen_User) bot, query, onResult);
             return;
         }
-        TLRPC.TL_contacts_resolveUsername req = new TLRPC.TL_contacts_resolveUsername();
+        TLMethod_contacts_resolveUsername req = new TLMethod_contacts_resolveUsername();
         req.username = BOT_USERNAME;
         ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            TLRPC.User user = null;
-            if (response instanceof TLRPC.TL_contacts_resolvedPeer) {
-                TLRPC.TL_contacts_resolvedPeer resolved = (TLRPC.TL_contacts_resolvedPeer) response;
+            TLGen_User user = null;
+            if (response instanceof TLGen_contacts_ResolvedPeer) {
+                TLGen_contacts_ResolvedPeer resolved = (TLGen_contacts_ResolvedPeer) response;
                 controller.putUsers(resolved.users, false);
                 controller.putChats(resolved.chats, false);
-                for (TLRPC.User candidate : resolved.users) {
+                for (TLGen_User candidate : resolved.users) {
                     if (candidate != null && BOT_USERNAME.equalsIgnoreCase(candidate.username)) {
                         user = candidate;
                     }
@@ -208,17 +210,17 @@ public final class CalcmulaCurrency {
         }));
     }
 
-    private static void query(int account, TLRPC.User bot, String query, Runnable onResult) {
-        TLRPC.TL_messages_getInlineBotResults req = new TLRPC.TL_messages_getInlineBotResults();
+    private static void query(int account, TLGen_User bot, String query, Runnable onResult) {
+        TLMethod_messages_getInlineBotResults req = new TLMethod_messages_getInlineBotResults();
         req.bot = MessagesController.getInstance(account).getInputUser(bot);
-        req.peer = new TLRPC.TL_inputPeerSelf();
+        req.peer = new TLGen_InputPeer_inputPeerSelf();
         req.query = query;
         req.offset = "";
         ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             PENDING.remove(query);
             String value = FAILED;
-            if (error == null && response instanceof TLRPC.messages_BotResults) {
-                TLRPC.messages_BotResults results = (TLRPC.messages_BotResults) response;
+            if (error == null && response instanceof TLGen_messages_BotResults) {
+                TLGen_messages_BotResults results = (TLGen_messages_BotResults) response;
                 if (!results.results.isEmpty()) {
                     String title = results.results.get(0).title;
                     if (title != null && title.startsWith("=")) {

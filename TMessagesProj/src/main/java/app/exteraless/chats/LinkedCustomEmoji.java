@@ -1,5 +1,7 @@
 package app.exteraless.chats;
 
+import org.telegram.tlgen.*;
+
 import android.text.TextUtils;
 
 import org.telegram.messenger.Emoji;
@@ -101,7 +103,7 @@ public final class LinkedCustomEmoji {
         }
     }
 
-    public static void replaceForSend(int account, long dialogId, TL_iv.RichMessage rich) {
+    public static void replaceForSend(int account, long dialogId, TLGen_RichMessage rich) {
         if (rich == null || rich.blocks == null || rich.blocks.isEmpty() || !shouldReplace(account, dialogId)) {
             return;
         }
@@ -141,7 +143,7 @@ public final class LinkedCustomEmoji {
         if (dialogId >= 0) {
             return null;
         }
-        TLRPC.ChatFull chatFull = MessagesController.getInstance(account).getChatFull(-dialogId);
+        TLGen_ChatFull chatFull = MessagesController.getInstance(account).getChatFull(-dialogId);
         if (chatFull == null || chatFull.emojiset == null) {
             return null;
         }
@@ -199,32 +201,32 @@ public final class LinkedCustomEmoji {
             d.title = linkText(account, groupEmoji, d.title);
             linkBlocks(account, groupEmoji, d.blocks);
         } else if (b instanceof TL_iv.pageBlockList) {
-            for (TL_iv.PageListItem item : ((TL_iv.pageBlockList) b).items) {
-                if (item instanceof TL_iv.TL_pageListItemText) {
-                    TL_iv.TL_pageListItemText text = (TL_iv.TL_pageListItemText) item;
+            for (TLGen_PageListItem item : ((TL_iv.pageBlockList) b).items) {
+                if (item instanceof TLGen_PageListItem_pageListItemText) {
+                    TLGen_PageListItem_pageListItemText text = (TLGen_PageListItem_pageListItemText) item;
                     text.text = linkText(account, groupEmoji, text.text);
-                } else if (item instanceof TL_iv.TL_pageListItemBlocks) {
-                    linkBlocks(account, groupEmoji, ((TL_iv.TL_pageListItemBlocks) item).blocks);
+                } else if (item instanceof TLGen_PageListItem_pageListItemBlocks) {
+                    linkBlocks(account, groupEmoji, ((TLGen_PageListItem_pageListItemBlocks) item).blocks);
                 }
             }
         } else if (b instanceof TL_iv.pageBlockOrderedList) {
-            for (TL_iv.PageListOrderedItem item : ((TL_iv.pageBlockOrderedList) b).items) {
-                if (item instanceof TL_iv.TL_pageListOrderedItemText) {
-                    TL_iv.TL_pageListOrderedItemText text = (TL_iv.TL_pageListOrderedItemText) item;
+            for (TLGen_PageListOrderedItem item : ((TL_iv.pageBlockOrderedList) b).items) {
+                if (item instanceof TLGen_PageListOrderedItem_pageListOrderedItemText) {
+                    TLGen_PageListOrderedItem_pageListOrderedItemText text = (TLGen_PageListOrderedItem_pageListOrderedItemText) item;
                     text.text = linkText(account, groupEmoji, text.text);
-                } else if (item instanceof TL_iv.TL_pageListOrderedItemBlocks) {
-                    linkBlocks(account, groupEmoji, ((TL_iv.TL_pageListOrderedItemBlocks) item).blocks);
+                } else if (item instanceof TLGen_PageListOrderedItem_pageListOrderedItemBlocks) {
+                    linkBlocks(account, groupEmoji, ((TLGen_PageListOrderedItem_pageListOrderedItemBlocks) item).blocks);
                 }
             }
         } else if (b instanceof TL_iv.pageBlockTable) {
             TL_iv.pageBlockTable t = (TL_iv.pageBlockTable) b;
             t.title = linkText(account, groupEmoji, t.title);
             if (t.rows != null) {
-                for (TL_iv.pageTableRow row : t.rows) {
+                for (TLGen_PageTableRow row : t.rows) {
                     if (row == null || row.cells == null) {
                         continue;
                     }
-                    for (TL_iv.pageTableCell cell : row.cells) {
+                    for (TLGen_PageTableCell cell : row.cells) {
                         if (cell != null) {
                             cell.text = linkText(account, groupEmoji, cell.text);
                         }

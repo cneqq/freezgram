@@ -1,10 +1,11 @@
 package app.exteraless.chats;
 
+import org.telegram.tlgen.*;
+
 import android.os.SystemClock;
 
 import org.telegram.messenger.MessageObject;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_update;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -21,14 +22,14 @@ public final class ScheduledGuard {
     }
 
     public static void sent(int account, Object response) {
-        if (!(response instanceof TLRPC.Updates)) {
+        if (!(response instanceof TLGen_Updates)) {
             return;
         }
         final long now = SystemClock.elapsedRealtime();
         synchronized (RECENT) {
-            for (TLRPC.Update update : ((TLRPC.Updates) response).updates) {
-                if (update instanceof TL_update.TL_updateNewScheduledMessage) {
-                    final TLRPC.Message message = ((TL_update.TL_updateNewScheduledMessage) update).message;
+            for (TLGen_Update update : ((TLGen_Updates) response).updates) {
+                if (update instanceof TLGen_Update_updateNewScheduledMessage) {
+                    final TLRPC.Message message = ((TLGen_Update_updateNewScheduledMessage) update).message;
                     if (message == null || message.id <= 0) {
                         continue;
                     }
@@ -43,7 +44,7 @@ public final class ScheduledGuard {
         }
     }
 
-    public static boolean stale(int account, long dialogId, TLRPC.messages_Messages res) {
+    public static boolean stale(int account, long dialogId, TLGen_messages_Messages res) {
         final long now = SystemClock.elapsedRealtime();
         final HashSet<Integer> missing = new HashSet<>();
         synchronized (RECENT) {

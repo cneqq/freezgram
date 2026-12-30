@@ -1,5 +1,7 @@
 package app.exteraless.feed.ui;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.content.Context;
@@ -56,17 +58,17 @@ public class FeedChannelsActivity extends BaseFragment implements NotificationCe
     private static final int ID_CREATE_CATEGORY = Integer.MAX_VALUE - 4;
     private static final int ID_CATEGORY_BASE = -1000;
 
-    private static final Comparator<TLRPC.Chat> BY_TITLE =
+    private static final Comparator<TLGen_Chat> BY_TITLE =
             Comparator.comparing(FeedChannelsActivity::sortKey);
 
-    private final ArrayList<TLRPC.Chat> channels = new ArrayList<>();
+    private final ArrayList<TLGen_Chat> channels = new ArrayList<>();
 
     private UniversalRecyclerView listView;
     private ActionBarMenuItem otherItem;
     private String query;
     private boolean searching;
 
-    private static String sortKey(TLRPC.Chat chat) {
+    private static String sortKey(TLGen_Chat chat) {
         return chat.title == null ? "" : chat.title.toLowerCase(Locale.ROOT);
     }
 
@@ -257,7 +259,7 @@ public class FeedChannelsActivity extends BaseFragment implements NotificationCe
         ArrayList<UItem> shown = new ArrayList<>();
         ArrayList<UItem> hidden = new ArrayList<>();
         for (int i = 0; i < channels.size(); i++) {
-            TLRPC.Chat chat = channels.get(i);
+            TLGen_Chat chat = channels.get(i);
             if (!noQuery && (chat.title == null || !chat.title.toLowerCase(Locale.ROOT).contains(query))) {
                 continue;
             }
@@ -330,8 +332,8 @@ public class FeedChannelsActivity extends BaseFragment implements NotificationCe
             FeedConfig config = FeedConfig.getInstance(currentAccount);
             config.setIncludeArchived(!config.getIncludeArchived());
             reloadChannels();
-        } else if (item.object instanceof TLRPC.Chat) {
-            TLRPC.Chat chat = (TLRPC.Chat) item.object;
+        } else if (item.object instanceof TLGen_Chat) {
+            TLGen_Chat chat = (TLGen_Chat) item.object;
             boolean checked = !item.checked;
             FeedConfig.getInstance(currentAccount).setExcluded(-chat.id, !checked);
             setCheckedAndRefresh(item, checked);

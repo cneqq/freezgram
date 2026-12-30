@@ -1,5 +1,7 @@
 package app.exteraless.icons.ui;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.annotation.SuppressLint;
@@ -257,7 +259,7 @@ public class NewIconPackBottomSheet extends BottomSheet {
     /** Автор по умолчанию — свой @username, если он есть. */
     private static String defaultAuthor() {
         try {
-            org.telegram.tgnet.TLRPC.User self = org.telegram.messenger.UserConfig
+            org.telegram.tlgen.TLGen_User self = org.telegram.messenger.UserConfig
                     .getInstance(org.telegram.messenger.UserConfig.selectedAccount).getCurrentUser();
             String username = self == null ? null : org.telegram.messenger.UserObject.getPublicUsername(self);
             return TextUtils.isEmpty(username) ? "" : "@" + username;

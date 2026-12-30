@@ -1,5 +1,7 @@
 package app.freezgram;
 
+import org.telegram.tlgen.*;
+
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.RectF;
@@ -95,11 +97,11 @@ public final class MessageSurfacePreview extends SizeNotifierFrameLayout {
         message.id = profile + 1; message.date = 43200 + profile * 60; message.dialog_id = peer;
         message.flags = 257; message.out = profile == 1;
         message.message = LocaleController.getString(profile == 0 ? R.string.FreezgramPreviewIncomingText : profile == 1 ? R.string.FreezgramPreviewOutgoingText : R.string.FreezgramPreviewPostText);
-        message.from_id = new TLRPC.TL_peerUser(); message.from_id.user_id = message.out ? self : peer;
-        message.peer_id = new TLRPC.TL_peerUser(); message.peer_id.user_id = peer;
+        message.from_id = new TLGen_Peer_peerUser(); message.from_id.user_id = message.out ? self : peer;
+        message.peer_id = new TLGen_Peer_peerUser(); message.peer_id.user_id = peer;
         message.media = new TLRPC.TL_messageMediaEmpty();
         if (profile == 2) {
-            message.replies = new TLRPC.TL_messageReplies(); message.replies.comments = true; message.replies.replies = 12;
+            message.replies = new TLGen_MessageReplies_messageReplies(); message.replies.comments = true; message.replies.replies = 12;
         }
         return message;
     }

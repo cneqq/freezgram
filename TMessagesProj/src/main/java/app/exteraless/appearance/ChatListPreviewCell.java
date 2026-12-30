@@ -1,5 +1,7 @@
 package app.exteraless.appearance;
 
+import org.telegram.tlgen.*;
+
 import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.annotation.SuppressLint;
@@ -99,7 +101,7 @@ public class ChatListPreviewCell extends FrameLayout {
      */
     public void updateStatus(boolean animated) {
         final int account = UserConfig.selectedAccount;
-        final TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
+        final TLGen_User user = UserConfig.getInstance(account).getCurrentUser();
 
         Drawable rightDrawable = null;
         if (user != null) {

@@ -1,5 +1,7 @@
 package app.exteraless.feed;
 
+import org.telegram.tlgen.*;
+
 import android.view.Gravity;
 
 import org.telegram.messenger.ChatObject;
@@ -29,7 +31,7 @@ public abstract class FeedChannelAvatarMenu {
         }
     }
 
-    private static void leaveChannel(final ChatActivity chatActivity, final TLRPC.Chat chat, final Runnable onLeft, final Consumer<ArrayList<Integer>> onRowsDeleted) {
+    private static void leaveChannel(final ChatActivity chatActivity, final TLGen_Chat chat, final Runnable onLeft, final Consumer<ArrayList<Integer>> onRowsDeleted) {
         if (chatActivity.getParentActivity() == null) {
             return;
         }
@@ -52,7 +54,7 @@ public abstract class FeedChannelAvatarMenu {
         });
     }
 
-    public static void show(final ChatActivity chatActivity, ChatMessageCell cell, final TLRPC.Chat chat, Runnable onOpenChat, final Runnable onLeft, final Consumer<ArrayList<Integer>> onRowsDeleted) {
+    public static void show(final ChatActivity chatActivity, ChatMessageCell cell, final TLGen_Chat chat, Runnable onOpenChat, final Runnable onLeft, final Consumer<ArrayList<Integer>> onRowsDeleted) {
         if (chatActivity == null || cell == null || chat == null) {
             return;
         }

@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.utils;
 
+import org.telegram.tlgen.*;
+
 import static android.view.Display.DEFAULT_DISPLAY;
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -78,7 +80,7 @@ public class AndroidUtil {
         return size;
     }
 
-    public static int getOnlineColor(TLRPC.User user, Theme.ResourcesProvider resourcesProvider) {
+    public static int getOnlineColor(TLGen_User user, Theme.ResourcesProvider resourcesProvider) {
         if (!NaConfig.INSTANCE.getShowOnlineStatus().Bool()) {
             return 0;
         }

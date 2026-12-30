@@ -946,19 +946,43 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             canvas.drawRect(0, 0, getWidth(), headerBottom, iosChatListBackgroundPaint);
         }
 
-        private void drawIosChatListHeaderGap(Canvas canvas, ViewPage page, float listClipTop) {
+        private void drawIosChatListHeaderGap(Canvas canvas, ViewPage page, float listClipTop, boolean solidIosHeader) {
             final DialogsRecyclerView list = page.listView;
             if (list == null || list.getVisibility() != View.VISIBLE) return;
+            // Keep the glass clip independent of the solid header. The painted
+            // header can already cover rows that still lie inside the list's clip.
+            final float visibleTop = Math.max(listClipTop, iosChatListHeaderBottom);
             final float listTop = page.getY() + list.getY();
             float firstRowTop = Float.POSITIVE_INFINITY;
+            boolean firstRowPinned = false;
             for (int i = 0; i < list.getChildCount(); i++) {
                 final View row = list.getChildAt(i);
+                boolean pullingArchive = false;
+                if (row instanceof DialogCell) {
+                    final DialogCell cell = (DialogCell) row;
+                    // A hidden archive's View can be attached and opaque but its
+                    // drawing is clipped away entirely (DialogCell.onDraw).
+                    if (cell.getCurrentDialogFolderId() == 1 && cell.isDrawArchive()
+                            && page.pullForegroundDrawable != null
+                            && (page.pullForegroundDrawable.outProgress == 0f || hasHiddenArchive())) {
+                        final float pullProgress = page.pullForegroundDrawable.getPullProgress();
+                        if (pullProgress <= 0f) continue;
+                        // For a partial reveal, keep the archive's own clipping
+                        // and overscroll treatment rather than painting its band.
+                        pullingArchive = pullProgress < 1f;
+                    }
+                }
                 final float top = listTop + row.getY();
-                if (row.getVisibility() == View.VISIBLE && row.getAlpha() > 0f && top + row.getHeight() > listClipTop) {
-                    firstRowTop = Math.min(firstRowTop, top);
+                if (row.getVisibility() == View.VISIBLE && row.getAlpha() > 0f
+                        && top + row.getHeight() > visibleTop && top < firstRowTop) {
+                    firstRowTop = top;
+                    firstRowPinned = !pullingArchive && row instanceof DialogCell && ((DialogCell) row).hasIosPinnedBackground();
                 }
             }
-            final float gapBottom = Math.max(listClipTop, Float.isInfinite(firstRowTop)
+            // In glass mode only join the same-colored pinned section to the
+            // header; leave ordinary rows and the archive pull animation alone.
+            if (!solidIosHeader && (!firstRowPinned || list.getViewOffset() != 0f)) return;
+            final float gapBottom = Math.max(visibleTop, Float.isInfinite(firstRowTop)
                     ? listTop + list.getPaddingTop() + scrollYOffset + storiesOverscroll : firstRowTop);
             if (gapBottom > iosChatListHeaderBottom) {
                 final float left = page.getX() + list.getX();
@@ -984,9 +1008,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 if (!doNotClip) {
                     if (solidIosHeader) {
                         clipTop = Math.max(clipTop, iosChatListHeaderBottom);
-                        if (child instanceof ViewPage) {
-                            drawIosChatListHeaderGap(canvas, (ViewPage) child, clipTop);
-                        }
+                    }
+                    if (iosChatListHeaderBottom > 0 && child instanceof ViewPage) {
+                        drawIosChatListHeaderGap(canvas, (ViewPage) child, clipTop, solidIosHeader);
                     }
                     canvas.clipRect(0, clipTop, getMeasuredWidth(), getMeasuredHeight());
                 }

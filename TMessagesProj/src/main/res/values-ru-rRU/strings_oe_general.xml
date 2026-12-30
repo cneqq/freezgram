@@ -83,6 +83,8 @@
     <string name="OEBottomNavigationModeFloating">Плавающая</string>
     <string name="OEGeneralNotificationsHeader">Уведомления</string>
     <string name="OEGeneralPushStatus">Состояние пушей</string>
+    <string name="OEGeneralPushServiceNotification">Уведомление Push-сервиса</string>
+    <string name="OEGeneralPushServiceNotificationSettingsUnavailable">Не удалось открыть настройки канала уведомлений</string>
     <string name="OEGeneralPushStatusBlocked">заблокированы системой</string>
     <string name="OEGeneralPushStatusNoToken">нет токена</string>
     <string name="OEGeneralPushStatusNotRegistered">не зарегистрирован</string>

@@ -85,6 +85,8 @@
     <string name="OELastActivityDateFormatted">last activity %1$s</string>
     <string name="OEGeneralNotificationsHeader">Notifications</string>
     <string name="OEGeneralPushStatus">Push status</string>
+    <string name="OEGeneralPushServiceNotification">Push service notification</string>
+    <string name="OEGeneralPushServiceNotificationSettingsUnavailable">Could not open the notification channel settings</string>
     <string name="OEGeneralPushStatusBlocked">blocked by system</string>
     <string name="OEGeneralPushStatusNoToken">no token</string>
     <string name="OEGeneralPushStatusNotRegistered">not registered</string>

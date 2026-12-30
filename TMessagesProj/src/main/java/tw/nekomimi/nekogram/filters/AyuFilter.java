@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.filters;
 
+import org.telegram.tlgen.*;
+
 import android.text.TextUtils;
 
 import androidx.collection.LruCache;
@@ -167,7 +169,7 @@ public class AyuFilter {
         }
         TLRPC.MessageMedia media = MessageObject.getMedia(messageObject.messageOwner);
         if (media instanceof TLRPC.TL_messageMediaWebPage) {
-            TLRPC.WebPage webPage = ((TLRPC.TL_messageMediaWebPage) media).webpage;
+            TLGen_WebPage webPage = ((TLRPC.TL_messageMediaWebPage) media).webpage;
             if (webPage != null && !TextUtils.isEmpty(webPage.url)) {
                 out.add(webPage.url);
             }
@@ -184,7 +186,7 @@ public class AyuFilter {
                 buttons.addAll(row.buttons);
             }
         } else if (message.reply_markup instanceof TLRPC.TL_replyKeyboardMarkup) {
-            for (TL_keyboard.KeyboardButtonRow row : ((TLRPC.TL_replyKeyboardMarkup) message.reply_markup).rows) {
+            for (TLGen_KeyboardButtonRow row : ((TLRPC.TL_replyKeyboardMarkup) message.reply_markup).rows) {
                 buttons.addAll(row.buttons);
             }
         }
@@ -580,7 +582,7 @@ public class AyuFilter {
             for (Long did : blockedChannels) {
                 if (did == null) continue;
                 if (did < 0) {
-                    TLRPC.Chat chat = mc.getChat(-did);
+                    TLGen_Chat chat = mc.getChat(-did);
                     if (chat == null) {
                         chat = ms.getChatSync(-did);
                     }
@@ -733,7 +735,7 @@ public class AyuFilter {
         saveCustomFilteredUsers(set, data);
     }
 
-    public static void updateCustomFilteredUserFromLocalUser(TLRPC.User user) {
+    public static void updateCustomFilteredUserFromLocalUser(TLGen_User user) {
         if (user == null || user.id <= 0L || !getCustomFilteredUsers().contains(user.id)) {
             return;
         }

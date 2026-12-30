@@ -17,6 +17,8 @@ plugins {
     id 'com.chaquo.python' version '17.0.0' apply false
 }
 
+apply plugin: 'org.telegram.tlgen'
+
 subprojects {
     afterEvaluate {
         if (plugins.hasPlugin("com.android.application")) {

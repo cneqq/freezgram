@@ -1,5 +1,7 @@
 package app.exteraless.pillstack.pills.weather;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.Manifest;
@@ -313,8 +315,8 @@ public class WeatherSettingsActivity extends BaseNekoSettingsActivity {
         LocationActivity fragment = new LocationActivity(LocationActivity.LOCATION_TYPE_SEND);
         if (PillStackConfig.hasCustomWeatherLocation()) {
             try {
-                TLRPC.TL_channelLocation initial = new TLRPC.TL_channelLocation();
-                TLRPC.TL_geoPoint point = new TLRPC.TL_geoPoint();
+                TLGen_ChannelLocation_channelLocation initial = new TLGen_ChannelLocation_channelLocation();
+                TLGen_GeoPoint_geoPoint point = new TLGen_GeoPoint_geoPoint();
                 point.lat = PillStackConfig.customWeatherLatitude();
                 point._long = PillStackConfig.customWeatherLongitude();
                 initial.geo_point = point;

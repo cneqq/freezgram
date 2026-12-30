@@ -1,5 +1,7 @@
 package app.exteraless.plugins.ui.components;
 
+import org.telegram.tlgen.*;
+
 import android.text.TextUtils;
 
 import org.telegram.messenger.FileLog;
@@ -130,12 +132,12 @@ public final class PluginFileViewer {
 
     private static MessageObject createMessageObject(File file, String fileName, String source) {
         try {
-            TL_iv.TL_page page = new TL_iv.TL_page();
+            TLGen_Page_page page = new TLGen_Page_page();
             page.local = file;
             page.url = fileName;
             MarkdownUtils.appendPreformattedBlocks(page.blocks, source, "python", CHUNK_SIZE);
 
-            TLRPC.TL_webPage webPage = new TLRPC.TL_webPage();
+            TLGen_WebPage_webPage webPage = new TLGen_WebPage_webPage();
             webPage.id = file.getAbsolutePath().hashCode();
             webPage.url = fileName;
             webPage.display_url = fileName;
@@ -149,10 +151,10 @@ public final class PluginFileViewer {
             message.date = (int) (System.currentTimeMillis() / 1000);
             message.message = fileName;
             message.out = true;
-            TLRPC.TL_peerUser peer = new TLRPC.TL_peerUser();
+            TLGen_Peer_peerUser peer = new TLGen_Peer_peerUser();
             peer.user_id = selfId;
             message.peer_id = peer;
-            TLRPC.TL_peerUser from = new TLRPC.TL_peerUser();
+            TLGen_Peer_peerUser from = new TLGen_Peer_peerUser();
             from.user_id = selfId;
             message.from_id = from;
             TLRPC.TL_messageMediaWebPage media = new TLRPC.TL_messageMediaWebPage();

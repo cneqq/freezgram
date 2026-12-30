@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.ui;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -137,7 +139,7 @@ public abstract class NekoDelegateFragment extends BaseFragment implements Notif
         private void updateGlassBackgroundSourceSize() {
             GlassSource source = glassBackgroundSourceWallpaper.getSource();
             if (source instanceof GlassSourceBitmap bitmapSource) {
-                bitmapSource.setParentSize(getMeasuredWidth(), getMeasuredHeight(), 0);
+                bitmapSource.setParentSize(getMeasuredWidth(), getMeasuredHeight());
             }
         }
 
@@ -431,7 +433,7 @@ public abstract class NekoDelegateFragment extends BaseFragment implements Notif
                 return;
             } else if (type == ChatMessageCell.INSTANT_BUTTON_TYPE_CONTACT_ADD) {
                 long uid = messageObject.messageOwner.media.user_id;
-                TLRPC.User user = null;
+                TLGen_User user = null;
                 if (uid != 0) {
                     user = getMessagesController().getUser(uid);
                 }
@@ -459,7 +461,7 @@ public abstract class NekoDelegateFragment extends BaseFragment implements Notif
                 }
                 return;
             }
-            TLRPC.WebPage webPage = messageObject.getStoryMentionWebpage();
+            TLGen_WebPage webPage = messageObject.getStoryMentionWebpage();
             if (webPage == null && messageObject.messageOwner != null && messageObject.messageOwner.media != null) {
                 webPage = messageObject.messageOwner.media.webpage;
             }

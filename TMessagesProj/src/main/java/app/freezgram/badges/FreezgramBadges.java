@@ -1,5 +1,7 @@
 package app.freezgram.badges;
 
+import org.telegram.tlgen.*;
+
 import app.freezgram.network.FreezgramCommunity;
 
 import android.content.Context;
@@ -24,7 +26,7 @@ public final class FreezgramBadges {
 
     private FreezgramBadges() {}
 
-    public static boolean hasBadge(TLRPC.User user) {
+    public static boolean hasBadge(TLGen_User user) {
         return user != null && FreezgramCommunity.hasBadge(user.id, false)
                 && !user.scam && !user.fake && !user.verified;
     }
@@ -66,7 +68,7 @@ public final class FreezgramBadges {
         return pair;
     }
 
-    public static boolean hasChannelBadge(TLRPC.Chat chat) {
+    public static boolean hasChannelBadge(TLGen_Chat chat) {
         return chat != null && FreezgramCommunity.hasBadge(chat.id, true) && ChatObject.isChannel(chat)
                 && !chat.megagroup && !chat.scam && !chat.fake && !chat.verified;
     }

@@ -12,6 +12,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stats;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Business.BusinessLinksActivity;
@@ -641,7 +642,7 @@ public class UItem extends AdapterWithDiffUtils.Item implements Cloneable {
         return item;
     }
 
-    public UItem withOpenButton(Utilities.Callback<TLRPC.User> onOpenButton) {
+    public UItem withOpenButton(Utilities.Callback<TLGen_User> onOpenButton) {
         this.locked = true;
         this.object2 = onOpenButton;
         return this;

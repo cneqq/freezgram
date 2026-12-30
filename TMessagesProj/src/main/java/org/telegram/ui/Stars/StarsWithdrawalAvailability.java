@@ -3,7 +3,7 @@ package org.telegram.ui.Stars;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.Charts.data.ChartData;
 import org.telegram.ui.Charts.data.StackBarChartData;
 import org.telegram.ui.StatisticActivity;
@@ -19,7 +19,7 @@ public final class StarsWithdrawalAvailability {
         return Math.max(1000L, MessagesController.getInstance(account).config.starsRevenueWithdrawalMin.get());
     }
 
-    public static boolean canWithdraw(TLRPC.TL_starsRevenueStatus status, long amount, long minimum) {
+    public static boolean canWithdraw(TLGen_StarsRevenueStatus status, long amount, long minimum) {
         return status != null && status.withdrawal_enabled && status.available_balance != null
                 && isAmountInRange(amount, status.available_balance.amount, minimum);
     }
@@ -45,7 +45,7 @@ public final class StarsWithdrawalAvailability {
     }
 
     public static String belowMinimumButtonText(StatisticActivity.ChartViewData revenue,
-                                                TLRPC.TL_starsRevenueStatus status, long minimum, int nowSeconds) {
+                                                TLGen_StarsRevenueStatus status, long minimum, int nowSeconds) {
         if (status == null || status.available_balance == null || status.available_balance.amount >= minimum) {
             return null;
         }

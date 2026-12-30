@@ -9,6 +9,8 @@
 
 package com.radolyn.ayugram.messages;
 
+import org.telegram.tlgen.*;
+
 import android.os.Environment;
 import android.text.TextUtils;
 
@@ -248,7 +250,7 @@ public class AyuMessagesController {
         }
     }
 
-    private void processDeletedReactions(long fakeMessageId, TLRPC.TL_messageReactions reactions) {
+    private void processDeletedReactions(long fakeMessageId, TLGen_MessageReactions reactions) {
         for (var reaction : reactions.results) {
             if (reaction.reaction instanceof TLRPC.TL_reactionEmpty) {
                 continue;

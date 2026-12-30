@@ -44,8 +44,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
-import org.telegram.tgnet.tl.TL_stars;
-import org.telegram.tgnet.tl.TL_stories;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.AnimatedTextView;
@@ -682,7 +681,7 @@ public class LimitPreviewView extends LinearLayout implements Theme.Colorable {
         premiumLocked = true;
     }
 
-    public void setBoosts(TL_stories.TL_premium_boostsStatus boosts, boolean boosted) {
+    public void setBoosts(TLGen_premium_BoostsStatus boosts, boolean boosted) {
         int k = boosts.current_level_boosts;
         boolean isZeroLevelBoosts = boosts.current_level_boosts == boosts.boosts;
         if ((isZeroLevelBoosts && boosted) || boosts.next_level_boosts == 0) {
@@ -707,9 +706,9 @@ public class LimitPreviewView extends LinearLayout implements Theme.Colorable {
     }
 
     public void setStarsUpgradePrice(
-        TL_stars.StarGiftUpgradePrice from,
+        TLGen_StarGiftUpgradePrice from,
         long current_stars,
-        TL_stars.StarGiftUpgradePrice to
+        TLGen_StarGiftUpgradePrice to
     ) {
         drawFromRight = true;
         setRatingPaintColorKey(Theme.key_featuredStickers_addButton);
@@ -730,7 +729,7 @@ public class LimitPreviewView extends LinearLayout implements Theme.Colorable {
         isRatingStyle = true;
     }
 
-    public void setStarRating(TL_stars.Tl_starsRating rating) {
+    public void setStarRating(TLGen_StarsRating rating) {
         final boolean animateText = iosRatingMeter && animateIosRating && !Float.isNaN(iosRatingFill);
         final boolean animateLabels = !iosRatingMeter || animateText;
         final boolean labelsMoveDown = !iosRatingMeter || iosRatingTextMovesDown;
@@ -766,7 +765,7 @@ public class LimitPreviewView extends LinearLayout implements Theme.Colorable {
         isRatingStyle = true;
     }
 
-    public void updateIosStarRating(TL_stars.Tl_starsRating previous, TL_stars.Tl_starsRating rating, boolean animated) {
+    public void updateIosStarRating(TLGen_StarsRating previous, TLGen_StarsRating rating, boolean animated) {
         animateIosRating = animated;
         iosRatingTextMovesDown = rating.stars < previous.stars;
         setStarRating(rating);
@@ -819,7 +818,7 @@ public class LimitPreviewView extends LinearLayout implements Theme.Colorable {
         super.onDetachedFromWindow();
     }
     private Runnable animateStarRatingRunnable;
-    public void animateStarRating(TL_stars.Tl_starsRating from, TL_stars.Tl_starsRating to) {
+    public void animateStarRating(TLGen_StarsRating from, TLGen_StarsRating to) {
         AndroidUtilities.cancelRunOnUIThread(animateStarRatingRunnable);
         animateStarRatingRunnable = null;
         setRatingPaintColorKey(Theme.key_featuredStickers_addButton);

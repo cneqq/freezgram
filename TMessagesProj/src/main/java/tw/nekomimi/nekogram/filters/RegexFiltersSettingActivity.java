@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.filters;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.annotation.SuppressLint;
@@ -424,12 +426,12 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
         for (AyuFilter.ChatFilterEntry entry : chatEntries) {
             if (entry == null) continue;
             if (entry.dialogId > 0) {
-                TLRPC.User user = MessagesController.getInstance(UserConfig.selectedAccount).getUser(entry.dialogId);
+                TLGen_User user = MessagesController.getInstance(UserConfig.selectedAccount).getUser(entry.dialogId);
                 if (user != null) {
                     newEntries.add(entry);
                 }
             } else {
-                TLRPC.Chat chat = MessagesController.getInstance(UserConfig.selectedAccount).getChat(-entry.dialogId);
+                TLGen_Chat chat = MessagesController.getInstance(UserConfig.selectedAccount).getChat(-entry.dialogId);
                 if (chat != null) {
                     newEntries.add(entry);
                 }

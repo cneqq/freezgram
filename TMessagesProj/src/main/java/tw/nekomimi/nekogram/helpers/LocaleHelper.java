@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.helpers;
 
+import org.telegram.tlgen.*;
+
 import android.text.TextUtils;
 
 import org.telegram.messenger.LocaleController;
@@ -14,7 +16,7 @@ public class LocaleHelper {
         return null;
     }
 
-    public static LocaleController.LocaleInfo localeInfoFromLanguage(TLRPC.TL_langPackLanguage language) {
+    public static LocaleController.LocaleInfo localeInfoFromLanguage(TLGen_LangPackLanguage language) {
         if (language == null || TextUtils.isEmpty(language.lang_code)) {
             return null;
         }

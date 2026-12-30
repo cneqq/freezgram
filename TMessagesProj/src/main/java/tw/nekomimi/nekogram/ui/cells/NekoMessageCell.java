@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.ui.cells;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.annotation.SuppressLint;
@@ -109,7 +111,7 @@ public class NekoMessageCell extends ChatMessageCell {
             }
 
             @Override
-            public void didPressUserAvatar(ChatMessageCell cell, TLRPC.User user, float touchX, float touchY, boolean asForward) {
+            public void didPressUserAvatar(ChatMessageCell cell, TLGen_User user, float touchX, float touchY, boolean asForward) {
                 if (user != null) {
                     Optional.ofNullable(ayuDelegate).ifPresent(d -> d.onAvatarPressed(cell, user.id));
                 }

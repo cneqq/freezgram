@@ -390,6 +390,7 @@ _INTERNAL_MODULES = frozenset({
     "extera_utils.audit_gate",
     "extera_utils.plugin_loader",
     "extera_utils.class_aliases",
+    "extera_utils.tl_class_aliases",
     "extera_utils.capability_scan",
     "extera_utils.sandbox_main",
     "extera_utils.metadata_parser",
@@ -2553,7 +2554,7 @@ _TL_CONTAINERS = (
     "update", "stories", "account", "chatlists", "stars", "bots", "phone", "payments",
     "stats", "forum", "fragment", "iv", "aicompose", "communities", "ephemeral", "keyboard",
 )
-_TL_REFERENCE = re.compile(r"TLRPC\.(TL_\w+)")
+_TL_REFERENCE = re.compile(r"TLRPC\.([A-Z]\w*)")
 _TL_MISSING = set()
 
 
@@ -2575,6 +2576,21 @@ def _attach_moved_tl_classes(path: str) -> None:
             continue
         try:
             getattr(tlrpc, name)
+            continue
+        except Exception:
+            pass
+        # 13.5 moved many constructors to generated top-level Java classes.
+        # jclass keeps the existing guarded resolver; never attach a value without it.
+        try:
+            from .class_aliases import resolve
+            for old_name in ("org.telegram.tgnet.TLRPC$" + name, *(
+                    f"org.telegram.tgnet.tl.TL_{container}${name}" for container in _TL_CONTAINERS)):
+                new_name = resolve(old_name)
+                if old_name != new_name and new_name.startswith("org.telegram.tlgen."):
+                    _set_class_attr(tlrpc, name, jclass(new_name))
+                    break
+            else:
+                raise LookupError(name)
             continue
         except Exception:
             pass

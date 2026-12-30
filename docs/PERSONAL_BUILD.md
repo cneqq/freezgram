@@ -117,5 +117,5 @@ R8 и уменьшение ресурсов всегда включены для
 часть обязательна.
 
 Инструменты: Java 21, Python 3.11, Gradle 9.7.1 с официальным wrapper checksum,
-Android platform 37.0, Build Tools 36.0.0, NDK 27.2.12479018, CMake 3.31.6.
+Android platforms 37.0 и 36 (Media3), Build Tools 36.0.0, NDK 27.2.12479018 (Freezgram) и 28.2.13676358 (Media3 effect-ndk), CMake 3.31.6 и 3.22.1 (Media3).
 Actions закреплены SHA. Workflow сборки использует доступ `contents:read`.

@@ -1,5 +1,7 @@
 package app.exteraless.plugins.ui;
 
+import org.telegram.tlgen.*;
+
 import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
 
@@ -66,7 +68,7 @@ public final class PluginIcons {
         imageView.setImageDrawable(null);
         imageView.setVisibility(android.view.View.GONE);
 
-        TLRPC.TL_inputStickerSetShortName input = new TLRPC.TL_inputStickerSetShortName();
+        TLGen_InputStickerSet_inputStickerSetShortName input = new TLGen_InputStickerSet_inputStickerSetShortName();
         input.short_name = pack;
         MediaDataController.getInstance(UserConfig.selectedAccount)
                 .getStickerSet(input, 0, false, set -> {

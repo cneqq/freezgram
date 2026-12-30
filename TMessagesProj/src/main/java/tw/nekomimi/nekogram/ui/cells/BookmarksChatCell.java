@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.ui.cells;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
@@ -85,7 +87,7 @@ public class BookmarksChatCell extends FrameLayout {
         needDivider = divider;
         boolean useSolar = NaConfig.INSTANCE.getIconReplacements().Int() == IconsResources.ICON_REPLACE_SOLAR;
 
-        if (peer instanceof TLRPC.User user) {
+        if (peer instanceof TLGen_User user) {
             if (UserObject.isUserSelf(user)) {
                 CombinedDrawable combinedDrawable = Theme.createCircleDrawableWithIcon(dp(40), useSolar ? R.drawable.chats_saved_solar : R.drawable.chats_saved);
                 combinedDrawable.setIconSize(dp(20), dp(20));
@@ -98,7 +100,7 @@ public class BookmarksChatCell extends FrameLayout {
                 imageView.setForUserOrChat(user, avatarDrawable);
             }
             imageView.setRoundRadius(dp(20));
-        } else if (peer instanceof TLRPC.Chat chat) {
+        } else if (peer instanceof TLGen_Chat chat) {
             AvatarDrawable avatarDrawable = new AvatarDrawable();
             avatarDrawable.setInfo(chat);
             imageView.setRoundRadius(ChatObject.isForum(chat) ? dp(16) : dp(20));

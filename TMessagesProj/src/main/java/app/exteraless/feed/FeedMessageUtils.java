@@ -1,5 +1,7 @@
 package app.exteraless.feed;
 
+import org.telegram.tlgen.*;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.LocaleController;
@@ -8,6 +10,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ChatActivity;
+import org.telegram.ui.Cells.Messages.ChatItemType;
 import org.telegram.ui.Components.BulletinFactory;
 
 import xyz.nextalone.nagram.helper.DoubleTap;
@@ -29,9 +32,6 @@ public abstract class FeedMessageUtils {
      */
     public static final int SEARCH_TYPE_FEED = 4;
 
-    private static final int CONTENT_TYPE_ACTION = 1;
-    private static final int CONTENT_TYPE_UNREAD_DIVIDER = 2;
-
     private static final String PRIVATE_CHANNEL_LINK_MARKER = "/c/";
 
     private static final int DOUBLE_TAP_ACTION_TRANSLATE = DoubleTap.DOUBLE_TAP_ACTION_TRANSLATE;
@@ -48,11 +48,11 @@ public abstract class FeedMessageUtils {
         if (chatActivity == null || message == null) {
             return;
         }
-        TLRPC.Chat chat = chatActivity.getMessagesController().getChat(-message.getDialogId());
+        TLGen_Chat chat = chatActivity.getMessagesController().getChat(-message.getDialogId());
         if (!ChatObject.isChannel(chat)) {
             return;
         }
-        TLRPC.TL_channels_exportMessageLink request = new TLRPC.TL_channels_exportMessageLink();
+        TLMethod_channels_exportMessageLink request = new TLMethod_channels_exportMessageLink();
         request.id = message.getRealId();
         request.channel = MessagesController.getInputChannel(chat);
         chatActivity.getConnectionsManager().sendRequest(request, (response, error) ->
@@ -99,7 +99,7 @@ public abstract class FeedMessageUtils {
 
         MessageObject result = new MessageObject(currentAccount, header, false, false);
         result.type = MessageObject.TYPE_DATE;
-        result.contentType = CONTENT_TYPE_ACTION;
+        result.contentType = ChatItemType.ACTION;
         result.isDateObject = true;
         result.stableId = stableId;
         return result;
@@ -149,7 +149,7 @@ public abstract class FeedMessageUtils {
 
         MessageObject result = new MessageObject(currentAccount, divider, false, false);
         result.type = MessageObject.TYPE_LOADING;
-        result.contentType = CONTENT_TYPE_UNREAD_DIVIDER;
+        result.contentType = ChatItemType.UNREAD;
         result.stableId = stableId;
         return result;
     }
@@ -191,7 +191,7 @@ public abstract class FeedMessageUtils {
     /**
      * В ленте запрос по сообщению адресуется каналу поста, а не синтетическому диалогу.
      */
-    public static TLRPC.InputPeer getInputPeerForMessageRequest(MessagesController messagesController, long dialogId, boolean isFeedSearch, MessageObject message) {
+    public static TLGen_InputPeer getInputPeerForMessageRequest(MessagesController messagesController, long dialogId, boolean isFeedSearch, MessageObject message) {
         if (isFeedSearch && message != null) {
             dialogId = message.getDialogId();
         }
@@ -276,10 +276,10 @@ public abstract class FeedMessageUtils {
     }
 
     private static void onPostLinkExported(TLObject response, ChatActivity chatActivity) {
-        if (!(response instanceof TLRPC.TL_exportedMessageLink)) {
+        if (!(response instanceof TLGen_ExportedMessageLink)) {
             return;
         }
-        String link = ((TLRPC.TL_exportedMessageLink) response).link;
+        String link = ((TLGen_ExportedMessageLink) response).link;
         if (AndroidUtilities.addToClipboard(link) && BulletinFactory.canShowBulletin(chatActivity)) {
             BulletinFactory.of(chatActivity).createCopyLinkBulletin(link.contains(PRIVATE_CHANNEL_LINK_MARKER)).show();
         }

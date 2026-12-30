@@ -96,7 +96,6 @@ public class CounterView extends View {
         public Paint circlePaint;
         public TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         public RectF rectF = new RectF();
-        public boolean addServiceGradient;
 
         int currentCount;
         CharSequence currentText;
@@ -156,6 +155,8 @@ public class CounterView extends View {
                 int count = currentCount;
                 currentCount = -1;
                 setCount(count, animationType == ANIMATION_TYPE_IN);
+                // setText returns early for the same text and would leave -1 here
+                currentCount = count;
                 lastH = h;
             }
             width = w;
@@ -176,9 +177,6 @@ public class CounterView extends View {
                 }
                 boolean glassDrawn = backgroundDrawer != null && backgroundDrawer.draw(canvas, rectF, radius * AndroidUtilities.density);
                 if (!glassDrawn) canvas.drawRoundRect(rectF, radius * AndroidUtilities.density, radius * AndroidUtilities.density, circlePaint);
-                if (!glassDrawn && addServiceGradient && Theme.hasGradientService()) {
-                    canvas.drawRoundRect(rectF, radius * AndroidUtilities.density, radius * AndroidUtilities.density, Theme.chat_actionBackgroundGradientDarkenPaint);
-                }
                 if (needRestore) {
                     canvas.restore();
                 }
@@ -385,9 +383,6 @@ public class CounterView extends View {
                     if (drawBackground && circlePaint != null) {
                         boolean glassDrawn = backgroundDrawer != null && backgroundDrawer.draw(canvas, rectF, radius * AndroidUtilities.density);
                         if (!glassDrawn) canvas.drawRoundRect(rectF, radius * AndroidUtilities.density, radius * AndroidUtilities.density, circlePaint);
-                        if (!glassDrawn && addServiceGradient && Theme.hasGradientService()) {
-                            canvas.drawRoundRect(rectF, radius * AndroidUtilities.density, radius * AndroidUtilities.density, Theme.chat_actionBackgroundGradientDarkenPaint);
-                        }
                     }
                     if (needRestore) {
                         canvas.restore();

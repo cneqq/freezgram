@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.helpers;
 
+import org.telegram.tlgen.*;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BaseController;
 import org.telegram.messenger.UserConfig;
@@ -27,9 +29,9 @@ public class UserHelper extends BaseController {
         return localInstance;
     }
 
-    void resolveUser(String userName, long userId, Utilities.Callback<TLRPC.User> callback) {
+    void resolveUser(String userName, long userId, Utilities.Callback<TLGen_User> callback) {
         resolvePeer(userName, peer -> {
-            if (peer instanceof TLRPC.TL_peerUser) {
+            if (peer instanceof TLGen_Peer_peerUser) {
                 callback.run(peer.user_id == userId ? getMessagesController().getUser(userId) : null);
             } else {
                 callback.run(null);
@@ -37,12 +39,12 @@ public class UserHelper extends BaseController {
         });
     }
 
-    private void resolvePeer(String userName, Utilities.Callback<TLRPC.Peer> callback) {
-        TLRPC.TL_contacts_resolveUsername req = new TLRPC.TL_contacts_resolveUsername();
+    private void resolvePeer(String userName, Utilities.Callback<TLGen_Peer> callback) {
+        TLMethod_contacts_resolveUsername req = new TLMethod_contacts_resolveUsername();
         req.username = userName;
         getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (response != null) {
-                TLRPC.TL_contacts_resolvedPeer res = (TLRPC.TL_contacts_resolvedPeer) response;
+                TLGen_contacts_ResolvedPeer res = (TLGen_contacts_ResolvedPeer) response;
                 getMessagesController().putUsers(res.users, false);
                 getMessagesController().putChats(res.chats, false);
                 getMessagesStorage().putUsersAndChats(res.users, res.chats, true, true);

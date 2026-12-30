@@ -43,6 +43,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.RichMessageLayout;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.Components.MediaActionDrawable;
 
 import java.util.ArrayList;
@@ -81,9 +82,9 @@ class ChatMessageAccessibilityNodeProvider extends AccessibilityNodeProvider {
     private Rect rect = new Rect();
 
     private class ProfileSpan extends ClickableSpan {
-        private TLRPC.User user;
+        private TLGen_User user;
 
-        public ProfileSpan(TLRPC.User user) {
+        public ProfileSpan(TLGen_User user) {
             this.user = user;
         }
 
@@ -315,9 +316,9 @@ class ChatMessageAccessibilityNodeProvider extends AccessibilityNodeProvider {
                             boolean isMe = false;
                             String userName = "";
                             if (cell.currentMessageObject.messageOwner.reactions.recent_reactions != null && cell.currentMessageObject.messageOwner.reactions.recent_reactions.size() == 1) {
-                                TLRPC.MessagePeerReaction recentReaction = ReactionFilter.getFirstReaction(cell.currentAccount, cell.currentMessageObject.getDialogId(), cell.currentMessageObject.messageOwner.reactions);
+                                TLGen_MessagePeerReaction recentReaction = ReactionFilter.getFirstReaction(cell.currentAccount, cell.currentMessageObject.getDialogId(), cell.currentMessageObject.messageOwner.reactions);
                                 if (recentReaction != null) {
-                                    TLRPC.User user = MessagesController.getInstance(cell.currentAccount).getUser(MessageObject.getPeerId(recentReaction.peer_id));
+                                    TLGen_User user = MessagesController.getInstance(cell.currentAccount).getUser(MessageObject.getPeerId(recentReaction.peer_id));
                                     isMe = UserObject.isUserSelf(user);
                                     if (user != null) {
                                         userName = UserObject.getFirstName(user);

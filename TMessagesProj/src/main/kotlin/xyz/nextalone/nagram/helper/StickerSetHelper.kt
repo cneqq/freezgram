@@ -1,5 +1,7 @@
 package xyz.nextalone.nagram.helper
 
+import org.telegram.tlgen.*
+
 import android.text.TextUtils
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.MediaDataController
@@ -10,9 +12,9 @@ import org.telegram.tgnet.ConnectionsManager
 import org.telegram.tgnet.TLObject
 import org.telegram.tgnet.TLRPC.TL_error
 import org.telegram.tgnet.TLRPC.TL_inputStickerSetItem
-import org.telegram.tgnet.TLRPC.TL_inputUserSelf
+import org.telegram.tlgen.TLGen_InputUser_inputUserSelf
 import org.telegram.tgnet.TLRPC.TL_messages_stickerSet
-import org.telegram.tgnet.TLRPC.TL_stickers_createStickerSet
+import org.telegram.tlgen.TLMethod_stickers_createStickerSet
 import org.telegram.ui.Components.BulletinFactory
 
 object StickerSetHelper {
@@ -39,8 +41,8 @@ object StickerSetHelper {
     }
 
     private fun createStickerSet(shortName: CharSequence, packName: CharSequence, stickers: ArrayList<TL_inputStickerSetItem>, currentAccount: Int) {
-        val req = TL_stickers_createStickerSet()
-        req.user_id = TL_inputUserSelf()
+        val req = TLMethod_stickers_createStickerSet()
+        req.user_id = TLGen_InputUser_inputUserSelf()
         req.title = packName.toString()
         req.short_name = shortName.toString()
         req.stickers.addAll(stickers)

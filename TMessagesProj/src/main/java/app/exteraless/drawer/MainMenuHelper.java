@@ -1,5 +1,7 @@
 package app.exteraless.drawer;
 
+import org.telegram.tlgen.*;
+
 import android.app.Activity;
 import android.content.SharedPreferences;
 import android.os.Bundle;
@@ -77,7 +79,7 @@ public final class MainMenuHelper {
     public record MenuItemInfo(int iconRes, CharSequence text, Runnable onClick, Runnable onLongClick) {
     }
 
-    public record AttachMenuBotInfo(int iconRes, CharSequence text, TLRPC.TL_attachMenuBot bot,
+    public record AttachMenuBotInfo(int iconRes, CharSequence text, TLGen_AttachMenuBot bot,
                                     Runnable onClick, Runnable onLongClick) {
     }
 
@@ -487,14 +489,14 @@ public final class MainMenuHelper {
     public static List<AttachMenuBotInfo> getAttachMenuBotItems(MenuContext ctx) {
         final BaseFragment fragment = ctx.fragment();
         final LaunchActivity launchActivity = findLaunchActivity(fragment);
-        final TLRPC.TL_attachMenuBots attachMenuBots =
+        final TLGen_AttachMenuBots_attachMenuBots attachMenuBots =
                 MediaDataController.getInstance(ctx.currentAccount()).getAttachMenuBots();
         if (fragment == null || launchActivity == null || attachMenuBots == null
                 || attachMenuBots.bots == null || attachMenuBots.bots.isEmpty()) {
             return Collections.emptyList();
         }
         final ArrayList<AttachMenuBotInfo> result = new ArrayList<>();
-        for (TLRPC.TL_attachMenuBot bot : attachMenuBots.bots) {
+        for (TLGen_AttachMenuBot bot : attachMenuBots.bots) {
             if (!bot.show_in_side_menu) {
                 continue;
             }
@@ -508,13 +510,13 @@ public final class MainMenuHelper {
         return result;
     }
 
-    private static Runnable createAttachMenuBotClickAction(MenuContext ctx, TLRPC.TL_attachMenuBot bot, LaunchActivity launchActivity) {
+    private static Runnable createAttachMenuBotClickAction(MenuContext ctx, TLGen_AttachMenuBot bot, LaunchActivity launchActivity) {
         return () -> {
             if (bot.inactive || bot.side_menu_disclaimer_needed) {
                 final android.content.Context context = ctx.fragment() != null && ctx.fragment().getContext() != null
                         ? ctx.fragment().getContext() : launchActivity;
                 WebAppDisclaimerAlert.show(context, (Utilities.Callback<Boolean>) allowSendMessage -> {
-                    final TLRPC.TL_messages_toggleBotInAttachMenu req = new TLRPC.TL_messages_toggleBotInAttachMenu();
+                    final TLMethod_messages_toggleBotInAttachMenu req = new TLMethod_messages_toggleBotInAttachMenu();
                     req.bot = MessagesController.getInstance(ctx.currentAccount()).getInputUser(bot.bot_id);
                     req.enabled = true;
                     req.write_allowed = true;
@@ -547,7 +549,7 @@ public final class MainMenuHelper {
      */
     public static boolean hasArchivedChats(int currentAccount) {
         try {
-            final List<TLRPC.Dialog> archived = MessagesController.getInstance(currentAccount).getDialogs(1);
+            final List<TLGen_Dialog> archived = MessagesController.getInstance(currentAccount).getDialogs(1);
             return archived != null && !archived.isEmpty();
         } catch (Exception e) {
             return false;

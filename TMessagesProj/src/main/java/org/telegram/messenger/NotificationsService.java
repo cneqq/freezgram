@@ -18,9 +18,12 @@ import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.IBinder;
+import android.provider.Settings;
+import android.service.notification.StatusBarNotification;
 import android.util.Log;
 
 import androidx.core.app.NotificationCompat;
+import androidx.annotation.RequiresApi;
 
 import xyz.nextalone.nagram.NaConfig;
 
@@ -28,6 +31,7 @@ public class NotificationsService extends Service {
 
     private static final String CHANNEL_ID = "push_service_channel";
     private static final String CHANNEL_ID_QUIET = "push_service_channel_min";
+    private static final int NOTIFICATION_ID = 9999;
 
     @Override
     public void onCreate() {
@@ -36,15 +40,42 @@ public class NotificationsService extends Service {
         goForeground();
     }
 
-    private void goForeground() {
-        final boolean visible = NaConfig.INSTANCE.getPushServiceTypeInAppDialog().Bool();
+    @RequiresApi(Build.VERSION_CODES.O)
+    private static String ensureChannel(NotificationManager notificationManager, boolean visible) {
         final String channelId = visible ? CHANNEL_ID : CHANNEL_ID_QUIET;
-        NotificationManager notificationManager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         NotificationChannel channel = new NotificationChannel(channelId,
                 LocaleController.getString(R.string.NagramXPushService),
                 visible ? NotificationManager.IMPORTANCE_DEFAULT : NotificationManager.IMPORTANCE_MIN);
         channel.setShowBadge(false);
         notificationManager.createNotificationChannel(channel);
+        return channelId;
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    public static Intent getChannelSettingsIntent(Context context) {
+        final NotificationManager manager = context.getSystemService(NotificationManager.class);
+        String channelId = null;
+        for (StatusBarNotification notification : manager.getActiveNotifications()) {
+            if (notification.getId() == NOTIFICATION_ID && notification.getTag() == null) {
+                final String activeChannel = notification.getNotification().getChannelId();
+                if (CHANNEL_ID.equals(activeChannel) || CHANNEL_ID_QUIET.equals(activeChannel)) {
+                    channelId = activeChannel;
+                    break;
+                }
+            }
+        }
+        if (channelId == null) {
+            channelId = ensureChannel(manager, NaConfig.INSTANCE.getPushServiceTypeInAppDialog().Bool());
+        }
+        return new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.getPackageName())
+                .putExtra(Settings.EXTRA_CHANNEL_ID, channelId);
+    }
+
+    private void goForeground() {
+        final boolean visible = NaConfig.INSTANCE.getPushServiceTypeInAppDialog().Bool();
+        final String channelId = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? ensureChannel(getSystemService(NotificationManager.class), visible) : CHANNEL_ID;
         Notification notification = new NotificationCompat.Builder(this, channelId)
                 .setShowWhen(false)
                 .setOngoing(true)
@@ -54,9 +85,9 @@ public class NotificationsService extends Service {
                 .build();
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                startForeground(9999, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING);
+                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING);
             } else {
-                startForeground(9999, notification);
+                startForeground(NOTIFICATION_ID, notification);
             }
         } catch (Throwable e) {
             Log.e("TFOSS", "Failed to start push service");

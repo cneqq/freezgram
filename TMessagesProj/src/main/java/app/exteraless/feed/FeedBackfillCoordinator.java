@@ -1,5 +1,7 @@
 package app.exteraless.feed;
 
+import org.telegram.tlgen.*;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 
@@ -79,8 +81,8 @@ final class FeedBackfillCoordinator {
         }
         long dialogId = 0;
         Object request = args[1];
-        if (request instanceof TLRPC.TL_messages_getHistory) {
-            TLRPC.InputPeer peer = ((TLRPC.TL_messages_getHistory) request).peer;
+        if (request instanceof TLMethod_messages_getHistory) {
+            TLGen_InputPeer peer = ((TLMethod_messages_getHistory) request).peer;
             if (peer != null) {
                 long peerId = peer.channel_id != 0 ? peer.channel_id : peer.chat_id;
                 dialogId = -peerId;

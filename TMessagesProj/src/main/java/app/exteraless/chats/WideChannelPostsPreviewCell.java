@@ -1,5 +1,7 @@
 package app.exteraless.chats;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -113,14 +115,14 @@ public class WideChannelPostsPreviewCell extends FrameLayout {
         message.reply_to.reply_to_msg_id = 10;
         message.views = 1240;
         message.forwards = 18;
-        message.replies = new TLRPC.TL_messageReplies();
+        message.replies = new TLGen_MessageReplies_messageReplies();
         message.replies.comments = true;
         message.replies.channel_id = 2;
         message.replies.replies = 3;
 
-        message.from_id = new TLRPC.TL_peerChannel();
+        message.from_id = new TLGen_Peer_peerChannel();
         message.from_id.channel_id = 1;
-        message.peer_id = new TLRPC.TL_peerChannel();
+        message.peer_id = new TLGen_Peer_peerChannel();
         message.peer_id.channel_id = 1;
         message.out = false;
         message.post = true;
@@ -141,9 +143,9 @@ public class WideChannelPostsPreviewCell extends FrameLayout {
         reply.id = 10;
         reply.message = getString(R.string.OEChatsWideChannelPostsPreviewReply);
         reply.media = new TLRPC.TL_messageMediaEmpty();
-        reply.from_id = new TLRPC.TL_peerChannel();
+        reply.from_id = new TLGen_Peer_peerChannel();
         reply.from_id.channel_id = 1;
-        reply.peer_id = new TLRPC.TL_peerChannel();
+        reply.peer_id = new TLGen_Peer_peerChannel();
         reply.peer_id.channel_id = 1;
         reply.post = true;
         return new MessageObject(account, reply, true, false);

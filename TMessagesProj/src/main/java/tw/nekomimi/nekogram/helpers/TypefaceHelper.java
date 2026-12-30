@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.helpers;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.graphics.Bitmap;
@@ -333,7 +335,7 @@ public class TypefaceHelper {
                 title = customTitle;
             }
         } else if (titleMode != 0) {
-            TLRPC.User self = UserConfig.getInstance(currentAccount).getCurrentUser();
+            TLGen_User self = UserConfig.getInstance(currentAccount).getCurrentUser();
             String username = titleMode == 1 ? UserObject.getPublicUsername(self) : null;
             if (!TextUtils.isEmpty(username)) {
                 title = username;

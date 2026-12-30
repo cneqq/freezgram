@@ -1,5 +1,7 @@
 package app.freezgram;
 
+import org.telegram.tlgen.*;
+
 import android.content.Context;
 import android.graphics.Canvas;
 import android.os.Build;
@@ -79,7 +81,7 @@ public final class GiftCardPreview extends SizeNotifierFrameLayout implements No
         }
         if (selectedGiftId == gift.id) return;
         selectedGiftId = gift.id;
-        TLRPC.TL_messageActionStarGift action = new TLRPC.TL_messageActionStarGift();
+        TLGen_MessageAction_messageActionStarGift action = new TLGen_MessageAction_messageActionStarGift();
         action.gift = gift; action.flags |= 2;
         action.message = new TLRPC.TL_textWithEntities();
         action.convert_stars = gift.convert_stars; action.forceIn = true;

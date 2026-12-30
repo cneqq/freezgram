@@ -283,3 +283,6 @@
     static boolean frozen;
     static int bridgeState();
 }
+
+# Keep public TL names and reflected Feed fields stable for plugins and request normalization.
+-keep class org.telegram.tlgen.** { *; }

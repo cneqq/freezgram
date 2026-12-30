@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.filters;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.formatPluralString;
 import static org.telegram.messenger.LocaleController.getString;
@@ -630,7 +632,7 @@ public class ShadowBanListActivity extends BaseFragment {
             ArrayList<Long> updated = new ArrayList<>(idSet);
             Collections.sort(updated);
             AyuFilter.setCustomFilteredUsers(updated);
-            TLRPC.User localUser = getMessagesController().getUser(result.userId);
+            TLGen_User localUser = getMessagesController().getUser(result.userId);
             if (localUser != null) {
                 AyuFilter.updateCustomFilteredUserFromLocalUser(localUser);
             }
@@ -687,7 +689,7 @@ public class ShadowBanListActivity extends BaseFragment {
         customFilteredUserDisplayCache.remove(userId);
     }
 
-    private boolean hasUsableUserIdentity(TLRPC.User user) {
+    private boolean hasUsableUserIdentity(TLGen_User user) {
         if (user == null || user.id == 0L) {
             return false;
         }
@@ -698,7 +700,7 @@ public class ShadowBanListActivity extends BaseFragment {
         return !TextUtils.isEmpty(UserObject.getPublicUsername(user));
     }
 
-    private String formatResolvedUserTitle(TLRPC.User user) {
+    private String formatResolvedUserTitle(TLGen_User user) {
         if (user == null || user.id == 0L) {
             return null;
         }
@@ -738,7 +740,7 @@ public class ShadowBanListActivity extends BaseFragment {
         return String.valueOf(userId);
     }
 
-    private boolean cacheResolvedCustomFilteredUser(long userId, TLRPC.User user, boolean notifyRow) {
+    private boolean cacheResolvedCustomFilteredUser(long userId, TLGen_User user, boolean notifyRow) {
         if (user == null || user.id != userId) {
             return false;
         }
@@ -760,7 +762,7 @@ public class ShadowBanListActivity extends BaseFragment {
     }
 
     private String getCustomFilteredUserRowTitle(long userId) {
-        TLRPC.User localUser = getMessagesController().getUser(userId);
+        TLGen_User localUser = getMessagesController().getUser(userId);
         if (cacheResolvedCustomFilteredUser(userId, localUser, false)) {
             return customFilteredUserDisplayCache.get(userId);
         }
@@ -778,7 +780,7 @@ public class ShadowBanListActivity extends BaseFragment {
         if (userId <= 0L || isCustomFilteredUserUntracked(userId)) {
             return;
         }
-        TLRPC.User localUser = getMessagesController().getUser(userId);
+        TLGen_User localUser = getMessagesController().getUser(userId);
         if (cacheResolvedCustomFilteredUser(userId, localUser, false)) {
             return;
         }
@@ -791,7 +793,7 @@ public class ShadowBanListActivity extends BaseFragment {
 
     private void resolveCustomFilteredUserFromLocalDb(long userId) {
         Utilities.globalQueue.postRunnable(() -> {
-            TLRPC.User storageUser = getMessagesStorage().getUserSync(userId);
+            TLGen_User storageUser = getMessagesStorage().getUserSync(userId);
             AndroidUtilities.runOnUIThread(() -> {
                 if (isCustomFilteredUserUntracked(userId)) {
                     clearCustomFilteredUserDisplayState(userId);
@@ -820,7 +822,7 @@ public class ShadowBanListActivity extends BaseFragment {
             resolveCustomFilteredUserById(userId);
             return;
         }
-        TLRPC.TL_contacts_resolveUsername req = new TLRPC.TL_contacts_resolveUsername();
+        TLMethod_contacts_resolveUsername req = new TLMethod_contacts_resolveUsername();
         req.username = username;
         int reqId = getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (isCustomFilteredUserUntracked(userId)) {
@@ -830,15 +832,15 @@ public class ShadowBanListActivity extends BaseFragment {
             if (resolvedCustomFilteredUsers.contains(userId) && !resolvingCustomFilteredUsers.contains(userId)) {
                 return;
             }
-            if (response instanceof TLRPC.TL_contacts_resolvedPeer resolvedPeer) {
+            if (response instanceof TLGen_contacts_ResolvedPeer resolvedPeer) {
                 getMessagesController().putUsers(resolvedPeer.users, false);
                 getMessagesController().putChats(resolvedPeer.chats, false);
                 getMessagesStorage().putUsersAndChats(resolvedPeer.users, resolvedPeer.chats, true, true);
-                boolean matched = resolvedPeer.peer instanceof TLRPC.TL_peerUser && resolvedPeer.peer.user_id == userId;
+                boolean matched = resolvedPeer.peer instanceof TLGen_Peer_peerUser && resolvedPeer.peer.user_id == userId;
                 if (matched) {
-                    TLRPC.User resolvedUser = getMessagesController().getUser(userId);
+                    TLGen_User resolvedUser = getMessagesController().getUser(userId);
                     if (resolvedUser == null && resolvedPeer.users != null) {
-                        for (TLRPC.User user : resolvedPeer.users) {
+                        for (TLGen_User user : resolvedPeer.users) {
                             if (user != null && user.id == userId) {
                                 resolvedUser = user;
                                 break;
@@ -862,8 +864,8 @@ public class ShadowBanListActivity extends BaseFragment {
             onCustomFilteredUserResolveFailed(userId);
             return;
         }
-        TLRPC.TL_users_getUsers req = new TLRPC.TL_users_getUsers();
-        TLRPC.TL_inputUser inputUser = new TLRPC.TL_inputUser();
+        TLMethod_users_getUsers req = new TLMethod_users_getUsers();
+        TLGen_InputUser_inputUser inputUser = new TLGen_InputUser_inputUser();
         inputUser.user_id = userId;
         inputUser.access_hash = userData.accessHash;
         req.id.add(inputUser);
@@ -876,17 +878,17 @@ public class ShadowBanListActivity extends BaseFragment {
                 return;
             }
             if (error == null && response instanceof Vector vector) {
-                ArrayList<TLRPC.User> users = new ArrayList<>();
+                ArrayList<TLGen_User> users = new ArrayList<>();
                 for (Object object : vector.objects) {
-                    if (object instanceof TLRPC.User user) {
+                    if (object instanceof TLGen_User user) {
                         users.add(user);
                     }
                 }
                 if (!users.isEmpty()) {
                     getMessagesController().putUsers(users, false);
                     getMessagesStorage().putUsersAndChats(users, null, true, true);
-                    TLRPC.User resolvedUser = null;
-                    for (TLRPC.User user : users) {
+                    TLGen_User resolvedUser = null;
+                    for (TLGen_User user : users) {
                         if (user != null && user.id == userId) {
                             resolvedUser = user;
                             break;
@@ -900,7 +902,7 @@ public class ShadowBanListActivity extends BaseFragment {
                     }
                 }
             }
-            TLRPC.User localUser = getMessagesController().getUser(userId);
+            TLGen_User localUser = getMessagesController().getUser(userId);
             if (cacheResolvedCustomFilteredUser(userId, localUser, true)) {
                 return;
             }
@@ -1175,9 +1177,9 @@ public class ShadowBanListActivity extends BaseFragment {
                 boolean needDivider = position + 1 < getUsersRowCount();
                 ManageChatUserCell userCell = (ManageChatUserCell) holder.itemView;
                 userCell.setTag(userId);
-                TLRPC.User user = getMessagesController().getUser(userId);
+                TLGen_User user = getMessagesController().getUser(userId);
                 if (user == null) {
-                    user = new TLRPC.TL_user();
+                    user = new TLGen_User_user();
                     user.id = userId;
                 }
                 userCell.setData(user, getCustomFilteredUserRowTitle(userId), getCustomFilteredUserRowSubtitle(userId), needDivider);
@@ -1195,7 +1197,7 @@ public class ShadowBanListActivity extends BaseFragment {
                 long dialogId = blockedChannels.get(channelIndex);
                 ManageChatUserCell userCell = (ManageChatUserCell) holder.itemView;
                 userCell.setTag(dialogId);
-                TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
+                TLGen_Chat chat = getMessagesController().getChat(-dialogId);
                 if (chat == null) {
                     return;
                 }
